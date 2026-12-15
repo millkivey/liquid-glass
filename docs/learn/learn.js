@@ -96,17 +96,26 @@ const lit = Math.abs(facing) ** 1.6
 const line = Math.exp(-(((d - 0.75) / 0.62) ** 2));
 const glow = Math.exp(-((d / 2.8) ** 2)) * ${(glow / 100).toFixed(2)};
 const white = (line + glow - line * glow) * lit;`],
-  spring: () => ['js', `function step(s, dt, speed, damping) {
-  const pull = speed * speed * (s.to - s.x);
-  s.v += (pull - 2 * damping * speed * s.v) * dt;
-  s.x += s.v * dt;
-}
+  spring: () => ['js', `// ${say('its speed, and its speed a moment ago', 'скорость сейчас и скорость мгновение назад')}
+const f = 1 - Math.exp(-dt / 0.039);
+now += (speed - now) * f;
+before += (now - before) * f;
 
-// ${say('every frame: one spring for each end', 'каждый кадр: по пружине на каждый конец')}
-const [front, back] = goesRight
-  ? [right, left] : [left, right];
-step(front, dt, 25, 0.8);
-step(back, dt, 14, 0.86);`],
+// ${say('only the difference bends it: -1…1', 'форму меняет только разница: -1…1')}
+const pull = Math.tanh((now - before) / 107);
+wide.to = pull * (pull > 0 ? 0.21 : 0.26);
+tall.to = pull * (pull > 0 ? -0.35 : -0.24);
+
+step(wide, dt, 15, 0.9);
+step(tall, dt, 15, 0.9);
+drop.style.scale = \`\${1 + wide.x} \${1 + tall.x}\`;
+
+// ${say('a spring', 'пружина')}
+function step(s, dt, speed, damping) {
+  const force = speed * speed * (s.to - s.x);
+  s.v += (force - 2 * damping * speed * s.v) * dt;
+  s.x += s.v * dt;
+}`],
   ink: () => ['js', `const box = roundedBox(x, y, w, h);   // "M… a… z"
 
 // ${say('only what is inside the drop', 'только то, что внутри капли')}
@@ -231,34 +240,33 @@ knob('#m-scale', (v, i) => { const { lens } = glass(movePane, { amount: v }); sc
   stage.style.touchAction = 'pan-y'; new ResizeObserver(put).observe(stage);
 })();
 
-/* ---- the drop and its springs ---- */
+/* ---- the drop, its speed, and its speed a moment ago ---- */
 (() => {
-  const bar = $('#dropBar'), stage = $('#springs'), coils = $('#coils'), slow = $('#d-slow');
+  const bar = $('#dropBar'), stage = $('#speeds'), view = $('#arrows'), slow = $('#d-slow');
   const { drop } = glass(bar, { type: 'tabs' }), tick = drop.tick, draw = drop.draw;
   bar.addEventListener('click', (e) => e.preventDefault());
   drop.tick = (dt) => tick.call(drop, dt * (slow.checked ? 0.14 : 1));
-  drop.draw = () => { draw.call(drop); paintCoils(); };
-  function paintCoils() {
+  drop.draw = () => { draw.call(drop); paint(); };
+  function paint() {
     const k = Math.min(2, devicePixelRatio || 1), W = stage.clientWidth, H = stage.clientHeight; if (!W) return;
-    if (coils.width !== Math.round(W * k) || coils.height !== Math.round(H * k)) { coils.width = Math.round(W * k); coils.height = Math.round(H * k); }
-    const x = coils.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H);
-    const s = stage.getBoundingClientRect(), b = bar.getBoundingClientRect(), ox = b.left - s.left + bar.clientLeft, under = b.bottom - s.top;
-    const rows = [[drop.l, under + (H - under) * 0.36, say('left end', 'левый конец')], [drop.r, under + (H - under) * 0.68, say('right end', 'правый конец')]];
-    for (const [spring, y, name] of rows) {
-      const a = ox + spring.to, c = ox + spring.x, n = 13, gap = c - a;
-      x.strokeStyle = 'rgba(20,32,46,.13)'; x.lineWidth = 1; x.beginPath(); x.moveTo(ox, y); x.lineTo(ox + b.width, y); x.stroke();
-      x.setLineDash([2, 5]); x.strokeStyle = 'rgba(47,116,230,.5)'; x.beginPath(); x.moveTo(c, under + 2); x.lineTo(c, y); x.stroke(); x.setLineDash([]);
-      x.strokeStyle = '#14202e'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(a, y - 11); x.lineTo(a, y + 11); x.stroke();
-      if (Math.abs(gap) > 3) { x.strokeStyle = 'rgba(20,32,46,.5)'; x.lineWidth = 1.6; x.lineJoin = 'round'; x.beginPath(); x.moveTo(a, y); for (let i = 1; i < n; i++) x.lineTo(a + gap * i / n, y + (i % 2 ? -7 : 7)); x.lineTo(c, y); x.stroke(); }
-      x.fillStyle = '#2f74e6'; x.beginPath(); x.arc(c, y, 7, 0, 7); x.fill();
-      if (W > 760) { x.fillStyle = '#5c6672'; x.font = '500 15px Inter, sans-serif'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(name, ox - 24, y); }
+    if (view.width !== Math.round(W * k) || view.height !== Math.round(H * k)) { view.width = Math.round(W * k); view.height = Math.round(H * k); }
+    const x = view.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H);
+    const s = stage.getBoundingClientRect(), b = bar.getBoundingClientRect(), ox = b.left - s.left, under = b.bottom - s.top, wide = W > 760, { m } = drop;
+    const cx = ox + bar.clientLeft + m.x.x, way = Math.sign(m.wx) || 1;
+    const rows = [[m.v1, 0.36, '#2f74e6', say('speed now', 'скорость сейчас')], [m.v2, 0.66, '#9aa5b3', say('a moment ago', 'мгновение назад')]];
+    for (const [v, at, colour, name] of rows) {
+      const y = under + (H - under) * at, len = Math.min(150, W * 0.2) * Math.tanh(v / 900) * way, tip = cx + len;
+      x.fillStyle = x.strokeStyle = colour; x.lineWidth = 5; x.lineCap = x.lineJoin = 'round';
+      if (Math.abs(len) > 12) { x.beginPath(); x.moveTo(cx, y); x.lineTo(tip - 3 * way, y); x.stroke(); x.beginPath(); x.moveTo(tip - 10 * way, y - 9); x.lineTo(tip, y); x.lineTo(tip - 10 * way, y + 9); x.stroke(); }
+      x.beginPath(); x.arc(cx, y, 6, 0, 7); x.fill();
+      x.fillStyle = '#5c6672'; x.font = `500 ${wide ? 15 : 13}px Inter, sans-serif`; x.textAlign = wide ? 'right' : 'left'; x.textBaseline = 'middle'; x.fillText(name, wide ? ox - 24 : ox + 6, wide ? y : y - 22);
     }
   }
   // until somebody touches it, it shows by itself
   let mine = true, timer = 0; const items = $$('a', bar), order = [2, 0, 3, 1]; let n = 0;
   for (const t of ['pointerdown', 'keydown']) bar.addEventListener(t, () => { mine = false; clearInterval(timer); });
   new IntersectionObserver(([e]) => { clearInterval(timer); if (e.isIntersecting && mine && !matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => items[order[n++ % 4]].click(), slow.checked ? 4200 : 2200); }, { threshold: 0.6 }).observe(stage);
-  new ResizeObserver(paintCoils).observe(stage); document.addEventListener('lang', () => setTimeout(paintCoils, 60)); document.fonts?.ready.then(paintCoils);
+  new ResizeObserver(paint).observe(stage); document.addEventListener('lang', () => setTimeout(paint, 60)); document.fonts?.ready.then(paint);
 })();
 
 /* ---- two prints ---- */

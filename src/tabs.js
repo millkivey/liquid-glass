@@ -14,13 +14,17 @@ const mid = (i) => ({ x: i.x + i.w / 2, y: i.y + i.h / 2 });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, f) => a + (b - a) * f;
 
-/** A held bar gives way a little: it swells and its glass gets denser. */
+/** A held bar gives way a little: it swells at once, its glass gets denser, and when it is let go it springs back. */
 class Give {
   constructor(tabs) { this.tabs = tabs; this.up = new Spring(); }
-  to(on) { if (!calm()) { this.up.to = on ? 1 : 0; animate(this); } }
+  to(on, hard) {
+    if (calm() || this.up.to === +on) return;
+    this.up.to = +on; if (hard) this.up.v -= 16;              // after a real pull it swings back further
+    animate(this);
+  }
   tick(dt) {
     const { up } = this, { el, bar, wash } = this.tabs;
-    up.step(dt, 18, up.to ? 0.75 : 0.6);
+    if (up.to) up.step(dt, 45, 1); else up.step(dt, 14.4, 0.355);
     const done = up.still(0.002); if (done) up.jump(up.to);
     for (const e of [bar.tint, wash]) e?.style.setProperty('--lg-held', Math.max(0, up.x).toFixed(3));
     // Not in Safari and Firefox: there everything on the bar would have to be copied again.
@@ -66,6 +70,7 @@ export class Tabs {
     el.style.touchAction = this.axis === 'y' ? 'pan-x' : 'pan-y';
     this.sorted = this.axis ? [...this.items].sort((a, b) => a[this.axis] - b[this.axis]) : this.items;
     this.colours(); this.stale = true;
+    clearTimeout(this.early); this.early = setTimeout(() => { if (!this.dead && this.stale !== 'all' && this.el.dataset.lgLive !== '') this.print(); }, 160);
     this.drop.warm(this.items.map((t) => ({ w: t.w, h: t.h, r: this.roundness(t) })));
   }
 
@@ -111,16 +116,24 @@ export class Tabs {
     const r = this.roundness(it);
     if (instant || calm()) { this.drop.aim(it, r); this.drop.jump(); this.settle(); return; }
     this.live();
-    if (far) this.drop.lift(true);
-    this.landing = true;
     this.drop.aim(it, r);
+    if (this.thrown) { this.landing = 0; this.drop.lift(false); }          // let go after a drag: it lies down on the way
+    else { if (far) this.drop.lift(true); this.landing = Math.max(1.5, this.drop.left * 0.13); }      // sent there: it lies down when it has almost arrived
   }
 
-  /** From here until settle() the selected colour is printed separately and follows the drop. */
+  /** The labels once more, in the selected colour. Done ahead of time: an icon in them may have to be loaded first. */
+  print() {
+    if (this.ink && !this.stale) return;
+    this.ink?.remove(); this.stale = false;
+    this.ink = inkOf(this.items); this.ink.style.display = 'none';
+    // under the drop and under the labels: the lens sees the coloured print, not the labels
+    if (this.drop.space) this.drop.space.appendChild(this.ink); else this.el.insertBefore(this.ink, this.drop.el);
+  }
+
+  /** From here until settle() the print is seen under the drop, and follows it. */
   live() {
     if (this.el.dataset.lgLive === '') return;
-    if (this.stale) { this.ink?.remove(); this.ink = null; this.stale = false; }
-    if (!this.ink) this.ink = inkOf(this.items);
+    this.print();
     const home = this.drop.space || this.el;
     if (this.drop.space) {
       const src = sourceOf(this.el, this.bar?.o.source);
@@ -129,12 +142,11 @@ export class Tabs {
         this.wash ||= make('lg-wash', this.drop.space);
         Object.assign(this.wash.style, { width: this.el.clientWidth + 'px', height: this.el.clientHeight + 'px', borderRadius: this.bar.box().r + 'px', background: getComputedStyle(this.bar.tint).backgroundColor });
         this.wash.style.setProperty('--lg-more', this.bar.tint.style.getPropertyValue('--lg-more'));
-        home.appendChild(this.wash);
+        home.insertBefore(this.wash, this.ink);
       }
     }
-    if (this.drop.ghost) home.appendChild(this.drop.ghost);
-    // under the drop and under the labels: the lens sees the coloured print, not the labels
-    home.insertBefore(this.ink, home === this.el ? this.drop.el : null); this.ink.style.display = '';
+    if (this.drop.ghost) home.insertBefore(this.drop.ghost, this.ink);
+    this.ink.style.display = '';
     this.el.dataset.lgLive = '';
   }
 
@@ -160,10 +172,7 @@ export class Tabs {
       if (hit) cut(t.el, rect, t.x, t.y, t.w, t.h); else if (t.was) cut(t.el, null);
       t.was = hit;
     }
-    if (this.landing && !this.p?.on) {
-      const a = mid(rect), b = mid(this.items[this.on]);
-      if (Math.abs(a.x - b.x) < this.items[this.on].w * 0.3 && Math.abs(a.y - b.y) < this.items[this.on].h * 0.3) { this.landing = false; this.drop.lift(false); }
-    }
+    if (this.landing && !this.p?.on && this.drop.left <= this.landing) { this.landing = 0; this.drop.lift(false); }
   }
 
   /* ---- hands ---- */
@@ -194,13 +203,23 @@ export class Tabs {
   }
 
   grab() {
-    const p = this.p; if (!p || p.on || calm()) return;
-    clearTimeout(p.timer); p.on = true;
-    const c = mid(this.items[this.on] || this.items[p.i]);
-    p.dx = p.i === this.on ? p.at.x - c.x : 0; p.dy = p.i === this.on ? p.at.y - c.y : 0;
-    this.live(); this.give?.to(true); this.drop.lift(true); this.drag();
+    const p = this.p; if (calm()) return;
+    clearTimeout(this.lost); p.on = true;
+    const c = mid(this.items[p.i]); p.dx = p.at.x - c.x; p.dy = p.at.y - c.y;      // wherever the item is touched, the drop comes to its middle
+    this.live(); this.give?.to(true); this.drop.lift(true); this.landing = 0; this.drag(false);
   }
-  drag() { const p = this.p; this.drop.aim(this.follow({ x: p.at.x - p.dx, y: p.at.y - p.dy })); }
+  drag(inHand) { const p = this.p; this.drop.aim(this.follow({ x: p.at.x - p.dx, y: p.at.y - p.dy }), undefined, inHand); }
+
+  /** Let go over item i. */
+  release(i, p) {
+    this.thrown = p.moved;
+    if (i === this.on) this.go(i);
+    else {
+      if (p.moved) this.items[i].el.click();                  // if it was held still, the click that follows picks it
+      this.lost = setTimeout(() => { if (!this.p && !this.landing && this.drop.lifted) this.go(this.on); }, 400);      // the page wanted none of it: back
+    }
+    this.thrown = false;
+  }
 
   wire() {
     const { el } = this, on = (t, n, f, o) => { t.addEventListener(n, f, o); (this.off ||= []).push(() => t.removeEventListener(n, f, o)); };
@@ -209,18 +228,18 @@ export class Tabs {
       const at = this.point(e), i = this.nearest(at);
       if (i < 0) return;
       this.p = { id: e.pointerId, i, at, from: at, trail: [[performance.now(), at]] };
-      if (i === this.on) this.grab(); else this.p.timer = setTimeout(() => this.grab(), 170);
+      this.grab();
     });
     on(window, 'pointermove', (e) => {
       const p = this.p; if (!p || e.pointerId !== p.id) return;
       p.at = this.point(e); p.trail.push([performance.now(), p.at]);
-      if (Math.hypot(p.at.x - p.from.x, p.at.y - p.from.y) > 5) { p.moved = true; this.grab(); }
-      if (p.on) this.drag();
+      if (Math.hypot(p.at.x - p.from.x, p.at.y - p.from.y) > 5) p.moved = true;
+      if (p.on) this.drag(true);
     }, { passive: true });
     on(window, 'pointerup', (e) => {
       const p = this.p; if (!p || e.pointerId !== p.id) return;
-      clearTimeout(p.timer); this.p = null; this.give?.to(false);
-      if (!p.on) return;                                       // a plain tap: the click that follows does the rest
+      this.p = null; this.give?.to(false, p.moved);
+      if (!p.on) return;                                       // nothing moves here: the click that follows does the rest
       const q = { x: p.at.x - p.dx, y: p.at.y - p.dy };
       let i = p.moved ? this.nearest(q) : p.i;
       if (p.moved && i === this.on) {                          // a short flick: over to the neighbour it was heading for
@@ -228,10 +247,9 @@ export class Tabs {
         i = this.nearest({ x: q.x + clamp((p.at.x - a.x) * k, -t.w * 0.7, t.w * 0.7), y: q.y + clamp((p.at.y - a.y) * k, -t.h * 0.7, t.h * 0.7) });
       }
       if (p.moved) this.eat = performance.now();
-      if (i === this.on) this.go(i);
-      else if (p.moved) this.items[i].el.click();              // held still on another item: the click that follows picks it
+      this.release(i, p);
     });
-    on(window, 'pointercancel', (e) => { const p = this.p; if (p && e.pointerId === p.id) { clearTimeout(p.timer); this.p = null; this.give?.to(false); if (p.on) this.go(this.on); } });
+    on(window, 'pointercancel', (e) => { const p = this.p; if (p && e.pointerId === p.id) { this.p = null; this.give?.to(false); if (p.on) this.go(this.on); } });
     // after a drag the browser still sends a click to whatever is under the finger
     on(el, 'click', (e) => { if (!e.isTrusted) return; if (this.eat && performance.now() - this.eat < 80) { e.stopPropagation(); e.preventDefault(); } this.eat = 0; }, true);
     on(el, 'click', (e) => {
@@ -294,7 +312,7 @@ export class Tabs {
 
   destroy() {
     this.dead = true; this.off.forEach((f) => f()); this.seen.disconnect(); this.size.disconnect(); this.offTheme();
-    clearTimeout(this.later); clearTimeout(this.p?.timer);
+    clearTimeout(this.later); clearTimeout(this.early); clearTimeout(this.lost);
     this.items.forEach((t) => { cut(t.el, null); if (!t.el.getAttribute('style')) t.el.removeAttribute('style'); delete t.el.dataset.lgItem; delete t.el.dataset.lgOn; });
     this.give?.destroy(); this.drop.destroy(); this.ink?.remove(); this.bar?.destroy();
     this.el.classList.remove('lg-host', 'lg-tabs'); for (const k of ['lgLive', 'lgAccent']) delete this.el.dataset[k];

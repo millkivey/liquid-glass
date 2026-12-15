@@ -12,6 +12,7 @@
     ".": { "types": "./dist/liquid-glass.d.ts", "default": "./dist/liquid-glass.mjs" },
     "./script": "./dist/liquid-glass.min.js",
     "./optics": "./src/optics.js",
+    "./water": "./src/water.js",
     "./package.json": "./package.json"
   },
   "files": ["dist", "src"],

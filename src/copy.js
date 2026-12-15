@@ -2,7 +2,7 @@
 // Styles are copied as computed, so it looks right wherever it is put, even when the
 // page styles things by id or by where they stand.
 
-import { make } from './base.js';
+import { make, rgba } from './base.js';
 
 const KEEP = `display position top right bottom left float box-sizing width height min-width min-height max-width max-height aspect-ratio
 margin-top margin-right margin-bottom margin-left padding-top padding-right padding-bottom padding-left
@@ -33,13 +33,15 @@ function print(from, to, ink) {
 }
 const strip = (el) => { for (const a of [...el.attributes]) if ((DROP.has(a.name) && !(a.name === 'href' && el instanceof SVGElement)) || /^(aria-|data-|on)/.test(a.name)) el.removeAttribute(a.name); };
 const family = (el) => [el, ...el.querySelectorAll('*')];
+const painted = (el) => { const cs = getComputedStyle(el); return cs.backgroundImage !== 'none' || rgba(cs.backgroundColor)[3] > 0; };
 
 /** items: [{ el, x, y, w, h }] -> one layer with every item printed in its place, all in one colour. */
 export function inkOf(items) {
   const layer = make('lg-ink'); layer.setAttribute('aria-hidden', 'true'); layer.inert = true;
   for (const it of items) {
     const copy = it.el.cloneNode(true), from = family(it.el), to = family(copy), ink = getComputedStyle(it.el).color;
-    from.forEach((el, i) => { print(el, to[i], ink); strip(to[i]); });
+    const own = new Set();                                                 // a badge or a round picture stands on a colour of its own and keeps it
+    from.forEach((el, i) => { if (i && (own.has(el.parentElement) || painted(el))) own.add(el); print(el, to[i], own.has(el) ? null : ink); strip(to[i]); });
     Object.assign(copy.style, {
       position: 'absolute', left: it.x + 'px', top: it.y + 'px', right: 'auto', bottom: 'auto', width: it.w + 'px', height: it.h + 'px', boxSizing: 'border-box',
       margin: 0, transform: 'none', background: 'none', boxShadow: 'none', borderColor: 'transparent', color: 'inherit', clipPath: 'none', maxWidth: 'none', minWidth: 0,

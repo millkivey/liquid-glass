@@ -1,9 +1,11 @@
-// The drop: a small lens that lifts off, stretches while it travels and settles again.
+// The drop: a small lens that lifts off, gives like water while it travels and settles again.
 // Tabs, the switch and the slider are all the same drop with different things under it.
+// How it moves is in water.js; here it gets its glass and is put on the page.
 import { boxBend, boxTurn, boxLight } from './paint.js';
 import { Lens } from './lens.js';
 import { Mirror } from './mirror.js';
 import { Spring, animate, stop, calm } from './spring.js';
+import { Water } from './water.js';
 import { config, filterCss, make, setBackdrop, setLight } from './base.js';
 
 export const dropDefaults = {
@@ -16,11 +18,13 @@ export const dropDefaults = {
   rush: 2.4,        // times more than that at full speed
   light: 0, shine: 0.26, glow: 0, rim: 1, shade: 0.27, back: 1, side: 0,
   grow: 0.16,       // how much it gains on every side when it lifts, as a part of its height
-  wide: 1.28,       // and this many times more at its ends
-  speed: 19,        // how quickly it travels
+  wide: 1.33,       // and this many times more at its ends
+  speed: 16.6,      // how quickly it flies to another place
+  stretch: 1,       // how much it gives on the way: 0 for a stone, 1 for water
 };
 
 const STEP = 10, ROOM = 80, BLEED = 4;
+const SPARE = 1.24;      // the copy must never be scaled up, so its lens is made this much larger than the drop at rest
 const dpr = () => Math.min(3, Math.max(1, window.devicePixelRatio || 1));
 
 export class Drop {
@@ -41,8 +45,7 @@ export class Drop {
       this.fit();
     }
     this.shapes = new Map(); this.rush = 0;
-    this.l = new Spring(); this.r = new Spring(); this.t = new Spring(); this.b = new Spring();
-    this.w = new Spring(); this.h = new Spring(); this.up = new Spring();
+    this.m = new Water(); this.w = new Spring(); this.h = new Spring(); this.up = new Spring();
     this.draw();
   }
 
@@ -56,78 +59,79 @@ export class Drop {
     Object.assign(this.room.style, { width: w + ROOM * 2 + 'px', height: h + ROOM * 2 + 'px' });
   }
 
-  /** Where it should lie, in px from the host's top left corner. */
-  aim({ x, y, w, h }, radius) {
-    this.l.to = x; this.r.to = x + w; this.t.to = y; this.b.to = y + h; this.w.to = w; this.h.to = h;
+  /** Where it should lie, in px from the host's top left corner. `inHand`: something carries it, so it goes along at once. */
+  aim({ x, y, w, h }, radius, inHand) {
+    this.m.aim(x + w / 2, y + h / 2, inHand); this.w.to = w; this.h.to = h;
     if (radius !== undefined) this.radius = radius;
     if (!this.placed || calm()) return this.jump();
     animate(this);
   }
   jump() {
     this.placed = true;
-    for (const s of [this.l, this.r, this.t, this.b, this.w, this.h]) s.jump(s.to);
+    this.m.jump(this.m.x.to, this.m.y.to); this.w.jump(this.w.to); this.h.jump(this.h.to);
     if (calm()) this.up.jump(0);
     this.draw();
   }
   lift(on) { this.up.to = on && !calm() ? 1 : 0; animate(this); }
   get lifted() { return this.up.to === 1; }
+  /** The left edge of the place it is meant for. */
+  get goal() { return this.m.x.to - this.w.to / 2; }
+  /** How far it still has to go, px. */
+  get left() { const { x, y } = this.m; return Math.hypot(x.x - x.to, y.x - y.to); }
 
   tick(dt) {
-    const { l, r, t, b, w, h, up, o } = this, x0 = l.x + r.x, y0 = t.x + b.x;
-    this.pull(l, r, dt); this.pull(t, b, dt);
+    const { m, w, h, up, o } = this;
+    m.step(dt, o.speed, o.stretch);
     w.step(dt, o.speed, 1); h.step(dt, o.speed, 1);
-    up.step(dt, up.to ? 20 : 13, up.to ? 0.62 : 0.85);
+    up.step(dt, 24, 1);
     // the faster it goes, the further its colours part
-    const v = Math.min(1, Math.hypot(l.x + r.x - x0, t.x + b.x - y0) / 2 / dt / 700);
+    const v = Math.min(1, m.v / 700);
     this.rush += (v - this.rush) * (1 - Math.exp(-dt * (v > this.rush ? 22 : 7)));
-    const rest = [l, r, t, b, w, h].every((s) => s.still()) && up.still(0.002) && (this.rush < 0.02 || !up.to);
-    if (rest) { for (const s of [l, r, t, b, w, h, up]) s.jump(s.to); this.rush = 0; }
+    const rest = m.still() && w.still() && h.still() && up.still(0.002) && (this.rush < 0.02 || !up.to);
+    if (rest) { m.jump(m.x.to, m.y.to); for (const s of [w, h, up]) s.jump(s.to); this.rush = 0; }
     this.draw();
     if (rest) this.onrest?.();
     return !rest;
-  }
-
-  // Two springs, one for each end. The end that leads is stiffer than the one that
-  // trails, so the drop gets longer when it speeds up and gathers itself on arrival.
-  // Nothing in here knows about "stretching": it simply comes out that way.
-  pull(a, z, dt) {
-    const way = a.to + z.to - a.x - z.x, far = Math.min(1, Math.abs(way) / 40), s = this.o.speed;
-    const front = way > 0 ? z : a, back = way > 0 ? a : z;
-    front.step(dt, s * (1 + 0.3 * far), 0.8);
-    back.step(dt, s * (1 - 0.28 * far), 0.86);
   }
 
   /** What it gains on each side when it is up, px. */
   get gain() { const y = this.h.to * this.o.grow; return { x: y * this.o.wide, y }; }
 
   /**
-   * Makes the lens for a given size, or takes it from the shelf. Sizes go in steps of
-   * STEP px and the few px in between are done by scaling, so one flight needs about
-   * five lenses and the ends of the drop stay round however long it gets.
+   * Makes the lens for a drop that is w x h when it is up, or takes it from the shelf.
+   * Stretching is done by scaling, as water does it: the rim gets thinner where the drop is
+   * flat. Items of different widths get a lens for every STEP px between them.
    */
   shape(w, h, radius) {
-    const W = Math.ceil(w / STEP) * STEP, H = Math.ceil(h / 2) * 2, R = Math.min(radius, W / 2, H / 2), key = W + 'x' + H + 'x' + R.toFixed(1);
+    const copy = config.engine === 'copy', z = copy ? SPARE : 1;
+    const W = Math.ceil((w * z) / 2) * 2, H = Math.ceil((h * z) / 2) * 2, R = Math.min(radius * z, W / 2, H / 2), key = W + 'x' + H + 'x' + R.toFixed(1);
     let s = this.shapes.get(key);
     if (!s) {
-      const o = { ...this.o, bezel: Math.min(this.o.bezel, W / 2, H / 2) }, lens = config.engine === 'none' ? null : new Lens(), k = Math.min(2, dpr());
+      const a = this.o, o = { ...a, bezel: Math.min(a.bezel * z, W / 2, H / 2), depth: a.depth * z, gap: a.gap * z }, lens = config.engine === 'none' ? null : new Lens(), k = Math.min(2, dpr());
       // a copy with see-through parts cannot be split into colours and put together again
-      const copy = config.engine === 'copy', turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, o.bezel * 0.5, k, BLEED) : null;
+      const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, o.bezel * 0.5, k, BLEED) : null;
       const map = boxBend(W, H, R, { ...o, zoom: 1 }, k, BLEED);
       const pad = Math.ceil(map.out) + BLEED;                  // how far outside its outline the lens looks
-      lens?.set(map, W, H, { turn, pad, blur: copy && o.blur ? o.blur : null });
-      s = { W, H, R, lens, pad, light: boxLight(W, H, R, o, dpr()), key };
+      lens?.set(map, W, H, { turn, pad, blur: copy && a.blur ? a.blur * z : null });
+      s = { W, H, R, lens, pad, light: boxLight(W / z, H / z, R / z, a, dpr()), z, key };
       this.shapes.set(key, s);
       if (this.shapes.size > 40) { const [old] = this.shapes.keys(); if (old !== this.now?.key) { this.shapes.get(old).lens?.destroy(); this.shapes.delete(old); } }
     }
     return s;
   }
 
+  /** The lens for an item. `now` is the width the drop has while it comes from a wider or a narrower one. */
+  lensFor(w, h, r, now = w) {
+    const y = h * this.o.grow;
+    return this.shape((Math.abs(now - w) < 1 ? w : Math.ceil(now / STEP) * STEP) + y * this.o.wide * 2, h + y * 2, r + y);
+  }
+
   /** Makes the lenses a flight will need before it starts. */
   warm(sizes) {
-    const list = [], { grow, wide } = this.o;
-    for (const { w, h, r } of sizes) { const y = h * grow * 2, x = y * wide; for (let k = w + x; k <= w * 1.6 + x; k += STEP) list.push([k, h * 1.06 + y * 1.1, r + y / 2]); }
+    const list = sizes.map((s) => [s.w, s.h, s.r]), all = sizes.map((s) => s.w), most = Math.max(...all);
+    for (let k = Math.ceil(Math.min(...all) / STEP) * STEP; most - k > 1; k += STEP) list.push([sizes[0].w, sizes[0].h, sizes[0].r, k]);
     clearTimeout(this.later);
-    const next = () => { const t = performance.now(); while (list.length && performance.now() - t < 6) this.shape(...list.pop()); if (list.length) this.later = setTimeout(next, 30); };
+    const next = () => { const t = performance.now(); while (list.length && performance.now() - t < 6) this.lensFor(...list.shift()); if (list.length) this.later = setTimeout(next, 30); };
     this.later = setTimeout(next, 120);
   }
 
@@ -137,6 +141,10 @@ export class Drop {
     Object.assign(this.el.style, { width: s.W + 'px', height: s.H + 'px', borderRadius: s.R + 'px' });
     this.bent.style.inset = -s.pad + 'px';
     setLight(this.light, s.light);
+    if (s.z !== 1) {                                          // the light is not filtered, so it keeps its own size
+      const { out } = s.light;
+      Object.assign(this.light.style, { right: 'auto', bottom: 'auto', left: -out * s.z + 'px', top: -out * s.z + 'px', width: s.W / s.z + out * 2 + 'px', height: s.H / s.z + out * 2 + 'px', transformOrigin: '0 0', transform: `scale(${s.z})` });
+    }
     this.k = -1; this.hue = -1;
     const f = filterCss(this.o, s.lens ? s.lens.url : '');
     if (this.room) this.bent.style.filter = filterCss({ ...this.o, blur: 0 }, s.lens.url);
@@ -145,15 +153,9 @@ export class Drop {
 
   draw() {
     if (!this.placed) return;
-    const { l, r, t, b, w, h, o } = this, up = Math.max(0, this.up.x), k = Math.min(1, up), g = this.gain;
-    // water keeps its volume: longer means thinner
-    const long = (r.x - l.x) / Math.max(1, w.x), tall = (b.x - t.x) / Math.max(1, h.x);
-    const thin = (v) => Math.max(0.78, Math.min(1.06, 1 / Math.sqrt(Math.max(0.2, v))));
-    const ww = (r.x - l.x) * thin(tall) + g.x * 2 * up, hh = (b.x - t.x) * thin(long) + g.y * 2 * up;
-    const cx = (l.x + r.x) / 2, cy = (t.x + b.x) / 2;
-    // Always a little bigger than needed, never smaller: Safari misplaces what is inside
-    // a filtered element that is being scaled up, and scaling down also looks sharper.
-    this.use(this.shape(Math.min(ww + g.x * 2 * (1 - up), w.to * 2.4 + g.x * 2), h.to * 1.06 + g.y * 2.2, (this.radius ?? 1e3) + g.y));
+    const { m, w, h, o } = this, up = Math.max(0, this.up.x), k = Math.min(1, up), g = this.gain;
+    const { x: cx, y: cy, w: ww, h: hh } = m.box(w.x + g.x * 2 * up, h.x + g.y * 2 * up);
+    this.use(this.lensFor(w.to, h.to, this.radius ?? 1e3, w.x));
     const s = this.now, sx = ww / s.W, sy = hh / s.H;
     const put = (e, W, H) => { e.style.transform = `translate(${(cx - W / 2).toFixed(2)}px,${(cy - H / 2).toFixed(2)}px) scale(${(ww / W).toFixed(4)},${(hh / H).toFixed(4)})`; };
     put(this.el, s.W, s.H); put(this.rest, w.to, h.to);
@@ -167,7 +169,7 @@ export class Drop {
       this.el.style.setProperty('--lg-up', k.toFixed(3));
       if (Math.abs(k - this.k) > 0.004 || (k === 1 && this.k !== 1)) { this.k = k; s.lens?.strength(k); }
       const hue = o.rainbow * k * (1 + (o.rush - 1) * this.rush);
-      if (Math.abs(hue - this.hue) > 0.04) { this.hue = hue; s.lens?.part(hue); }
+      if (Math.abs(hue - this.hue) > 0.04) { this.hue = hue; s.lens?.part(hue * s.z); }
       if (this.room) {                                        // undoes the drop's own move and stretch
         const r = this.room.style; r.left = (s.pad + s.W / 2 - (cx + ROOM) / sx).toFixed(3) + 'px'; r.top = (s.pad + s.H / 2 - (cy + ROOM) / sy).toFixed(3) + 'px';
         r.transform = `scale(${(1 / sx).toFixed(5)},${(1 / sy).toFixed(5)})`;

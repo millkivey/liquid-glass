@@ -289,7 +289,7 @@ function engineOf() {
   return /Chrom(e|ium)\//.test(navigator.userAgent) && CSS.supports("backdrop-filter", "url(#a)") ? "live" : "copy";
 }
 var config = { engine: engineOf(), source: null, speed: 1 };
-var numeric = ["bezel", "depth", "gap", "ior", "blur", "saturate", "rainbow", "light", "shine", "glow", "rim", "shade", "back", "side", "radius", "amount", "zoom", "bright", "round", "grow", "wide", "rush", "speed", "bar"];
+var numeric = ["bezel", "depth", "gap", "ior", "blur", "saturate", "rainbow", "light", "shine", "glow", "rim", "shade", "back", "side", "radius", "amount", "zoom", "bright", "round", "grow", "wide", "rush", "speed", "stretch", "bar"];
 function cssOptions(el, prefix = "--glass-") {
   const cs = getComputedStyle(el), out = {};
   for (const k of numeric) {
@@ -543,14 +543,20 @@ var strip = (el) => {
   for (const a of [...el.attributes]) if (DROP.has(a.name) && !(a.name === "href" && el instanceof SVGElement) || /^(aria-|data-|on)/.test(a.name)) el.removeAttribute(a.name);
 };
 var family = (el) => [el, ...el.querySelectorAll("*")];
+var painted = (el) => {
+  const cs = getComputedStyle(el);
+  return cs.backgroundImage !== "none" || rgba(cs.backgroundColor)[3] > 0;
+};
 function inkOf(items) {
   const layer = make("lg-ink");
   layer.setAttribute("aria-hidden", "true");
   layer.inert = true;
   for (const it of items) {
     const copy = it.el.cloneNode(true), from = family(it.el), to = family(copy), ink = getComputedStyle(it.el).color;
+    const own = /* @__PURE__ */ new Set();
     from.forEach((el, i) => {
-      print(el, to[i], ink);
+      if (i && (own.has(el.parentElement) || painted(el))) own.add(el);
+      print(el, to[i], own.has(el) ? null : ink);
       strip(to[i]);
     });
     Object.assign(copy.style, {
@@ -1337,6 +1343,101 @@ var Pane = class {
   }
 };
 
+// src/water.js
+var water = {
+  lag: 0.039,
+  // s, how long ago "a moment ago" is
+  pull: 107,
+  // px/s of difference that already pull it quite hard
+  long: 0.21,
+  flat: 0.35,
+  // speeding up: at most this much longer, and this much flatter
+  short: 0.26,
+  tall: 0.24,
+  // braking: at most this much shorter, and this much taller
+  skin: 14.9,
+  calm: 0.89,
+  // the spring of its skin: how quickly it gives, how little it wobbles after
+  tail: 1.2,
+  // its front stays with the hand and its tail trails: 1 for exactly that
+  land: 0.875,
+  // on its own it overshoots a little: 1 for not at all
+  keep: 0.5
+  // how much of the hand's speed it has when it is thrown
+};
+var ease = (dt, time) => 1 - Math.exp(-dt / time);
+var Water = class {
+  constructor() {
+    this.x = new Spring();
+    this.y = new Spring();
+    this.ex = new Spring();
+    this.ey = new Spring();
+    this.calm();
+  }
+  /** Round, still, and with no memory of having moved. */
+  calm() {
+    this.ex.jump(0);
+    this.ey.jump(0);
+    this.was = { x: this.x.x, y: this.y.x };
+    this.hand = null;
+    this.v = this.v1 = this.v2 = this.wx = this.wy = 0;
+  }
+  jump(x, y) {
+    this.x.jump(x);
+    this.y.jump(y);
+    this.calm();
+  }
+  /** Sends it to (x, y). In a hand it goes along at once, on its own it flies there. */
+  aim(x, y, inHand) {
+    if (inHand) {
+      this.hand ||= { x: 0, y: 0 };
+      this.x.x += x - this.x.to;
+      this.y.x += y - this.y.to;
+    } else if (this.hand) {
+      this.x.v += this.hand.x * water.keep;
+      this.y.v += this.hand.y * water.keep;
+      this.hand = null;
+    }
+    this.x.to = x;
+    this.y.to = y;
+  }
+  /** `speed` is how quickly it flies, `stretch` how much it gives: 0 for a stone, 1 for water. */
+  step(dt, speed, stretch = 1) {
+    const { x, y, ex, ey, was, hand } = this, c = water;
+    x.step(dt, speed, c.land);
+    y.step(dt, speed, c.land);
+    const vx = (x.x - was.x) / dt, vy = (y.x - was.y) / dt, v = this.v = Math.hypot(vx, vy);
+    was.x = x.x;
+    was.y = y.x;
+    if (hand) {
+      const f = ease(dt, 0.03);
+      hand.x += (vx - hand.x) * f;
+      hand.y += (vy - hand.y) * f;
+    }
+    if (v > 30) {
+      const f = ease(dt, 0.024);
+      this.wx += (vx / v - this.wx) * f;
+      this.wy += (vy / v - this.wy) * f;
+    }
+    this.v1 += (v - this.v1) * ease(dt, c.lag);
+    this.v2 += (this.v1 - this.v2) * ease(dt, c.lag);
+    const k = Math.tanh((this.v1 - this.v2) / c.pull) * stretch, along = k * (k > 0 ? c.long : c.short), across = -k * (k > 0 ? c.flat : c.tall);
+    const n = this.wx ** 2 + this.wy ** 2, p = n ? this.wx ** 2 / n : 1;
+    ex.to = along * p + across * (1 - p);
+    ey.to = along * (1 - p) + across * p;
+    ex.step(dt, c.skin, c.calm);
+    ey.step(dt, c.skin, c.calm);
+  }
+  /** What it fills now if it is w x h at rest. x and y are its middle. */
+  box(w, h) {
+    const W = w * (1 + this.ex.x), H = h * (1 + this.ey.x), d = water.tail / 2;
+    return { x: this.x.x - this.wx * (W - w) * d, y: this.y.x - this.wy * (H - h) * d, w: W, h: H };
+  }
+  still() {
+    return this.x.still() && this.y.still() && this.ex.still(2e-3) && this.ey.still(2e-3) && this.v2 < 12;
+  }
+};
+
 // src/drop.js
 var dropDefaults = {
   // The rim is turned up, so near the edge the drop looks outwards: a strip of what lies
@@ -1363,14 +1464,17 @@ var dropDefaults = {
   side: 0,
   grow: 0.16,
   // how much it gains on every side when it lifts, as a part of its height
-  wide: 1.28,
+  wide: 1.33,
   // and this many times more at its ends
-  speed: 19
-  // how quickly it travels
+  speed: 16.6,
+  // how quickly it flies to another place
+  stretch: 1
+  // how much it gives on the way: 0 for a stone, 1 for water
 };
 var STEP = 10;
 var ROOM = 80;
 var BLEED = 4;
+var SPARE = 1.24;
 var dpr = () => Math.min(3, Math.max(1, window.devicePixelRatio || 1));
 var Drop = class {
   /** onframe(rect, lift) is called whenever the drop is drawn. rect: { x, y, w, h, rx, ry }, in host px. */
@@ -1392,10 +1496,7 @@ var Drop = class {
     }
     this.shapes = /* @__PURE__ */ new Map();
     this.rush = 0;
-    this.l = new Spring();
-    this.r = new Spring();
-    this.t = new Spring();
-    this.b = new Spring();
+    this.m = new Water();
     this.w = new Spring();
     this.h = new Spring();
     this.up = new Spring();
@@ -1410,12 +1511,9 @@ var Drop = class {
     Object.assign(this.space.style, { width: w + "px", height: h + "px" });
     Object.assign(this.room.style, { width: w + ROOM * 2 + "px", height: h + ROOM * 2 + "px" });
   }
-  /** Where it should lie, in px from the host's top left corner. */
-  aim({ x, y, w, h }, radius) {
-    this.l.to = x;
-    this.r.to = x + w;
-    this.t.to = y;
-    this.b.to = y + h;
+  /** Where it should lie, in px from the host's top left corner. `inHand`: something carries it, so it goes along at once. */
+  aim({ x, y, w, h }, radius, inHand) {
+    this.m.aim(x + w / 2, y + h / 2, inHand);
     this.w.to = w;
     this.h.to = h;
     if (radius !== void 0) this.radius = radius;
@@ -1424,7 +1522,9 @@ var Drop = class {
   }
   jump() {
     this.placed = true;
-    for (const s of [this.l, this.r, this.t, this.b, this.w, this.h]) s.jump(s.to);
+    this.m.jump(this.m.x.to, this.m.y.to);
+    this.w.jump(this.w.to);
+    this.h.jump(this.h.to);
     if (calm()) this.up.jump(0);
     this.draw();
   }
@@ -1435,33 +1535,33 @@ var Drop = class {
   get lifted() {
     return this.up.to === 1;
   }
+  /** The left edge of the place it is meant for. */
+  get goal() {
+    return this.m.x.to - this.w.to / 2;
+  }
+  /** How far it still has to go, px. */
+  get left() {
+    const { x, y } = this.m;
+    return Math.hypot(x.x - x.to, y.x - y.to);
+  }
   tick(dt) {
     var _a;
-    const { l, r, t, b, w, h, up, o } = this, x0 = l.x + r.x, y0 = t.x + b.x;
-    this.pull(l, r, dt);
-    this.pull(t, b, dt);
+    const { m, w, h, up, o } = this;
+    m.step(dt, o.speed, o.stretch);
     w.step(dt, o.speed, 1);
     h.step(dt, o.speed, 1);
-    up.step(dt, up.to ? 20 : 13, up.to ? 0.62 : 0.85);
-    const v = Math.min(1, Math.hypot(l.x + r.x - x0, t.x + b.x - y0) / 2 / dt / 700);
+    up.step(dt, 24, 1);
+    const v = Math.min(1, m.v / 700);
     this.rush += (v - this.rush) * (1 - Math.exp(-dt * (v > this.rush ? 22 : 7)));
-    const rest = [l, r, t, b, w, h].every((s) => s.still()) && up.still(2e-3) && (this.rush < 0.02 || !up.to);
+    const rest = m.still() && w.still() && h.still() && up.still(2e-3) && (this.rush < 0.02 || !up.to);
     if (rest) {
-      for (const s of [l, r, t, b, w, h, up]) s.jump(s.to);
+      m.jump(m.x.to, m.y.to);
+      for (const s of [w, h, up]) s.jump(s.to);
       this.rush = 0;
     }
     this.draw();
     if (rest) (_a = this.onrest) == null ? void 0 : _a.call(this);
     return !rest;
-  }
-  // Two springs, one for each end. The end that leads is stiffer than the one that
-  // trails, so the drop gets longer when it speeds up and gathers itself on arrival.
-  // Nothing in here knows about "stretching": it simply comes out that way.
-  pull(a, z, dt) {
-    const way = a.to + z.to - a.x - z.x, far = Math.min(1, Math.abs(way) / 40), s = this.o.speed;
-    const front = way > 0 ? z : a, back = way > 0 ? a : z;
-    front.step(dt, s * (1 + 0.3 * far), 0.8);
-    back.step(dt, s * (1 - 0.28 * far), 0.86);
   }
   /** What it gains on each side when it is up, px. */
   get gain() {
@@ -1469,21 +1569,22 @@ var Drop = class {
     return { x: y * this.o.wide, y };
   }
   /**
-   * Makes the lens for a given size, or takes it from the shelf. Sizes go in steps of
-   * STEP px and the few px in between are done by scaling, so one flight needs about
-   * five lenses and the ends of the drop stay round however long it gets.
+   * Makes the lens for a drop that is w x h when it is up, or takes it from the shelf.
+   * Stretching is done by scaling, as water does it: the rim gets thinner where the drop is
+   * flat. Items of different widths get a lens for every STEP px between them.
    */
   shape(w, h, radius) {
     var _a, _b;
-    const W = Math.ceil(w / STEP) * STEP, H = Math.ceil(h / 2) * 2, R = Math.min(radius, W / 2, H / 2), key = W + "x" + H + "x" + R.toFixed(1);
+    const copy = config.engine === "copy", z = copy ? SPARE : 1;
+    const W = Math.ceil(w * z / 2) * 2, H = Math.ceil(h * z / 2) * 2, R = Math.min(radius * z, W / 2, H / 2), key = W + "x" + H + "x" + R.toFixed(1);
     let s = this.shapes.get(key);
     if (!s) {
-      const o = { ...this.o, bezel: Math.min(this.o.bezel, W / 2, H / 2) }, lens = config.engine === "none" ? null : new Lens(), k = Math.min(2, dpr());
-      const copy = config.engine === "copy", turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, o.bezel * 0.5, k, BLEED) : null;
+      const a = this.o, o = { ...a, bezel: Math.min(a.bezel * z, W / 2, H / 2), depth: a.depth * z, gap: a.gap * z }, lens = config.engine === "none" ? null : new Lens(), k = Math.min(2, dpr());
+      const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, o.bezel * 0.5, k, BLEED) : null;
       const map = boxBend(W, H, R, { ...o, zoom: 1 }, k, BLEED);
       const pad = Math.ceil(map.out) + BLEED;
-      lens == null ? void 0 : lens.set(map, W, H, { turn, pad, blur: copy && o.blur ? o.blur : null });
-      s = { W, H, R, lens, pad, light: boxLight(W, H, R, o, dpr()), key };
+      lens == null ? void 0 : lens.set(map, W, H, { turn, pad, blur: copy && a.blur ? a.blur * z : null });
+      s = { W, H, R, lens, pad, light: boxLight(W / z, H / z, R / z, a, dpr()), z, key };
       this.shapes.set(key, s);
       if (this.shapes.size > 40) {
         const [old] = this.shapes.keys();
@@ -1495,17 +1596,19 @@ var Drop = class {
     }
     return s;
   }
+  /** The lens for an item. `now` is the width the drop has while it comes from a wider or a narrower one. */
+  lensFor(w, h, r, now = w) {
+    const y = h * this.o.grow;
+    return this.shape((Math.abs(now - w) < 1 ? w : Math.ceil(now / STEP) * STEP) + y * this.o.wide * 2, h + y * 2, r + y);
+  }
   /** Makes the lenses a flight will need before it starts. */
   warm(sizes) {
-    const list = [], { grow, wide } = this.o;
-    for (const { w, h, r } of sizes) {
-      const y = h * grow * 2, x = y * wide;
-      for (let k = w + x; k <= w * 1.6 + x; k += STEP) list.push([k, h * 1.06 + y * 1.1, r + y / 2]);
-    }
+    const list = sizes.map((s) => [s.w, s.h, s.r]), all2 = sizes.map((s) => s.w), most = Math.max(...all2);
+    for (let k = Math.ceil(Math.min(...all2) / STEP) * STEP; most - k > 1; k += STEP) list.push([sizes[0].w, sizes[0].h, sizes[0].r, k]);
     clearTimeout(this.later);
     const next = () => {
       const t = performance.now();
-      while (list.length && performance.now() - t < 6) this.shape(...list.pop());
+      while (list.length && performance.now() - t < 6) this.lensFor(...list.shift());
       if (list.length) this.later = setTimeout(next, 30);
     };
     this.later = setTimeout(next, 120);
@@ -1516,6 +1619,10 @@ var Drop = class {
     Object.assign(this.el.style, { width: s.W + "px", height: s.H + "px", borderRadius: s.R + "px" });
     this.bent.style.inset = -s.pad + "px";
     setLight(this.light, s.light);
+    if (s.z !== 1) {
+      const { out } = s.light;
+      Object.assign(this.light.style, { right: "auto", bottom: "auto", left: -out * s.z + "px", top: -out * s.z + "px", width: s.W / s.z + out * 2 + "px", height: s.H / s.z + out * 2 + "px", transformOrigin: "0 0", transform: `scale(${s.z})` });
+    }
     this.k = -1;
     this.hue = -1;
     const f = filterCss(this.o, s.lens ? s.lens.url : "");
@@ -1525,12 +1632,9 @@ var Drop = class {
   draw() {
     var _a, _b, _c, _d;
     if (!this.placed) return;
-    const { l, r, t, b, w, h, o } = this, up = Math.max(0, this.up.x), k = Math.min(1, up), g = this.gain;
-    const long = (r.x - l.x) / Math.max(1, w.x), tall = (b.x - t.x) / Math.max(1, h.x);
-    const thin = (v) => Math.max(0.78, Math.min(1.06, 1 / Math.sqrt(Math.max(0.2, v))));
-    const ww = (r.x - l.x) * thin(tall) + g.x * 2 * up, hh = (b.x - t.x) * thin(long) + g.y * 2 * up;
-    const cx = (l.x + r.x) / 2, cy = (t.x + b.x) / 2;
-    this.use(this.shape(Math.min(ww + g.x * 2 * (1 - up), w.to * 2.4 + g.x * 2), h.to * 1.06 + g.y * 2.2, (this.radius ?? 1e3) + g.y));
+    const { m, w, h, o } = this, up = Math.max(0, this.up.x), k = Math.min(1, up), g = this.gain;
+    const { x: cx, y: cy, w: ww, h: hh } = m.box(w.x + g.x * 2 * up, h.x + g.y * 2 * up);
+    this.use(this.lensFor(w.to, h.to, this.radius ?? 1e3, w.x));
     const s = this.now, sx = ww / s.W, sy = hh / s.H;
     const put = (e, W, H) => {
       e.style.transform = `translate(${(cx - W / 2).toFixed(2)}px,${(cy - H / 2).toFixed(2)}px) scale(${(ww / W).toFixed(4)},${(hh / H).toFixed(4)})`;
@@ -1558,13 +1662,13 @@ var Drop = class {
       const hue = o.rainbow * k * (1 + (o.rush - 1) * this.rush);
       if (Math.abs(hue - this.hue) > 0.04) {
         this.hue = hue;
-        (_b = s.lens) == null ? void 0 : _b.part(hue);
+        (_b = s.lens) == null ? void 0 : _b.part(hue * s.z);
       }
       if (this.room) {
-        const r2 = this.room.style;
-        r2.left = (s.pad + s.W / 2 - (cx + ROOM) / sx).toFixed(3) + "px";
-        r2.top = (s.pad + s.H / 2 - (cy + ROOM) / sy).toFixed(3) + "px";
-        r2.transform = `scale(${(1 / sx).toFixed(5)},${(1 / sy).toFixed(5)})`;
+        const r = this.room.style;
+        r.left = (s.pad + s.W / 2 - (cx + ROOM) / sx).toFixed(3) + "px";
+        r.top = (s.pad + s.H / 2 - (cy + ROOM) / sy).toFixed(3) + "px";
+        r.transform = `scale(${(1 / sx).toFixed(5)},${(1 / sy).toFixed(5)})`;
         if (woke) (_c = this.mirror) == null ? void 0 : _c.sync();
         if (this.mirror) Object.assign(this.ghost.style, { left: cx - ww / 2 + "px", top: cy - hh / 2 + "px", width: ww + "px", height: hh + "px", borderRadius: `${s.R * sx}px/${s.R * sy}px`, opacity: 1 - k });
       }
@@ -1632,15 +1736,16 @@ var Give = class {
     this.tabs = tabs;
     this.up = new Spring();
   }
-  to(on) {
-    if (!calm()) {
-      this.up.to = on ? 1 : 0;
-      animate(this);
-    }
+  to(on, hard) {
+    if (calm() || this.up.to === +on) return;
+    this.up.to = +on;
+    if (hard) this.up.v -= 16;
+    animate(this);
   }
   tick(dt) {
     const { up } = this, { el, bar, wash } = this.tabs;
-    up.step(dt, 18, up.to ? 0.75 : 0.6);
+    if (up.to) up.step(dt, 45, 1);
+    else up.step(dt, 14.4, 0.355);
     const done2 = up.still(2e-3);
     if (done2) up.jump(up.to);
     for (const e of [bar.tint, wash]) e == null ? void 0 : e.style.setProperty("--lg-held", Math.max(0, up.x).toFixed(3));
@@ -1701,6 +1806,10 @@ var Tabs = class {
     this.sorted = this.axis ? [...this.items].sort((a, b) => a[this.axis] - b[this.axis]) : this.items;
     this.colours();
     this.stale = true;
+    clearTimeout(this.early);
+    this.early = setTimeout(() => {
+      if (!this.dead && this.stale !== "all" && this.el.dataset.lgLive !== "") this.print();
+    }, 160);
     this.drop.warm(this.items.map((t) => ({ w: t.w, h: t.h, r: this.roundness(t) })));
   }
   /** The item's own radius, or the one that runs parallel to the bar's corner. */
@@ -1762,33 +1871,43 @@ var Tabs = class {
       return;
     }
     this.live();
-    if (far) this.drop.lift(true);
-    this.landing = true;
     this.drop.aim(it, r);
-  }
-  /** From here until settle() the selected colour is printed separately and follows the drop. */
-  live() {
-    var _a, _b;
-    if (this.el.dataset.lgLive === "") return;
-    if (this.stale) {
-      (_a = this.ink) == null ? void 0 : _a.remove();
-      this.ink = null;
-      this.stale = false;
+    if (this.thrown) {
+      this.landing = 0;
+      this.drop.lift(false);
+    } else {
+      if (far) this.drop.lift(true);
+      this.landing = Math.max(1.5, this.drop.left * 0.13);
     }
-    if (!this.ink) this.ink = inkOf(this.items);
+  }
+  /** The labels once more, in the selected colour. Done ahead of time: an icon in them may have to be loaded first. */
+  print() {
+    var _a;
+    if (this.ink && !this.stale) return;
+    (_a = this.ink) == null ? void 0 : _a.remove();
+    this.stale = false;
+    this.ink = inkOf(this.items);
+    this.ink.style.display = "none";
+    if (this.drop.space) this.drop.space.appendChild(this.ink);
+    else this.el.insertBefore(this.ink, this.drop.el);
+  }
+  /** From here until settle() the print is seen under the drop, and follows it. */
+  live() {
+    var _a;
+    if (this.el.dataset.lgLive === "") return;
+    this.print();
     const home = this.drop.space || this.el;
     if (this.drop.space) {
-      const src = sourceOf(this.el, (_b = this.bar) == null ? void 0 : _b.o.source);
+      const src = sourceOf(this.el, (_a = this.bar) == null ? void 0 : _a.o.source);
       this.drop.reflect(src, this.bar ? `saturate(${this.bar.o.saturate})` : "");
       if (src && this.bar) {
         this.wash ||= make("lg-wash", this.drop.space);
         Object.assign(this.wash.style, { width: this.el.clientWidth + "px", height: this.el.clientHeight + "px", borderRadius: this.bar.box().r + "px", background: getComputedStyle(this.bar.tint).backgroundColor });
         this.wash.style.setProperty("--lg-more", this.bar.tint.style.getPropertyValue("--lg-more"));
-        home.appendChild(this.wash);
+        home.insertBefore(this.wash, this.ink);
       }
     }
-    if (this.drop.ghost) home.appendChild(this.drop.ghost);
-    home.insertBefore(this.ink, home === this.el ? this.drop.el : null);
+    if (this.drop.ghost) home.insertBefore(this.drop.ghost, this.ink);
     this.ink.style.display = "";
     this.el.dataset.lgLive = "";
   }
@@ -1818,12 +1937,9 @@ var Tabs = class {
       else if (t.was) cut(t.el, null);
       t.was = hit;
     }
-    if (this.landing && !((_a = this.p) == null ? void 0 : _a.on)) {
-      const a = mid(rect), b = mid(this.items[this.on]);
-      if (Math.abs(a.x - b.x) < this.items[this.on].w * 0.3 && Math.abs(a.y - b.y) < this.items[this.on].h * 0.3) {
-        this.landing = false;
-        this.drop.lift(false);
-      }
+    if (this.landing && !((_a = this.p) == null ? void 0 : _a.on) && this.drop.left <= this.landing) {
+      this.landing = 0;
+      this.drop.lift(false);
     }
   }
   /* ---- hands ---- */
@@ -1862,20 +1978,33 @@ var Tabs = class {
   grab() {
     var _a;
     const p = this.p;
-    if (!p || p.on || calm()) return;
-    clearTimeout(p.timer);
+    if (calm()) return;
+    clearTimeout(this.lost);
     p.on = true;
-    const c = mid(this.items[this.on] || this.items[p.i]);
-    p.dx = p.i === this.on ? p.at.x - c.x : 0;
-    p.dy = p.i === this.on ? p.at.y - c.y : 0;
+    const c = mid(this.items[p.i]);
+    p.dx = p.at.x - c.x;
+    p.dy = p.at.y - c.y;
     this.live();
     (_a = this.give) == null ? void 0 : _a.to(true);
     this.drop.lift(true);
-    this.drag();
+    this.landing = 0;
+    this.drag(false);
   }
-  drag() {
+  drag(inHand) {
     const p = this.p;
-    this.drop.aim(this.follow({ x: p.at.x - p.dx, y: p.at.y - p.dy }));
+    this.drop.aim(this.follow({ x: p.at.x - p.dx, y: p.at.y - p.dy }), void 0, inHand);
+  }
+  /** Let go over item i. */
+  release(i, p) {
+    this.thrown = p.moved;
+    if (i === this.on) this.go(i);
+    else {
+      if (p.moved) this.items[i].el.click();
+      this.lost = setTimeout(() => {
+        if (!this.p && !this.landing && this.drop.lifted) this.go(this.on);
+      }, 400);
+    }
+    this.thrown = false;
   }
   wire() {
     var _a;
@@ -1888,27 +2017,22 @@ var Tabs = class {
       const at = this.point(e), i = this.nearest(at);
       if (i < 0) return;
       this.p = { id: e.pointerId, i, at, from: at, trail: [[performance.now(), at]] };
-      if (i === this.on) this.grab();
-      else this.p.timer = setTimeout(() => this.grab(), 170);
+      this.grab();
     });
     on(window, "pointermove", (e) => {
       const p = this.p;
       if (!p || e.pointerId !== p.id) return;
       p.at = this.point(e);
       p.trail.push([performance.now(), p.at]);
-      if (Math.hypot(p.at.x - p.from.x, p.at.y - p.from.y) > 5) {
-        p.moved = true;
-        this.grab();
-      }
-      if (p.on) this.drag();
+      if (Math.hypot(p.at.x - p.from.x, p.at.y - p.from.y) > 5) p.moved = true;
+      if (p.on) this.drag(true);
     }, { passive: true });
     on(window, "pointerup", (e) => {
       var _a2;
       const p = this.p;
       if (!p || e.pointerId !== p.id) return;
-      clearTimeout(p.timer);
       this.p = null;
-      (_a2 = this.give) == null ? void 0 : _a2.to(false);
+      (_a2 = this.give) == null ? void 0 : _a2.to(false, p.moved);
       if (!p.on) return;
       const q = { x: p.at.x - p.dx, y: p.at.y - p.dy };
       let i = p.moved ? this.nearest(q) : p.i;
@@ -1917,14 +2041,12 @@ var Tabs = class {
         i = this.nearest({ x: q.x + clamp((p.at.x - a.x) * k, -t.w * 0.7, t.w * 0.7), y: q.y + clamp((p.at.y - a.y) * k, -t.h * 0.7, t.h * 0.7) });
       }
       if (p.moved) this.eat = performance.now();
-      if (i === this.on) this.go(i);
-      else if (p.moved) this.items[i].el.click();
+      this.release(i, p);
     });
     on(window, "pointercancel", (e) => {
       var _a2;
       const p = this.p;
       if (p && e.pointerId === p.id) {
-        clearTimeout(p.timer);
         this.p = null;
         (_a2 = this.give) == null ? void 0 : _a2.to(false);
         if (p.on) this.go(this.on);
@@ -2018,24 +2140,25 @@ var Tabs = class {
     return this.refresh();
   }
   destroy() {
-    var _a, _b, _c, _d;
+    var _a, _b, _c;
     this.dead = true;
     this.off.forEach((f) => f());
     this.seen.disconnect();
     this.size.disconnect();
     this.offTheme();
     clearTimeout(this.later);
-    clearTimeout((_a = this.p) == null ? void 0 : _a.timer);
+    clearTimeout(this.early);
+    clearTimeout(this.lost);
     this.items.forEach((t) => {
       cut(t.el, null);
       if (!t.el.getAttribute("style")) t.el.removeAttribute("style");
       delete t.el.dataset.lgItem;
       delete t.el.dataset.lgOn;
     });
-    (_b = this.give) == null ? void 0 : _b.destroy();
+    (_a = this.give) == null ? void 0 : _a.destroy();
     this.drop.destroy();
-    (_c = this.ink) == null ? void 0 : _c.remove();
-    (_d = this.bar) == null ? void 0 : _d.destroy();
+    (_b = this.ink) == null ? void 0 : _b.remove();
+    (_c = this.bar) == null ? void 0 : _c.destroy();
     this.el.classList.remove("lg-host", "lg-tabs");
     for (const k of ["lgLive", "lgAccent"]) delete this.el.dataset[k];
     this.restore();
@@ -2044,6 +2167,7 @@ var Tabs = class {
 
 // src/controls.js
 var clamp2 = (v, a, b) => Math.max(a, Math.min(b, v));
+var JUMP = 12;
 var knob = { bezel: 14, depth: 17, gap: 7, zoom: 1, grow: 0.32, wide: 1.1, rainbow: 2.4 };
 var Control = class {
   constructor(el, options, drop, cls) {
@@ -2077,7 +2201,7 @@ var Control = class {
   }
   frame(rect, k) {
     var _a;
-    const { x0, x1, w } = this.g, f = clamp2((rect.x + rect.w / 2 - w / 2 - x0) / (x1 - x0 || 1), 0, 1);
+    const { x0, x1, w } = this.g, f = clamp2((this.drop.m.x.x - w / 2 - x0) / (x1 - x0 || 1), 0, 1);
     if (this.drop.space) {
       if (!this.copy) {
         this.drop.reflect(sourceOf(this.el, this.o.source));
@@ -2090,7 +2214,7 @@ var Control = class {
     }
     this.show(f);
     (_a = this.onshow) == null ? void 0 : _a.call(this, f);
-    if (this.landing && Math.abs(rect.x + rect.w / 2 - (this.drop.l.to + this.drop.r.to) / 2) < w * 0.22) {
+    if (this.landing && this.drop.left < w * 0.12) {
       this.landing = false;
       if (!this.held) this.drop.lift(false);
     }
@@ -2099,8 +2223,8 @@ var Control = class {
     const W = this.el.clientWidth, H = this.el.clientHeight;
     if (!W) return this;
     this.g = this.measure(W, H);
-    const { x0, x1, y, w, h } = this.g;
-    this.drop.aim({ x: x0 + (x1 - x0) * this.value(), y, w, h }, h / 2);
+    const { x0, x1, y, w, h } = this.g, x = x0 + (x1 - x0) * this.value();
+    this.drop.aim({ x, y, w, h }, h / 2, !!this.held && Math.abs(x - this.drop.goal) < JUMP);
     if (now) this.drop.jump();
     return this;
   }
@@ -2143,7 +2267,7 @@ var Switch = class extends Control {
     };
     this.listen(el, "pointerdown", (e) => {
       if (e.button || input.disabled) return;
-      this.held = { id: e.pointerId, from: at(e), x: this.drop.l.to, was: this.drop.l.to };
+      this.held = { id: e.pointerId, from: at(e), x: this.drop.goal, was: this.drop.goal };
       this.drop.lift(true);
     });
     this.listen(window, "pointermove", (e) => {
@@ -2154,7 +2278,7 @@ var Switch = class extends Control {
       if (!p.moved) return;
       const { x0, x1, y, w, h } = this.g, q = clamp2(p.was + d, x0, x1), over = p.was + d - q;
       p.x = q;
-      this.drop.aim({ x: q + over / (1 + Math.abs(over) / 6), y, w, h });
+      this.drop.aim({ x: q + over / (1 + Math.abs(over) / 6), y, w, h }, void 0, true);
     }, { passive: true });
     const let_go = (e) => {
       const p = this.held;
@@ -2189,7 +2313,7 @@ var Switch = class extends Control {
     });
   }
   hop() {
-    if (this.drop.l.to !== this.g.x0 + (this.g.x1 - this.g.x0) * this.value()) {
+    if (this.drop.goal !== this.g.x0 + (this.g.x1 - this.g.x0) * this.value()) {
       this.drop.lift(true);
       this.landing = true;
     }

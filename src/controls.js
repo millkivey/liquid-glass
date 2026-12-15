@@ -5,6 +5,7 @@ import { addStyle } from './style.js';
 import { cssOptions, make, sourceOf, clean, listener, onSet } from './base.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const JUMP = 12;      // px: a held knob goes along with the hand, but over a longer step it flies
 // A knob is small, so it has a narrower rim than the drop of a tab bar, and it grows more. Little
 // lies under it, only the track, so its colours part further: that is where the glints come from.
 const knob = { bezel: 14, depth: 17, gap: 7, zoom: 1, grow: 0.32, wide: 1.1, rainbow: 2.4 };
@@ -29,7 +30,7 @@ class Control {
   show(f) { this.paint(this.fill, f); if (this.copy) this.paint(this.copy.firstChild, f); }
 
   frame(rect, k) {
-    const { x0, x1, w } = this.g, f = clamp((rect.x + rect.w / 2 - w / 2 - x0) / (x1 - x0 || 1), 0, 1);
+    const { x0, x1, w } = this.g, f = clamp((this.drop.m.x.x - w / 2 - x0) / (x1 - x0 || 1), 0, 1);
     if (this.drop.space) {                                     // Safari, Firefox: bend a copy, hide the original under it
       if (!this.copy) { this.drop.reflect(sourceOf(this.el, this.o.source)); this.copy = this.drop.space.appendChild(this.track.cloneNode(true)); this.drop.space.appendChild(this.drop.ghost); }
       const t = this.track;
@@ -37,14 +38,14 @@ class Control {
       cut(t, k > 0.004 ? rect : null, t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight);
     }
     this.show(f); this.onshow?.(f);
-    if (this.landing && Math.abs(rect.x + rect.w / 2 - (this.drop.l.to + this.drop.r.to) / 2) < w * 0.22) { this.landing = false; if (!this.held) this.drop.lift(false); }
+    if (this.landing && this.drop.left < w * 0.12) { this.landing = false; if (!this.held) this.drop.lift(false); }
   }
   sync(now) {
     const W = this.el.clientWidth, H = this.el.clientHeight;
     if (!W) return this;
     this.g = this.measure(W, H);
-    const { x0, x1, y, w, h } = this.g;
-    this.drop.aim({ x: x0 + (x1 - x0) * this.value(), y, w, h }, h / 2);
+    const { x0, x1, y, w, h } = this.g, x = x0 + (x1 - x0) * this.value();
+    this.drop.aim({ x, y, w, h }, h / 2, !!this.held && Math.abs(x - this.drop.goal) < JUMP);
     if (now) this.drop.jump();
     return this;
   }
@@ -63,7 +64,7 @@ export class Switch extends Control {
     const { el, input } = this, at = (e) => { const r = el.getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * el.offsetWidth; };
     this.listen(el, 'pointerdown', (e) => {
       if (e.button || input.disabled) return;
-      this.held = { id: e.pointerId, from: at(e), x: this.drop.l.to, was: this.drop.l.to };
+      this.held = { id: e.pointerId, from: at(e), x: this.drop.goal, was: this.drop.goal };
       this.drop.lift(true);
     });
     this.listen(window, 'pointermove', (e) => {
@@ -71,7 +72,7 @@ export class Switch extends Control {
       const d = at(e) - p.from; if (Math.abs(d) > 4) p.moved = true;
       if (!p.moved) return;
       const { x0, x1, y, w, h } = this.g, q = clamp(p.was + d, x0, x1), over = p.was + d - q;
-      p.x = q; this.drop.aim({ x: q + over / (1 + Math.abs(over) / 6), y, w, h });
+      p.x = q; this.drop.aim({ x: q + over / (1 + Math.abs(over) / 6), y, w, h }, undefined, true);
     }, { passive: true });
     const let_go = (e) => {
       const p = this.held; if (!p || p.id !== e.pointerId) return;
@@ -89,7 +90,7 @@ export class Switch extends Control {
     // `checked` set from a script fires no event, but it does start this 1 ms CSS transition
     this.listen(input, 'transitionrun', () => { if (!this.held) this.hop(); });
   }
-  hop() { if (this.drop.l.to !== this.g.x0 + (this.g.x1 - this.g.x0) * this.value()) { this.drop.lift(true); this.landing = true; } this.sync(); }
+  hop() { if (this.drop.goal !== this.g.x0 + (this.g.x1 - this.g.x0) * this.value()) { this.drop.lift(true); this.landing = true; } this.sync(); }
 }
 
 /** <div data-glass="slider"><input type="range"></div> */

@@ -54,12 +54,14 @@ export interface GlassOptions {
 export interface DropOptions extends Omit<GlassOptions, 'radius' | 'tint' | 'tone' | 'source' | 'amount'> {
   /** What it gains on every side when it lifts, as a part of its height. Default 0.16. */
   grow?: number;
-  /** And this many times more at its ends. Default 1.28. */
+  /** And this many times more at its ends. Default 1.33. */
   wide?: number;
   /** How much further the colours part at full speed. Default 2.4 times. */
   rush?: number;
-  /** How quickly it travels: 12 slow, 30 snappy. Default 19. */
+  /** How quickly it flies to another place: 10 slow, 30 snappy. Default 16.6. */
   speed?: number;
+  /** How much it gives on the way: 0 is a stone, 1 is water. Default 1. */
+  stretch?: number;
 }
 
 export interface TextOptions extends GlassOptions {

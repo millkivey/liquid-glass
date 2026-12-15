@@ -157,20 +157,20 @@
 
 <section class="step" id="drop">
   <h2><span lang="en">Let it move <i>like a drop</i></span><span lang="ru">Пусть движется, <i>как капля</i></span></h2>
-  <div class="stage springs" id="springs">
+  <div class="stage speeds" id="speeds">
     <nav class="bar" id="dropBar" aria-label="Example">
       <a href="#drop" class="active"><svg viewBox="0 0 24 24"><use href="../img/icons.svg#i-home"/></svg><span lang="en">Home</span><span lang="ru">Главная</span></a>
       <a href="#drop"><svg viewBox="0 0 24 24"><use href="../img/icons.svg#i-search"/></svg><span lang="en">Search</span><span lang="ru">Поиск</span></a>
       <a href="#drop"><svg viewBox="0 0 24 24"><use href="../img/icons.svg#i-heart"/></svg><span lang="en">Saved</span><span lang="ru">Избранное</span></a>
       <a href="#drop"><svg viewBox="0 0 24 24"><use href="../img/icons.svg#i-user"/></svg><span lang="en">Profile</span><span lang="ru">Профиль</span></a>
     </nav>
-    <canvas id="coils" aria-hidden="true"></canvas>
+    <canvas id="arrows" aria-hidden="true"></canvas>
   </div>
   <div class="ctl single"><div class="row"><label for="d-slow"><span lang="en">Slow motion</span><span lang="ru">Замедлить</span></label><span data-glass="switch"><input type="checkbox" id="d-slow" checked></span></div></div>
   <div class="two">
     <div class="say">
-      <p><span lang="en">Tap a tab or drag the drop. Nothing in the code says “stretch”. There are two springs, one for each end. The end that leads is stiffer, the one that trails is softer, so the drop grows long on the way and gathers itself when it arrives. Height shrinks as length grows, because water keeps its volume.</span><span lang="ru">Нажмите на вкладку или потяните каплю. В коде нигде не сказано «растянись». Есть две пружины, по одной на каждый конец. Передняя жёстче, задняя мягче, поэтому в пути капля вытягивается, а на месте собирается. Чем она длиннее, тем ниже: вода сохраняет объём.</span></p>
-      <p><span lang="en">Springs are worth it for one more reason: grab the drop halfway, send it elsewhere, and it carries on from where it was, at the speed it had.</span><span lang="ru">Пружины хороши ещё и тем, что каплю можно перехватить на полпути и послать в другое место: она продолжит оттуда, где была, и с той же скоростью.</span></p>
+      <p><span lang="en">Tap a tab or drag the drop. Water is lazy: it would like to keep the speed it had a moment ago. So the drop compares its speed now with its speed a moment ago, and only the difference bends it. Speeding up, it is pulled long and flat. Braking, it runs on into its own front and stands up, short and tall. At an even pace the two are the same and it is round again, however fast it goes.</span><span lang="ru">Нажмите на вкладку или потяните каплю. Вода ленива: ей хочется сохранить ту скорость, что была мгновение назад. Капля сравнивает скорость сейчас со скоростью мгновение назад, и форму ей меняет только разница. Разгоняется: становится длинной и плоской. Тормозит: набегает сама на себя и встаёт, короткая и высокая. Идёт ровно: скорости равны, и она снова круглая, как бы быстро ни шла.</span></p>
+      <p><span lang="en">The rest is springs: the way to another tab, and the skin that gives and comes back. A spring can be interrupted. Grab the drop halfway, send it elsewhere, and it carries on from where it was, at the speed it had.</span><span lang="ru">Остальное делают пружины: и путь к другой вкладке, и кожица, которая поддаётся и возвращается. Пружину можно прервать. Перехватите каплю на полпути, пошлите в другое место, и она продолжит оттуда, где была, с той же скоростью.</span></p>
       <p><span lang="en">Lying still, it is only a grey pill. It turns to glass when it is picked up or sent away, and grows a little as it does.</span><span lang="ru">Пока капля лежит, это просто серая подложка. Стеклом она становится, когда её берут или посылают на другую вкладку, и при этом чуть вырастает.</span></p>
     </div>
     <div class="code"><pre><code data-code="spring"></code></pre></div>
