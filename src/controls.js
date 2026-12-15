@@ -1,0 +1,112 @@
+// A switch and a slider. Underneath they are the browser's own checkbox and range, so
+// forms, labels, keyboards and screen readers work without any help from here.
+import { Drop, cut } from './drop.js';
+import { addStyle } from './style.js';
+import { cssOptions, make, sourceOf, clean } from './base.js';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// a knob is small, so it has a narrower rim than the drop of a tab bar, and it grows more
+const knob = { bezel: 14, depth: 17, gap: 7, zoom: 1, grow: 0.32, wide: 1.1, rainbow: 1.1 };
+
+class Control {
+  constructor(el, options, drop, cls) {
+    addStyle();
+    this.el = el; this.o = clean(options); this.input = el.querySelector('input');
+    if (!this.input) throw new Error(`liquid-glass: ${cls} needs an <input> inside`);
+    el.classList.add('lg-host', cls);
+    this.track = make('lg-track', el); this.fill = make('lg-fill', this.track);
+    this.track.setAttribute('aria-hidden', 'true');
+    this.drop = new Drop(el, { ...drop, ...cssOptions(el, '--glass-drop-'), ...clean(this.o.drop) }, (rect, k) => this.frame(rect, k));
+    this.drop.rest.classList.add('lg-knob'); this.drop.ghost?.classList.add('lg-knob');
+    this.off = [];
+    this.size = new ResizeObserver(() => this.sync(true)); this.size.observe(el);
+    this.wire(); this.sync(true);
+  }
+  listen(t, n, f, o) { t.addEventListener(n, f, o); this.off.push(() => t.removeEventListener(n, f, o)); }
+
+  /** 0..1, where the knob is right now. */
+  show(f) { this.paint(this.fill, f); if (this.copy) this.paint(this.copy.firstChild, f); }
+
+  frame(rect, k) {
+    const { x0, x1, w } = this.g, f = clamp((rect.x + rect.w / 2 - w / 2 - x0) / (x1 - x0 || 1), 0, 1);
+    if (this.drop.space) {                                     // Safari, Firefox: bend a copy, hide the original under it
+      if (!this.copy) { this.drop.reflect(sourceOf(this.el, this.o.source)); this.copy = this.drop.space.appendChild(this.track.cloneNode(true)); this.drop.space.appendChild(this.drop.ghost); }
+      const t = this.track;
+      Object.assign(this.copy.style, { inset: 'auto', left: t.offsetLeft + 'px', top: t.offsetTop + 'px', width: t.offsetWidth + 'px', height: t.offsetHeight + 'px' });
+      cut(t, k > 0.004 ? rect : null, t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight);
+    }
+    this.show(f); this.onshow?.(f);
+    if (this.landing && Math.abs(rect.x + rect.w / 2 - (this.drop.l.to + this.drop.r.to) / 2) < w * 0.22) { this.landing = false; if (!this.held) this.drop.lift(false); }
+  }
+  sync(now) {
+    const W = this.el.clientWidth, H = this.el.clientHeight;
+    if (!W) return this;
+    this.g = this.measure(W, H);
+    const { x0, x1, y, w, h } = this.g;
+    this.drop.aim({ x: x0 + (x1 - x0) * this.value(), y, w, h }, h / 2);
+    if (now) this.drop.jump();
+    return this;
+  }
+  refresh() { return this.sync(); }
+  set({ drop, ...o } = {}) { Object.assign(this.o, clean(o)); if (drop) this.drop.set(drop); return this.sync(true); }
+  destroy() { this.off.forEach((f) => f()); this.size.disconnect(); this.drop.destroy(); this.track.remove(); this.el.classList.remove('lg-host', 'lg-switch', 'lg-slider'); }
+}
+
+/** <label data-glass="switch"><input type="checkbox"></label> */
+export class Switch extends Control {
+  constructor(el, options = {}) { super(el, options, { ...knob, speed: 21 }, 'lg-switch'); }
+  measure(W, H) { const h = H - 4, w = Math.round(h * 1.6); return { x0: 2, x1: W - 2 - w, y: 2, w, h }; }
+  value() { const on = this.input.checked ? 1 : 0; return getComputedStyle(this.el).direction === 'rtl' ? 1 - on : on; }
+  paint(fill, f) { fill.style.opacity = getComputedStyle(this.el).direction === 'rtl' ? 1 - f : f; }
+  wire() {
+    const { el, input } = this, at = (e) => { const r = el.getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * el.offsetWidth; };
+    this.listen(el, 'pointerdown', (e) => {
+      if (e.button || input.disabled) return;
+      this.held = { id: e.pointerId, from: at(e), x: this.drop.l.to, was: this.drop.l.to };
+      this.drop.lift(true);
+    });
+    this.listen(window, 'pointermove', (e) => {
+      const p = this.held; if (!p || p.id !== e.pointerId) return;
+      const d = at(e) - p.from; if (Math.abs(d) > 4) p.moved = true;
+      if (!p.moved) return;
+      const { x0, x1, y, w, h } = this.g, q = clamp(p.was + d, x0, x1), over = p.was + d - q;
+      p.x = q; this.drop.aim({ x: q + over / (1 + Math.abs(over) / 6), y, w, h });
+    }, { passive: true });
+    const let_go = (e) => {
+      const p = this.held; if (!p || p.id !== e.pointerId) return;
+      this.held = null; this.landing = true;
+      if (p.moved) {
+        this.eat = performance.now();
+        const { x0, x1 } = this.g, right = p.x > (x0 + x1) / 2 ? 1 : 0;
+        if (right !== this.value()) input.click(); else this.sync();
+      } else if (e.type === 'pointercancel') this.sync();
+      else setTimeout(() => { if (this.landing) this.sync(); }, 30);      // the click that follows flips it first
+    };
+    this.listen(window, 'pointerup', let_go); this.listen(window, 'pointercancel', let_go);
+    this.listen(el, 'click', (e) => { if (!e.isTrusted) return; if (this.eat && performance.now() - this.eat < 80) { e.preventDefault(); e.stopPropagation(); } this.eat = 0; }, true);
+    this.listen(input, 'change', () => { if (!this.held) this.hop(); });
+    // `checked` set from a script fires no event, but it does start this 1 ms CSS transition
+    this.listen(input, 'transitionrun', () => { if (!this.held) this.hop(); });
+  }
+  hop() { if (this.drop.l.to !== this.g.x0 + (this.g.x1 - this.g.x0) * this.value()) { this.drop.lift(true); this.landing = true; } this.sync(); }
+}
+
+/** <div data-glass="slider"><input type="range"></div> */
+export class Slider extends Control {
+  constructor(el, options = {}) { super(el, options, { ...knob, speed: 30 }, 'lg-slider'); }
+  measure(W, H) { const h = Math.min(24, H), w = Math.round(h * 1.6); return { x0: 0, x1: W - w, y: (H - h) / 2, w, h }; }
+  value() {
+    const i = this.input, a = +(i.min || 0), b = +(i.max || 100), f = b > a ? (i.value - a) / (b - a) : 0;
+    return getComputedStyle(this.el).direction === 'rtl' ? 1 - f : f;
+  }
+  paint(fill, f) { const { w, x1 } = this.g, p = (w / 2 + f * x1).toFixed(2) + 'px', rtl = getComputedStyle(this.el).direction === 'rtl'; fill.style.clipPath = rtl ? `inset(0 0 0 ${p})` : `inset(0 calc(100% - ${p}) 0 0)`; }
+  wire() {
+    this.listen(this.input, 'pointerdown', (e) => { if (!e.button && !this.input.disabled) { this.held = { id: e.pointerId }; this.drop.lift(true); } });
+    const let_go = (e) => { if (this.held?.id === e.pointerId) { this.held = null; this.landing = true; this.sync(); } };
+    this.listen(window, 'pointerup', let_go); this.listen(window, 'pointercancel', let_go);
+    this.listen(this.input, 'input', () => this.sync());
+    this.listen(this.input, 'change', () => this.sync());
+    this.seen = new MutationObserver(() => this.sync()); this.seen.observe(this.input, { attributes: true, attributeFilter: ['min', 'max', 'value', 'step'] });
+    this.off.push(() => this.seen.disconnect());
+  }
+}

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Liquid Glass for the web</title>
+<meta name="description" content="Open-source liquid glass for any website: real refraction, a drop that moves like water, glass letters. One attribute, no dependencies.">
+<link rel="canonical" href="https://millkivey.github.io/liquid-glass/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Liquid Glass for the web">
+<meta property="og:description" content="Real refraction for any website. One attribute, no dependencies, open source.">
+<meta property="og:url" content="https://millkivey.github.io/liquid-glass/">
+<meta property="og:image" content="https://millkivey.github.io/liquid-glass/img/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#7fb2ea">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script src="lang.js"></script>
+</head>
+<body>
+
+<header class="top">
+  <nav class="menu" data-glass="tabs" aria-label="Sections" data-spy>
+    <a href="#demo" class="active"><span lang="en">Demo</span><span lang="ru">Демо</span></a>
+    <a href="#controls"><span lang="en">Controls</span><span lang="ru">Элементы</span></a>
+    <a href="#settings"><span lang="en">Settings</span><span lang="ru">Настройки</span></a>
+    <a href="#install"><span lang="en">Install</span><span lang="ru">Установка</span></a>
+  </nav>
+  <div class="menu side" data-glass>
+    <a class="wide" href="learn/"><span lang="en">How it’s made</span><span lang="ru">Как это сделано</span></a>
+    <button type="button" data-lang aria-label="Русский / English"><span lang="en">RU</span><span lang="ru">EN</span></button>
+    <a class="icon" href="https://github.com/millkivey/liquid-glass" aria-label="GitHub"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-github"/></svg></a>
+  </div>
+</header>
+
+<main>
+
+<section class="hero" id="demo" data-glass-source=".wall">
+  <img class="wall" id="heroWall" src="img/fields.webp" srcset="img/fields-1280.webp 1280w, img/fields.webp 2560w" sizes="max(100vw, 178vh)" alt="" fetchpriority="high">
+  <h1 data-glass="text">Liquid <span>Glass</span></h1>
+  <div class="lens" data-glass id="lens" role="img" aria-label="A lens you can drag"></div>
+  <div class="intro" data-glass>
+    <p><span lang="en">Real refraction for any website. One&nbsp;attribute, no&nbsp;dependencies. Sweep&nbsp;across the&nbsp;letters.</span><span lang="ru">Настоящее преломление света на&nbsp;любом сайте. Один атрибут, без&nbsp;зависимостей. Проведите по&nbsp;буквам.</span></p>
+    <div class="go">
+      <a class="button" data-glass="button" href="#install"><span lang="en">Get started</span><span lang="ru">Подключить</span></a>
+      <a class="button" data-glass="button" href="learn/"><span lang="en">See how it’s made</span><span lang="ru">Как это сделано</span></a>
+    </div>
+  </div>
+  <div class="walls" data-glass="tabs" aria-label="Wallpaper" role="radiogroup">
+    <button role="radio" aria-checked="true" data-wall="fields" aria-label="Flower fields"><img src="img/fields-thumb.webp" alt=""></button>
+    <button role="radio" aria-checked="false" data-wall="koi" aria-label="Koi pond"><img src="img/koi-thumb.webp" alt=""></button>
+    <button role="radio" aria-checked="false" data-wall="citrus" aria-label="Citrus"><img src="img/citrus-thumb.webp" alt=""></button>
+    <button role="radio" aria-checked="false" data-wall="houses" aria-label="Houses"><img src="img/houses-thumb.webp" alt=""></button>
+    <button role="radio" aria-checked="false" data-wall="ridges" aria-label="Night ridges"><img src="img/ridges-thumb.webp" alt=""></button>
+  </div>
+</section>
+
+<section class="block" id="attribute">
+  <h2><span lang="en">One attribute. <i>Your markup stays&nbsp;yours.</i></span><span lang="ru">Один атрибут. <i>Вёрстка остаётся&nbsp;вашей.</i></span></h2>
+  <div class="stage plainstage" data-glass-source=".wall">
+    <img class="wall" src="img/citrus.webp" srcset="img/citrus-1280.webp 1280w, img/citrus.webp 2560w" sizes="(min-width:1200px) 1120px, 100vw" alt="" loading="lazy">
+    <nav class="bar" id="plain" aria-label="Example">
+      <a href="#attribute" class="active"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-home"/></svg><span lang="en">Home</span><span lang="ru">Главная</span></a>
+      <a href="#attribute"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-chats"/></svg><em>6</em><span lang="en">Chats</span><span lang="ru">Чаты</span></a>
+      <a href="#attribute"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-photos"/></svg><span lang="en">Photos</span><span lang="ru">Фото</span></a>
+      <a href="#attribute"><b><svg viewBox="0 0 24 24"><use href="img/icons.svg#duskyr"/></svg></b><span lang="en">Profile</span><span lang="ru">Профиль</span></a>
+    </nav>
+  </div>
+  <div class="line" id="line">
+    <code><b>&lt;nav</b> class=<u>"bar"</u><span class="att"> <em>data-glass</em>=<u>"tabs"</u></span><b>&gt;</b></code>
+    <label data-glass="switch"><input type="checkbox" id="attr" aria-label="data-glass"></label>
+  </div>
+  <p class="text"><span lang="en">Add the script, write <code>data-glass</code> on an element, and it turns into glass. Size, corners, colours and links are read from your page as they are. Take the attribute away and the element is exactly what it was.</span><span lang="ru">Подключите скрипт, допишите элементу <code>data-glass</code>, и он станет стеклом. Размер, скругления, цвета и ссылки берутся с вашей страницы как есть. Уберите атрибут, и элемент снова такой, каким был.</span></p>
+</section>
+
+<section class="block" id="controls">
+  <h2><span lang="en">It moves like water. <i>Tap it, drag it, throw&nbsp;it.</i></span><span lang="ru">Движется как вода. <i>Нажмите, потяните,&nbsp;бросьте.</i></span></h2>
+  <div class="stage room" id="room" data-glass-source=".wall">
+    <img class="wall" src="img/blossom.webp" srcset="img/blossom-1280.webp 1280w, img/blossom.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+    <div class="card player" data-glass>
+      <div class="now"><img src="img/citrus-thumb.webp" alt="" class="cover"><div><b>Slow Light</b><span>Refractions</span></div></div>
+      <div data-glass="slider"><input type="range" id="seek" value="38" aria-label="Position"></div>
+      <div class="time"><span id="t0">1:24</span><span id="t1">−2:17</span></div>
+      <div class="keys">
+        <button data-glass="button" aria-label="Previous"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-prev"/></svg></button>
+        <button data-glass="button" aria-label="Play" id="play" class="big"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-play"/></svg></button>
+        <button data-glass="button" aria-label="Next"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-next"/></svg></button>
+      </div>
+    </div>
+    <div class="col">
+      <div class="seg" data-glass="tabs" role="tablist" aria-label="Period">
+        <button role="tab" aria-selected="true"><span lang="en">Day</span><span lang="ru">День</span></button>
+        <button role="tab" aria-selected="false"><span lang="en">Week</span><span lang="ru">Неделя</span></button>
+        <button role="tab" aria-selected="false"><span lang="en">Month</span><span lang="ru">Месяц</span></button>
+        <button role="tab" aria-selected="false"><span lang="en">Year</span><span lang="ru">Год</span></button>
+      </div>
+      <div class="card list" data-glass>
+        <div class="row"><label for="night"><span lang="en">Dark theme</span><span lang="ru">Тёмная тема</span></label><span data-glass="switch"><input type="checkbox" id="night"></span></div>
+        <div class="row"><label for="frost"><span lang="en">Frosted glass</span><span lang="ru">Матовое стекло</span></label><span data-glass="switch"><input type="checkbox" id="frost"></span></div>
+        <div class="row"><label for="slow"><span lang="en">Slow motion</span><span lang="ru">Замедлить движение</span></label><span data-glass="switch"><input type="checkbox" id="slow"></span></div>
+      </div>
+    </div>
+    <nav class="bar" data-glass="tabs" aria-label="Example">
+      <a href="#controls" class="active"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-home"/></svg><span lang="en">Home</span><span lang="ru">Главная</span></a>
+      <a href="#controls"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-chats"/></svg><em>6</em><span lang="en">Chats</span><span lang="ru">Чаты</span></a>
+      <a href="#controls"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-photos"/></svg><span lang="en">Photos</span><span lang="ru">Фото</span></a>
+      <a href="#controls"><b><svg viewBox="0 0 24 24"><use href="img/icons.svg#duskyr"/></svg></b><span lang="en">Profile</span><span lang="ru">Профиль</span></a>
+    </nav>
+  </div>
+  <p class="text"><span lang="en">Underneath are ordinary links, checkboxes and range inputs. Keyboards, forms and screen readers work the way they did before, and people who ask for less motion get less&nbsp;motion.</span><span lang="ru">Внутри обычные ссылки, чекбоксы и ползунки. Клавиатура, формы и экранные дикторы работают как раньше, а у тех, кто просит меньше движения, его и&nbsp;меньше.</span></p>
+</section>
+
+<section class="block" id="settings">
+  <h2><span lang="en">Every setting is physical. <i>Turn it and&nbsp;look.</i></span><span lang="ru">Каждая настройка из&nbsp;физики. <i>Покрутите и&nbsp;посмотрите.</i></span></h2>
+  <div class="tune">
+    <div class="stage" id="bench" data-glass-source=".wall">
+      <img class="wall" src="img/houses.webp" srcset="img/houses-1280.webp 1280w, img/houses.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+      <div class="slab" id="slab" role="img" aria-label="A pane of glass you can drag"></div>
+    </div>
+    <form class="knobs" id="knobs" onsubmit="return false">
+      <div class="seg pale" data-glass="tabs" role="radiogroup" aria-label="Material" data-set="ior">
+        <button type="button" role="radio" aria-checked="false" value="1"><span lang="en">Air</span><span lang="ru">Воздух</span></button>
+        <button type="button" role="radio" aria-checked="false" value="1.33"><span lang="en">Water</span><span lang="ru">Вода</span></button>
+        <button type="button" role="radio" aria-checked="true" value="1.5"><span lang="en">Glass</span><span lang="ru">Стекло</span></button>
+        <button type="button" role="radio" aria-checked="false" value="2.42"><span lang="en">Diamond</span><span lang="ru">Алмаз</span></button>
+      </div>
+      <div class="knob"><label for="k-depth"><span lang="en">Thickness</span><span lang="ru">Толщина</span></label><output></output><div data-glass="slider"><input type="range" id="k-depth" name="depth" min="0" max="90" value="46"></div></div>
+      <div class="knob"><label for="k-bezel"><span lang="en">Curved edge</span><span lang="ru">Ширина скругления</span></label><output></output><div data-glass="slider"><input type="range" id="k-bezel" name="bezel" min="4" max="90" value="44"></div></div>
+      <div class="knob"><label for="k-blur"><span lang="en">Frost</span><span lang="ru">Матовость</span></label><output></output><div data-glass="slider"><input type="range" id="k-blur" name="blur" min="0" max="16" step="0.5" value="0"></div></div>
+      <div class="knob"><label for="k-rainbow"><span lang="en">Rainbow</span><span lang="ru">Радуга по краю</span></label><output></output><div data-glass="slider"><input type="range" id="k-rainbow" name="rainbow" min="0" max="6" step="0.1" value="1.5"></div></div>
+      <div class="knob"><label for="k-zoom"><span lang="en">Magnify</span><span lang="ru">Увеличение</span></label><output></output><div data-glass="slider"><input type="range" id="k-zoom" name="zoom" min="1" max="1.8" step="0.01" value="1"></div></div>
+      <div class="knob"><label for="k-light"><span lang="en">Where the lamp is</span><span lang="ru">Где лампа</span></label><output></output><div data-glass="slider"><input type="range" id="k-light" name="light" min="0" max="360" value="340"></div></div>
+      <div class="seg pale" data-glass="tabs" role="radiogroup" aria-label="Shape of the edge" data-set="profile">
+        <button type="button" role="radio" aria-checked="false" value="round"><span lang="en">Round</span><span lang="ru">Круглый</span></button>
+        <button type="button" role="radio" aria-checked="true" value="soft"><span lang="en">Soft</span><span lang="ru">Мягкий</span></button>
+        <button type="button" role="radio" aria-checked="false" value="drop"><span lang="en">Drop</span><span lang="ru">Капля</span></button>
+        <button type="button" role="radio" aria-checked="false" value="lip"><span lang="en">Saucer</span><span lang="ru">Блюдце</span></button>
+      </div>
+    </form>
+  </div>
+  <div class="code" id="result"><pre><code></code></pre><button type="button" class="copy" data-glass="button"><span lang="en">Copy</span><span lang="ru">Копировать</span></button></div>
+</section>
+
+<section class="block" id="learn">
+  <h2><span lang="en">How it’s made. <i>And how to make your&nbsp;own.</i></span><span lang="ru">Как это сделано. <i>И&nbsp;как сделать&nbsp;своё.</i></span></h2>
+  <canvas class="rays" id="rays" aria-label="Rays of light bend at the curved edge of the glass and land a little to the side"></canvas>
+  <p class="text"><span lang="en">A ray of light meets a curved edge and lands a little to the side. Work that shift out for every pixel, let the browser move the pixels, add light, and you have liquid glass. The lesson goes through it step by step, with things to pull and turn on every step and a complete version in one short file.</span><span lang="ru">Луч света встречает скруглённый край и попадает чуть в сторону. Посчитайте этот сдвиг для каждого пикселя, дайте браузеру передвинуть пиксели, добавьте свет, и получится жидкое стекло. В уроке всё разобрано по шагам: на каждом есть что потянуть и покрутить, а в конце лежит полный пример в одном коротком файле.</span></p>
+  <p class="text"><a class="button" data-glass="button" href="learn/"><span lang="en">Open the lesson</span><span lang="ru">Открыть урок</span></a></p>
+</section>
+
+<section class="block" id="install">
+  <h2><span lang="en">Put it on your site. <i>It takes a&nbsp;minute.</i></span><span lang="ru">Поставьте себе на&nbsp;сайт. <i>Это одна&nbsp;минута.</i></span></h2>
+  <div class="seg pale" data-glass="tabs" role="tablist" aria-label="Where you use it" id="how">
+    <button role="tab" aria-selected="true" aria-controls="snippet" value="html">HTML</button>
+    <button role="tab" aria-selected="false" aria-controls="snippet" value="npm">npm</button>
+    <button role="tab" aria-selected="false" aria-controls="snippet" value="react">React</button>
+    <button role="tab" aria-selected="false" aria-controls="snippet" value="vue">Vue</button>
+  </div>
+  <div class="code" id="snippet" role="tabpanel"><pre><code></code></pre><button type="button" class="copy" data-glass="button"><span lang="en">Copy</span><span lang="ru">Копировать</span></button></div>
+  <div class="notes">
+    <p><b><span lang="en">Chrome, Edge and other Chromium browsers</span><span lang="ru">Chrome, Edge и другие на Chromium</span></b><span lang="en">The glass bends the live page, whatever is on it: video, scrolling text, other glass.</span><span lang="ru">Стекло преломляет живую страницу, что бы на ней ни было: видео, бегущий текст, другое стекло.</span></p>
+    <p><b><span lang="en">Safari and Firefox</span><span lang="ru">Safari и Firefox</span></b><span lang="en">They do not let a page bend what is behind an element yet. Name the background in <code>data-glass-source</code> and the glass bends an exact copy of it. Without that you get frosted glass.</span><span lang="ru">Пока не дают сайту преломлять то, что лежит за элементом. Укажите фон в <code>data-glass-source</code>, и стекло будет преломлять его точную копию. Без этого получится матовое стекло.</span></p>
+    <p><b><span lang="en">Everything else</span><span lang="ru">Всё остальное</span></b><span lang="en">All options, events and the code are on <a href="https://github.com/millkivey/liquid-glass#readme">GitHub</a>.</span><span lang="ru">Все настройки, события и код лежат на <a href="https://github.com/millkivey/liquid-glass/blob/main/README.ru.md">GitHub</a>.</span></p>
+  </div>
+</section>
+
+<section class="block by" id="by">
+  <div>
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><use href="img/icons.svg#duskyr"/></svg>
+    <p><span lang="en">Made by Duskyr. <i>Our bots are on Telegram.</i></span><span lang="ru">Сделано в Duskyr. <i>Наши боты в&nbsp;Telegram.</i></span></p>
+  </div>
+  <nav aria-label="Telegram">
+    <a class="button" data-glass="button" href="https://t.me/duskyrbot" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-send"/></svg>@duskyrbot</a>
+    <a class="button" data-glass="button" href="https://t.me/duskyrai" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-send"/></svg>@duskyrai</a>
+  </nav>
+</section>
+
+</main>
+
+<footer>
+  <p><span lang="en">Free and open source under the MIT licence. The pictures are AI-generated and come with&nbsp;it.</span><span lang="ru">Бесплатно, открытый код, лицензия MIT. Картинки сделаны нейросетью и идут в&nbsp;комплекте.</span></p>
+  <p><span lang="en">Not affiliated with Apple. Liquid Glass is the name Apple gave its design language; this is an independent take on the idea, written from scratch for the&nbsp;web.</span><span lang="ru">Проект не связан с Apple. Liquid Glass — название их дизайн-языка, а здесь независимое воплощение идеи, написанное для веба с&nbsp;нуля.</span></p>
+  <p><a href="https://github.com/millkivey/liquid-glass">GitHub</a><a href="learn/"><span lang="en">Lesson</span><span lang="ru">Урок</span></a><button type="button" data-lang><span lang="en">Русский</span><span lang="ru">English</span></button></p>
+</footer>
+
+<script src="lib/liquid-glass.min.js"></script>
+<script type="module" src="site.js"></script>
+</body>
+</html>

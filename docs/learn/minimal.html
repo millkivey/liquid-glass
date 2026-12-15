@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Liquid glass in one file</title>
+
+<style>
+  body, #copy { background: url(../img/citrus-1280.webp) center / cover }
+  body { margin: 0; height: 100vh; overflow: hidden; touch-action: none }
+  #glass {
+    position: absolute; width: 300px; height: 180px; margin: -90px -150px;
+    border-radius: 70px; overflow: hidden;
+    backdrop-filter: url(#bend);
+    box-shadow: 0 14px 40px #0004;
+  }
+  #glass::after {                                       /* the light on the rim */
+    content: ""; position: absolute; inset: 0; border-radius: inherit;
+    box-shadow: inset 1px 1px 1px #fffd, inset -1px -1px 1px #fff9;
+  }
+  #lens { position: absolute; inset: 0; overflow: hidden; filter: url(#bend); transform: translate(0, 0) }
+  #copy { position: absolute; width: 100vw; height: 100vh }
+</style>
+
+<div id="glass"></div>
+
+<svg width="0" height="0" style="position: absolute">
+  <filter id="bend" x="0" y="0" width="300" height="180" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feImage id="map" width="300" height="180" result="map"/>
+    <feDisplacementMap id="move" in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
+<script>
+  const W = 300, H = 180, RADIUS = 70;                  // the box
+  const EDGE = 44, THICK = 46, GAP = 20, INDEX = 1.5;   // the glass
+  const $ = (id) => document.getElementById(id);
+
+  // 1. The surface: t = 0 at the rim, 1 where the flat top begins.
+  const height = (t) => (1 - (1 - t) ** 4) ** 0.25;
+
+  // 2. The bend: how far aside we see at d px from the rim (Snell's law).
+  function bend(d) {
+    const t = d / EDGE;
+    if (t >= 1) return 0;
+    const slope = (height(t + 0.01) - height(t)) / 0.01 * THICK / EDGE;
+    const a = Math.atan(slope);
+    const b = Math.asin(Math.sin(a) / INDEX);
+    return (height(t) * THICK + GAP) * Math.tan(a - b);
+  }
+
+  // 3. The map: red = shift along x, green = along y, 128 = stay where you are.
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const pen = canvas.getContext('2d'), img = pen.createImageData(W, H);
+  const most = Math.max(...Array.from({ length: EDGE * 2 }, (_, i) => bend(i / 2)));
+
+  for (let i = 0; i < W * H; i++) {
+    const x = i % W + 0.5 - W / 2, y = Math.floor(i / W) + 0.5 - H / 2;    // from the middle of the box
+    const cx = Math.max(Math.abs(x) - W / 2 + RADIUS, 0) * Math.sign(x);   // from the middle of the corner
+    const cy = Math.max(Math.abs(y) - H / 2 + RADIUS, 0) * Math.sign(y);
+    const far = Math.hypot(cx, cy) || 1;
+    const k = bend(Math.max(RADIUS - far, 0)) / most;                      // 1 at the rim, 0 on the flat top
+    img.data.set([128 - 127 * k * cx / far, 128 - 127 * k * cy / far, 0, 255], i * 4);
+  }
+  pen.putImageData(img, 0, 0);
+
+  // 4. Hand it over to the browser.
+  $('map').setAttribute('href', canvas.toDataURL());
+  $('move').setAttribute('scale', 2 * most);
+
+  // 5. Safari and Firefox bend only the element itself, so it gets its own copy of the background.
+  if (!/Chrome/.test(navigator.userAgent)) $('glass').innerHTML = '<div id="lens"><div id="copy"></div></div>';
+
+  // 6. Carry it around. The copy moves the other way and stays exactly over the original.
+  function put(x, y) {
+    Object.assign($('glass').style, { left: x + 'px', top: y + 'px' });
+    if ($('copy')) Object.assign($('copy').style, { left: W / 2 - x + 'px', top: H / 2 - y + 'px' });
+  }
+  onresize = () => put(innerWidth / 2, innerHeight / 2);
+  onpointermove = (e) => put(e.clientX, e.clientY);
+  onresize();
+</script>

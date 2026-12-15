@@ -1,0 +1,31 @@
+{
+  "name": "@millkivey/liquid-glass",
+  "version": "1.0.0",
+  "description": "Liquid glass for websites: real refraction, a drop that moves like water, glass letters. One attribute, no dependencies.",
+  "type": "module",
+  "main": "dist/liquid-glass.mjs",
+  "module": "dist/liquid-glass.mjs",
+  "unpkg": "dist/liquid-glass.min.js",
+  "jsdelivr": "dist/liquid-glass.min.js",
+  "types": "dist/liquid-glass.d.ts",
+  "exports": {
+    ".": { "types": "./dist/liquid-glass.d.ts", "default": "./dist/liquid-glass.mjs" },
+    "./script": "./dist/liquid-glass.min.js",
+    "./optics": "./src/optics.js",
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "src"],
+  "sideEffects": ["dist/liquid-glass.min.js"],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "keywords": ["liquid-glass", "glass", "glassmorphism", "refraction", "backdrop-filter", "svg-filter", "displacement-map", "css", "ui", "tabs", "switch", "slider"],
+  "author": "milkivey (https://github.com/millkivey)",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/millkivey/liquid-glass.git" },
+  "homepage": "https://millkivey.github.io/liquid-glass/",
+  "bugs": "https://github.com/millkivey/liquid-glass/issues",
+  "devDependencies": { "esbuild": "^0.27.0" }
+}

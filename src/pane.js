@@ -1,0 +1,158 @@
+// A pane of glass behind an element's content.
+import { boxBend, boxTurn, boxLight } from './paint.js';
+import { Lens } from './lens.js';
+import { Mirror } from './mirror.js';
+import { addStyle } from './style.js';
+import { config, cssOptions, make, radiusOf, rgba, isDark, filterCss, setBackdrop, setLight, sourceOf, onTheme, clean, keepStyle } from './base.js';
+
+export const defaults = {
+  bezel: 21,        // width of the curved edge, px
+  depth: 24,        // how thick the glass is, px
+  gap: 10,          // how far it floats above the page, px: more = stronger bend at the rim
+  ior: 1.5,         // refractive index: 1 air, 1.33 water, 1.5 glass, 2.4 diamond
+  profile: 'soft',  // round | soft | drop | lip
+  blur: 0,          // frost, px
+  saturate: 1.5,
+  rainbow: 0,       // how far the colours part along the rim, px
+  zoom: 1,          // above 1 the glass also magnifies
+  light: 0,         // where the lamp is, degrees clockwise from the top
+  shine: 0.2,       // the thin bright line on the edge
+  glow: 0,          // the soft light behind it
+  rim: 1,           // thickness of the line, px
+  shade: 0.08,      // the dark hairline around the glass
+  back: 1, side: 0, // how much light comes out at the far side, how much goes all round
+  radius: null,     // px; by default the element's own border-radius
+  tint: null,       // any CSS colour; by default the element's own background, thinned
+  tone: null,       // light | dark; by default the glass is light where the text is dark
+  source: null,     // element or selector to bend in Safari and Firefox
+  amount: 1,        // 0..1, fades the whole effect in and out
+};
+
+const THIN = 0.5;   // what is left of an opaque background when it becomes glass
+const needsMap = ['bezel', 'depth', 'gap', 'ior', 'profile', 'radius', 'zoom', 'source'];
+const needsLight = ['light', 'shine', 'glow', 'rim', 'shade', 'back', 'side', 'radius'];
+
+export class Pane {
+  constructor(el, options = {}) {
+    addStyle();
+    this.el = el; this.own = clean(options); this.restore = keepStyle(el, this.touches());
+    el.classList.add('lg-host');
+    this.build();
+    this.size = new ResizeObserver(() => this.resized()); this.size.observe(el);
+    // frameworks that rewrite an element's content throw our layer away: put it back
+    this.keep = new MutationObserver(() => { if (!this.dead && this.pane.parentNode !== el) el.appendChild(this.pane); });
+    this.keep.observe(el, { childList: true });
+    this.offTheme = onTheme(() => this.refresh());
+    this.paint(); this.o = this.resolve(); this.refresh();
+  }
+  /** Inline styles this kind of glass will write to the element. */
+  touches() { return []; }
+
+  resolve() { return { ...defaults, ...this.look, ...cssOptions(this.el), ...this.own }; }
+
+  build() {
+    this.pane = make('lg-pane', this.el); this.pane.setAttribute('aria-hidden', 'true');
+    this.view = make('lg-view', this.pane); this.tint = make('lg-tint', this.pane); this.light = make('lg-light', this.pane);
+    this.lens = config.engine === 'none' ? null : new Lens();
+  }
+
+  // An opaque background would hide the page from the glass, so the element's own
+  // background is taken off and laid over the glass as a thin tint of the same colour.
+  paint() {
+    const el = this.el, was = el.style.transition;
+    el.style.transition = 'none';                             // or the page's own transition would answer with a colour half way there
+    delete el.dataset.lgBare;
+    const cs = getComputedStyle(el), bg = rgba(cs.backgroundColor), tint = (c) => c.getPropertyValue('--glass-tint').trim();
+    // custom properties are inherited: a tint meant for the panel must not repaint the buttons on it
+    const own = this.own.tint || (bg[3] > 0 && el.parentElement && tint(cs) === tint(getComputedStyle(el.parentElement)) ? '' : tint(cs));
+    this.tone = this.own.tone || cs.getPropertyValue('--glass-tone').trim() || (isDark(cs.color) ? 'light' : 'dark');
+    this.tint.style.background = own || (bg[3] > 0 ? this.thin(bg) : '');
+    if (bg[3] > 0) el.dataset.lgBare = '';
+    this.look = this.looks(this.tone, rgba(getComputedStyle(this.tint).backgroundColor)[3]);
+    void cs.backgroundColor; el.style.transition = was;
+  }
+  thin([r, g, b, a]) { return `rgba(${r},${g},${b},${Math.min(a, THIN)})`; }
+
+  /** White glass collects light in its edge and glows there. Clear and dark glass only catches a thin line. */
+  looks(tone, tint) {
+    const milk = tone === 'light' ? Math.min(1, tint / THIN) : 0;
+    this.tint.style.setProperty('--lg-more', tone === 'light' ? 0.12 + 0.28 * milk : 0.045);      // how much brighter it gets in the hand
+    return { glow: 0.95 * milk, shine: 0.2 * (1 - milk), shade: tone === 'light' ? 0.11 : 0.06 };
+  }
+
+  box() {
+    const w = this.pane.offsetWidth, h = this.pane.offsetHeight;
+    return { w, h, r: Math.min(Math.max(0, this.o.radius ?? radiusOf(this.el, w, h)), w / 2, h / 2) };
+  }
+
+  // While a box is being resized the old pictures are stretched; new ones are drawn
+  // when it stops. Drawing on every step would be the only slow thing in here.
+  resized() {
+    const b = this.box();
+    if (!this.b) return this.refresh();
+    if (b.w === this.b.w && b.h === this.b.h) return;
+    this.lens?.stretch(b.w, b.h);
+    clearTimeout(this.later); this.later = setTimeout(() => this.refresh(), 90);
+  }
+
+  /** Re-reads colours, size and options. Only what has changed is drawn again. */
+  refresh(force) {
+    if (this.dead) return this;
+    this.paint();
+    const was = this.o, o = this.o = this.resolve(), b = this.box();
+    if (b.w < 4 || b.h < 4) return this;
+    const opt = { ...o, bezel: Math.min(o.bezel, b.w / 2, b.h / 2) }, dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+    const fresh = force || !this.b || this.b.w !== b.w || this.b.h !== b.h || this.b.r !== b.r || dpr !== this.dpr;
+    const changed = (list) => fresh || list.some((k) => was[k] !== o[k]);
+    if (changed(needsMap) || !was.rainbow !== !o.rainbow) this.bend(b, opt, dpr);
+    if (changed(needsLight)) this.shine(b, opt, dpr);
+    this.b = b; this.dpr = dpr;
+    this.apply(o);
+    return this;
+  }
+
+  bend(b, o, dpr) {
+    if (!this.lens) return;
+    const k = Math.min(2, dpr), copy = config.engine === 'copy', s = copy && o.zoom !== 1 && sourceOf(this.el, o.source);
+    this.pad = copy ? Math.ceil(o.blur * 3) : 0;
+    // The copy of a picture can simply be laid out larger. That is sharper than magnifying what is on the screen.
+    this.near = s && /^(IMG|VIDEO|CANVAS)$/.test(s.tagName) && /cover|contain|fill/.test(getComputedStyle(s).objectFit) ? o.zoom : 1;
+    this.lens.set(boxBend(b.w, b.h, b.r, this.near === 1 ? o : { ...o, zoom: 1 }, k), b.w, b.h, { turn: o.rainbow ? boxTurn(b.w, b.h, b.r, o.bezel * 0.5, k) : null, pad: this.pad, blur: copy ? o.blur : null, melt: this.near === 1 ? 0.4 + 0.6 * Math.min(1, Math.abs(o.zoom - 1)) : 0.4 });
+  }
+
+  shine(b, o, dpr) { setLight(this.light, boxLight(b.w, b.h, b.r, o, dpr)); }
+
+  apply(o) {
+    const k = Math.max(0, Math.min(1, o.amount)), z = this.zoom = 1 / (1 - (1 - 1 / (this.near || 1)) * k);
+    this.lens?.strength(k * z); this.lens?.part(o.rainbow * k);
+    for (const e of [this.light, this.tint, this.cast]) if (e) e.style.opacity = k < 1 ? k : '';
+    const f = { ...o, blur: o.blur * k, saturate: 1 + (o.saturate - 1) * k };
+    const source = config.engine === 'copy' && sourceOf(this.el, o.source);
+    if (source) return this.reflect(source, f);
+    setBackdrop(this.view, k === 0 ? 'none' : filterCss(this.frost(f), config.engine === 'live' && this.lens ? this.lens.url : ''));
+  }
+
+  // With nothing to bend, clear glass would be an empty frame. Frost takes its place.
+  frost(f) { return config.engine === 'live' ? f : { ...f, blur: Math.max(f.blur, 8 * f.amount) }; }
+
+  reflect(source, f) {
+    if (!this.bent) this.bent = make('lg-bent', this.view);
+    this.bent.style.inset = -this.pad + 'px';
+    if (this.mirror?.source !== source) { this.mirror?.destroy(); this.mirror = new Mirror(source, this.bent); }
+    this.mirror.zoom = this.zoom; this.mirror.sync();
+    this.lens.frost(f.blur);
+    this.bent.style.filter = filterCss({ ...f, blur: 0 }, this.lens.url);
+  }
+
+  set(options) {
+    Object.assign(this.own, clean(options));
+    return this.refresh();
+  }
+
+  destroy() {
+    this.dead = true; this.size.disconnect(); this.keep.disconnect(); this.offTheme(); clearTimeout(this.later);
+    this.mirror?.destroy(); this.lens?.destroy(); this.pane.remove();
+    this.el.classList.remove('lg-host'); delete this.el.dataset.lgBare;
+    this.restore();
+  }
+}

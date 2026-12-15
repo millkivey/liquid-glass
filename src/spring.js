@@ -1,0 +1,43 @@
+// Springs. Everything that moves here is a spring, because a spring can be
+// interrupted at any moment and still carry on smoothly from where it is.
+import { config } from './base.js';
+
+export class Spring {
+  constructor(x = 0) { this.x = x; this.to = x; this.v = 0; }
+
+  /**
+   * The exact answer for a damped spring after `dt` seconds, so the result does not
+   * depend on the frame rate. `speed` is in radians per second (12 slow, 30 snappy),
+   * `damp` is 1 for a spring that never overshoots and less for a bouncy one.
+   */
+  step(dt, speed, damp) {
+    const z = Math.min(damp, 0.9999), k = z * speed, w = speed * Math.sqrt(1 - z * z);
+    const a = this.x - this.to, b = (this.v + k * a) / w;
+    const e = Math.exp(-k * dt), c = Math.cos(w * dt), s = Math.sin(w * dt);
+    this.x = this.to + e * (a * c + b * s);
+    this.v = e * ((b * w - a * k) * c - (a * w + b * k) * s);
+    return this.x;
+  }
+
+  jump(x) { this.x = this.to = x; this.v = 0; }
+  still(near = 0.05) { return Math.abs(this.x - this.to) < near && Math.abs(this.v) < near * 20; }
+}
+
+const running = new Set();
+let frame = 0, last = 0;
+
+function tick(now) {
+  const dt = (last ? Math.min(0.05, (now - last) / 1000) : 1 / 60) * config.speed;
+  last = now; frame = 0;
+  running.forEach((task) => { if (!task.tick(dt)) running.delete(task); });
+  if (running.size) frame = requestAnimationFrame(tick); else last = 0;
+}
+
+/** Calls task.tick(dt) every frame until it returns false. One loop for the whole page. */
+export function animate(task) {
+  running.add(task);
+  if (!frame) frame = requestAnimationFrame(tick);
+}
+export const stop = (task) => running.delete(task);
+
+export const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -1,0 +1,78 @@
+// All the CSS the library needs. `:where()` keeps it at zero specificity, so any
+// rule of yours wins without !important.
+const css = `
+:where(.lg-host){position:relative;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+.lg-host{isolation:isolate}
+.lg-host[data-lg-bare]{background-color:transparent!important}
+.lg-host[data-lg-busy]{transition-property:color,background-color,border-color,box-shadow,opacity!important}
+lg-layer{display:block;box-sizing:border-box;margin:0!important;padding:0!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;float:none!important}
+lg-layer,.lg-ink *,.lg-bent *{pointer-events:none!important}
+.lg-pane,.lg-pane>*,.lg-drop>*{position:absolute;inset:0;border-radius:inherit}
+.lg-pane{z-index:-1}
+.lg-view{overflow:hidden}
+.lg-tint::after,.lg-wash::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#fff;opacity:calc(var(--lg-more,0)*var(--lg-held,0))}
+.lg-light{border-style:solid;border-color:transparent;border-radius:0!important}
+.lg-bent{position:absolute;inset:0;transform:translate(0,0)}
+.lg-room{position:absolute;left:0;top:0;transform-origin:0 0}
+.lg-space{position:absolute;left:80px;top:80px}
+.lg-wash,.lg-ghost{position:absolute;left:0;top:0}
+.lg-ghost.lg-ghost{z-index:auto;box-shadow:none}
+
+.lg-drop,.lg-rest{position:absolute;left:0;top:0;transform-origin:50% 50%}
+.lg-drop{z-index:2;display:none}
+.lg-drop::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 1px 8px rgba(0,0,0,.15);opacity:var(--lg-up,0)}
+.lg-ink{position:absolute;inset:0;color:var(--lg-accent);border-radius:0}
+.lg-ink>*{scale:var(--lg-big,1)!important}
+
+.lg-tabs{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+.lg-tabs>.lg-drop,.lg-tabs>.lg-ink,.lg-tabs>.lg-pill{z-index:-1}
+.lg-tabs [data-lg-item]{background:none!important;box-shadow:none!important}
+.lg-tabs[data-lg-accent] [data-lg-on]{color:var(--lg-accent)!important}
+.lg-tabs[data-lg-live] [data-lg-item]{color:var(--lg-idle)!important;transition:none!important}
+.lg-tabs[data-lg-live] [data-lg-item] *{transition:none!important}
+.lg-tabs[data-lg-live=done] [data-lg-on]{color:var(--lg-accent)!important}
+.lg-pill{background:var(--glass-pill,var(--lg-pill))}
+
+:where(.lg-switch,.lg-slider){box-shadow:none;vertical-align:middle;-webkit-tap-highlight-color:transparent;--lg-on:var(--glass-accent,#34c759)}
+:where(.lg-switch){display:inline-block;width:64px;height:28px;border-radius:99px;cursor:pointer}
+:where(.lg-slider){display:block;height:28px;--lg-on:var(--glass-accent,#0a84ff)}
+.lg-switch{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.lg-switch input,.lg-slider input{position:absolute;inset:0;z-index:3;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:inherit;-webkit-appearance:none;appearance:none}
+.lg-switch input{outline-color:transparent;transition:outline-color 1ms}
+.lg-switch input:checked{outline-color:#0001}
+.lg-slider input{touch-action:pan-y;cursor:pointer}
+.lg-slider input::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:28px}
+.lg-slider input::-moz-range-thumb{width:38px;height:28px;border:0}
+.lg-switch:has(:focus-visible),.lg-slider:has(:focus-visible){outline:2px solid var(--lg-on);outline-offset:3px;border-radius:99px}
+.lg-track{position:absolute;border-radius:99px;background:var(--glass-track,rgba(120,120,128,.3))}
+.lg-switch .lg-track{inset:0}
+.lg-slider .lg-track{left:0;right:0;top:calc(50% - 3px);height:6px}
+.lg-fill{position:absolute;inset:0;border-radius:inherit;background:var(--lg-on)}
+.lg-knob{z-index:1;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.16),0 0 1px rgba(0,0,0,.2)}
+.lg-switch:has(:disabled),.lg-slider:has(:disabled){opacity:.45;cursor:default}
+
+:where(.lg-button){cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.lg-button{-webkit-user-select:none;user-select:none}
+.lg-glow{opacity:0;background:radial-gradient(circle farthest-side at var(--lg-x,50%) var(--lg-y,50%),rgba(255,255,255,.24),rgba(255,255,255,.12) 80%)}
+
+:where(.lg-letters){box-shadow:none}
+.lg-letters,.lg-letters *{color:transparent!important;-webkit-text-fill-color:transparent!important}
+.lg-letters ::selection{background:rgba(255,255,255,.35)}
+.lg-letters>.lg-pane,.lg-letters>.lg-pane>*{border-radius:0}
+.lg-pic{width:100%;height:100%}
+.lg-liquid{touch-action:pan-y;cursor:default;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+.lg-liquid[data-lg-held]{-webkit-user-select:none;user-select:none}
+.lg-liquid .lg-wet{inset:auto}
+.lg-float{position:absolute;inset:0;width:100%;height:100%}
+
+@media (prefers-reduced-transparency:reduce){.lg-tint{background:var(--glass-solid,Canvas)!important}}
+@media (forced-colors:active){.lg-pane,.lg-drop{display:none}.lg-host{border:1px solid CanvasText}.lg-letters,.lg-letters *{color:CanvasText!important;-webkit-text-fill-color:CanvasText!important}}
+`;
+let done = false;
+export function addStyle() {
+  if (done || typeof document === 'undefined') return;
+  done = true;
+  const s = document.createElement('style');
+  s.dataset.liquidGlass = ''; s.textContent = css;
+  document.head.prepend(s);
+}
