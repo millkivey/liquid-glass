@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>How liquid glass is made</title>
-<meta name="description" content="A hands-on lesson: refraction, displacement maps, light, a drop that moves like water, and how to make it work in Safari and Firefox. With a complete example in one file.">
+<meta name="description" content="A hands-on lesson: refraction, displacement maps, light, a rainbow on the rim, a drop that moves like water, letters that break up, and how to make it work in Safari and Firefox. With a complete example in one file.">
 <link rel="canonical" href="https://millkivey.github.io/liquid-glass/learn/">
 <meta property="og:type" content="article">
 <meta property="og:title" content="How liquid glass is made">
@@ -32,7 +32,7 @@
 
 <section class="lead">
   <h1><span lang="en">How liquid glass <br>is&nbsp;made</span><span lang="ru">Как сделано <br>жидкое стекло</span></h1>
-  <p><span lang="en">Nine short steps, from a plain rectangle to a drop that runs between tabs. Every picture here is live: pull it, turn it, break it. The last step is the whole thing in one small file you can take with you.</span><span lang="ru">Девять коротких шагов: от обычного прямоугольника до капли, которая бегает по вкладкам. Все картинки живые, их можно тянуть, крутить и ломать. В последнем шаге всё собрано в один небольшой файл, его можно забрать себе.</span></p>
+  <p><span lang="en">Twelve short steps, from a plain rectangle to a word that breaks into drops. Every picture here is live: pull it, turn it, break it. At the end there is a complete example in one small file that you can take with you.</span><span lang="ru">Двенадцать коротких шагов: от обычного прямоугольника до слова, которое рассыпается на капли. Все картинки живые, их можно тянуть, крутить и ломать. В конце лежит готовый пример в одном небольшом файле, его можно забрать себе.</span></p>
 </section>
 
 <section class="step" id="edge">
@@ -53,7 +53,11 @@
 
 <section class="step" id="bend">
   <h2><span lang="en">A curved edge <i>bends the line of sight</i></span><span lang="ru">Изогнутый край <i>ломает луч зрения</i></span></h2>
-  <canvas class="rays" id="rays" aria-label="Lines of sight go straight through the flat top and bend towards the middle at the edge"></canvas>
+  <div class="seg pale" data-glass="tabs" role="radiogroup" aria-label="Shape" id="shape">
+    <button type="button" role="radio" aria-checked="true" value="soft"><span lang="en">Panel</span><span lang="ru">Панель</span></button>
+    <button type="button" role="radio" aria-checked="false" value="lip"><span lang="en">Drop</span><span lang="ru">Капля</span></button>
+  </div>
+  <canvas class="rays" id="rays" aria-label="Lines of sight go straight through the flat top and bend at the edge"></canvas>
   <div class="ctl three">
     <div class="knob"><label for="r-depth"><span lang="en">Thickness</span><span lang="ru">Толщина</span></label><output></output><div data-glass="slider"><input type="range" id="r-depth" min="2" max="50" value="26"></div></div>
     <div class="knob"><label for="r-bezel"><span lang="en">Curved edge</span><span lang="ru">Скруглённый край</span></label><output></output><div data-glass="slider"><input type="range" id="r-bezel" min="6" max="70" value="34"></div></div>
@@ -63,7 +67,8 @@
     <div class="say">
       <p><span lang="en">This is a slice through the glass. Where the top is level, your eye looks straight down. On the slope the line turns towards the middle, so you see a point that lies further in.</span><span lang="ru">Это стекло в разрезе. Где верх ровный, глаз смотрит прямо вниз. На склоне луч поворачивает к середине, и вы видите точку, которая лежит глубже под стеклом.</span></p>
       <p><span lang="en">How much it turns is Snell’s law: <code>sin a = n · sin b</code>. Here <code>a</code> is how steep the surface is, <code>n</code> is 1.33 for water and 1.5 for glass. The turned line then travels down to the page and lands <code>tan(a − b)</code> aside for every pixel of depth.</span><span lang="ru">Насколько он поворачивает, говорит закон Снеллиуса: <code>sin a = n · sin b</code>. Здесь <code>a</code> — крутизна поверхности, <code>n</code> равно 1,33 для воды и 1,5 для стекла. Дальше луч идёт вниз к странице и на каждый пиксель глубины уходит вбок на <code>tan(a − b)</code>.</span></p>
-      <p><span lang="en">The shape is a quarter of a squircle. A quarter of a circle works too, but leaves a visible line where the curve meets the flat top.</span><span lang="ru">Форма края — четверть сквиркла. Четверть круга тоже подойдёт, но там, где дуга встречается с плоским верхом, останется заметная линия.</span></p>
+      <p><span lang="en">The edge of a panel is a quarter of a squircle. A quarter of a circle works too, but leaves a visible line where the curve meets the flat top.</span><span lang="ru">Край панели — четверть сквиркла. Четверть круга тоже подойдёт, но там, где дуга встречается с плоским верхом, останется заметная линия.</span></p>
+      <p><span lang="en">A drop is shaped the other way round. Its rim stands a little higher than the middle, like the rim of a saucer, so the line turns outwards. Along the edge you see a narrow strip of what lies around the drop, and the middle stays clear.</span><span lang="ru">У капли всё наоборот. Её край чуть выше середины, как у блюдца, и луч уходит наружу. Вдоль края видна узкая полоска того, что лежит вокруг капли, а середина остаётся чистой.</span></p>
     </div>
     <div class="code"><pre><code data-code="bend"></code></pre></div>
   </div>
@@ -106,6 +111,29 @@
   </div>
 </section>
 
+<section class="step" id="rainbow">
+  <h2><span lang="en">Part the colours <i>along the rim</i></span><span lang="ru">Разведите цвета <i>вдоль края</i></span></h2>
+  <div class="stage tall" data-glass-source=".wall">
+    <img class="wall" src="../img/blossom.webp" srcset="../img/blossom-1280.webp 1280w, ../img/blossom.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+    <div class="pane" id="bowPane"></div>
+  </div>
+  <div class="ctl">
+    <div class="knob"><label for="b-px"><span lang="en">Rainbow</span><span lang="ru">Радуга</span></label><output></output><div data-glass="slider"><input type="range" id="b-px" min="0" max="6" step="0.5" value="2.5"></div></div>
+    <div class="seg pale" data-glass="tabs" role="radiogroup" aria-label="Which way the colours part" id="way">
+      <button type="button" role="radio" aria-checked="true" value="turn"><span lang="en">Along the rim</span><span lang="ru">Вдоль края</span></button>
+      <button type="button" role="radio" aria-checked="false" value="map"><span lang="en">Across it</span><span lang="ru">Поперёк</span></button>
+    </div>
+  </div>
+  <div class="two">
+    <div class="say">
+      <p><span lang="en">Glass bends blue light a little more than red, so a real edge glitters with colour. Read the picture three times: green where it belongs, red a little further one way, blue a little further the other way. Then add the three together.</span><span lang="ru">Синий свет стекло преломляет чуть сильнее красного, поэтому настоящий край поблёскивает цветом. Прочитайте картинку трижды: зелёный на своём месте, красный чуть дальше в одну сторону, синий чуть дальше в другую. И сложите все три.</span></p>
+      <p><span lang="en">In a textbook the colours part across the rim. But there the picture is stretched already, and a pixel or two gets lost in it. Along the rim nothing is stretched, so the same two pixels show: where something dark meets something bright, the rim flares up in colour, and goes out again as the glass moves on. Drag the pane and compare.</span><span lang="ru">По учебнику цвета расходятся поперёк края. Но там картинка и так растянута, и пара пикселей в ней теряется. Вдоль края ничего не растянуто, и те же пиксели видны: там, где тёмное граничит со светлым, край вспыхивает цветом и гаснет, когда стекло едет дальше. Потаскайте стекло и сравните.</span></p>
+      <p><span lang="en">Keep it small. On our drop the colours part by one pixel, and by two and a half at full speed.</span><span lang="ru">Хватит совсем немного. У нашей капли цвета расходятся на один пиксель, а на полном ходу на два с половиной.</span></p>
+    </div>
+    <div class="code"><pre><code data-code="rainbow"></code></pre></div>
+  </div>
+</section>
+
 <section class="step" id="light">
   <h2><span lang="en">Add light, <i>on both sides</i></span><span lang="ru">Добавьте свет, <i>с двух сторон</i></span></h2>
   <div class="stage tall" id="lamp" data-glass-source=".wall">
@@ -113,10 +141,15 @@
     <div class="pane" id="lightPane"></div>
     <button type="button" class="bulb" id="bulb" aria-label="Lamp, drag it around the glass"></button>
   </div>
+  <div class="ctl">
+    <div class="knob"><label for="l-back"><span lang="en">Light on the far side</span><span lang="ru">Свет с дальней стороны</span></label><output></output><div data-glass="slider"><input type="range" id="l-back" min="0" max="100" value="80"></div></div>
+    <div class="knob"><label for="l-glow"><span lang="en">Soft glow</span><span lang="ru">Мягкое свечение</span></label><output></output><div data-glass="slider"><input type="range" id="l-glow" min="0" max="100" value="45"></div></div>
+  </div>
   <div class="two">
     <div class="say">
       <p><span lang="en">Bending alone looks like a hole in the page. Light turns it into a thing. Drag the lamp around the pane: the rim that faces it catches a thin bright line.</span><span lang="ru">Одно преломление похоже на дыру в странице. Предметом стекло делает свет. Потяните лампу вокруг: край, который к ней повёрнут, ловит тонкую яркую линию.</span></p>
       <p><span lang="en">Now look at the opposite rim. It is lit as well, because light goes into the glass and comes out on the far side. That second line is what tells glass from plastic, and it is the one most people leave out.</span><span lang="ru">А теперь посмотрите на противоположный край. Он тоже светится: свет входит в стекло и выходит с дальней стороны. По этой второй линии стекло и отличают от пластика, а её чаще всего и забывают.</span></p>
+      <p><span lang="en">White glass also collects light, so behind the line there is a soft glow that is gone after five pixels. Around it all runs a dark hairline. You hardly see it, but it holds the shape on a white page.</span><span lang="ru">Белое стекло ещё и собирает свет: за линией идёт мягкое свечение, через пять пикселей его уже нет. А снаружи проходит тёмный волосок. Его почти не видно, но на белой странице он держит форму.</span></p>
     </div>
     <div class="code"><pre><code data-code="light"></code></pre></div>
   </div>
@@ -138,6 +171,7 @@
     <div class="say">
       <p><span lang="en">Tap a tab or drag the drop. Nothing in the code says “stretch”. There are two springs, one for each end. The end that leads is stiffer, the one that trails is softer, so the drop grows long on the way and gathers itself when it arrives. Height shrinks as length grows, because water keeps its volume.</span><span lang="ru">Нажмите на вкладку или потяните каплю. В коде нигде не сказано «растянись». Есть две пружины, по одной на каждый конец. Передняя жёстче, задняя мягче, поэтому в пути капля вытягивается, а на месте собирается. Чем она длиннее, тем ниже: вода сохраняет объём.</span></p>
       <p><span lang="en">Springs are worth it for one more reason: grab the drop halfway, send it elsewhere, and it carries on from where it was, at the speed it had.</span><span lang="ru">Пружины хороши ещё и тем, что каплю можно перехватить на полпути и послать в другое место: она продолжит оттуда, где была, и с той же скоростью.</span></p>
+      <p><span lang="en">Lying still, it is only a grey pill. It turns to glass when it is picked up or sent away, and grows a little as it does.</span><span lang="ru">Пока капля лежит, это просто серая подложка. Стеклом она становится, когда её берут или посылают на другую вкладку, и при этом чуть вырастает.</span></p>
     </div>
     <div class="code"><pre><code data-code="spring"></code></pre></div>
   </div>
@@ -153,15 +187,54 @@
   <div class="two">
     <div class="say">
       <p><span lang="en">While the drop crosses a label, the half it covers is already blue and the rest is still dark. There are two prints of the same labels. The dark one has a hole in the shape of the drop, the blue one is cut to that shape. Drag across them.</span><span lang="ru">Когда капля проходит по подписи, накрытая половина уже синяя, а остальное ещё тёмное. Одни и те же подписи напечатаны дважды. В тёмном отпечатке дырка по форме капли, синий по этой же форме обрезан. Проведите по ним.</span></p>
+      <p><span lang="en">The blue print is also an eighth larger. A drop is a lens, after all.</span><span lang="ru">Синий отпечаток ещё и крупнее на одну восьмую: капля ведь линза.</span></p>
     </div>
     <div class="code"><pre><code data-code="ink"></code></pre></div>
+  </div>
+</section>
+
+<section class="step" id="form">
+  <h2><span lang="en">Let it form <i>out of the light</i></span><span lang="ru">Пусть собирается <i>прямо из света</i></span></h2>
+  <div class="stage tall forms on" id="forms" data-glass-source=".wall">
+    <img class="wall" src="../img/fields.webp" srcset="../img/fields-1280.webp 1280w, ../img/fields.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+    <div class="keys">
+      <button type="button" aria-label="Back 5 seconds"><span class="glyph"><svg viewBox="0 0 100 100"><path d="M50 27a24 24 0 1 1-20.8 12"/><path d="M52.5 19.5v15L42 27z" fill="currentColor"/><path class="five" d="M55 42.7h-8.6l-.9 7.5c1.4-1 3-1.5 4.7-1.5 3.4 0 5.8 2.2 5.8 5.4 0 3.3-2.6 5.5-6.1 5.5-2.5 0-4.5-1-5.7-2.7"/></svg></span></button>
+      <button type="button" aria-label="Pause" class="big"><span class="glyph"><svg viewBox="0 0 100 100"><g fill="currentColor" stroke="none"><rect x="32.7" y="27" width="14" height="46" rx="3.4"/><rect x="53.3" y="27" width="14" height="46" rx="3.4"/></g></svg></span></button>
+      <button type="button" aria-label="Forward 5 seconds"><span class="glyph"><svg viewBox="0 0 100 100"><path d="M50 27a24 24 0 1 0 20.8 12"/><path d="M47.5 19.5v15L58 27z" fill="currentColor"/><path class="five" d="M55 42.7h-8.6l-.9 7.5c1.4-1 3-1.5 4.7-1.5 3.4 0 5.8 2.2 5.8 5.4 0 3.3-2.6 5.5-6.1 5.5-2.5 0-4.5-1-5.7-2.7"/></svg></span></button>
+    </div>
+  </div>
+  <div class="ctl single"><div class="row"><label for="f-slow"><span lang="en">Slow motion</span><span lang="ru">Замедлить</span></label><span data-glass="switch"><input type="checkbox" id="f-slow" checked></span></div></div>
+  <div class="two">
+    <div class="say">
+      <p><span lang="en">Tap the picture: the keys melt away, tap again and they come back. Clear glass has no colour of its own, so there is nothing to fade in. It starts by bending the picture, a little larger than it is going to be, and draws itself together. The sign comes last and is seen through the glass: huge, soft, pulled out to the rim, and then sharp.</span><span lang="ru">Нажмите на картинку, и кнопки растают, нажмите ещё раз, и они вернутся. У прозрачного стекла нет своего цвета, проявлять в нём нечего. Сначала оно начинает изгибать картинку, оставаясь чуть больше, чем нужно, и стягивается до своего размера. Последним приходит значок, и виден он сквозь стекло: огромный, мягкий, растянутый к краям, а потом уже чёткий.</span></p>
+      <p><span lang="en">Leaving is quieter. The sign goes first, then the glass melts, and nothing moves: over a video people want to see the video.</span><span lang="ru">Уходит оно тише. Сначала пропадает значок, потом тает стекло, и ничего не двигается: над видео хотят смотреть видео.</span></p>
+    </div>
+    <div class="code"><pre><code data-code="form"></code></pre></div>
+  </div>
+</section>
+
+<section class="step" id="melt">
+  <h2><span lang="en">Break letters <i>into drops</i></span><span lang="ru">Рассыпьте буквы <i>на капли</i></span></h2>
+  <div class="stage tall" id="soup" data-glass-source=".wall">
+    <img class="wall" src="../img/ridges.webp" srcset="../img/ridges-1280.webp 1280w, ../img/ridges.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+    <p class="word" id="word">Liquid</p>
+    <canvas id="beads" aria-hidden="true"></canvas>
+  </div>
+  <div class="ctl single"><div class="row"><label for="m-beads"><span lang="en">Show the beads</span><span lang="ru">Показать бусины</span></label><span data-glass="switch"><input type="checkbox" id="m-beads"></span></div></div>
+  <div class="two">
+    <div class="say">
+      <p><span lang="en">Sweep across the word. The letters are cut into beads, and every bead remembers its place. While it lies there it has the shape of its piece of the letter. Knocked out, it pulls itself round and rolls about, until a spring takes it home.</span><span lang="ru">Проведите по слову. Буквы нарезаны на бусины, и каждая помнит своё место. Пока бусина лежит там, у неё форма своего кусочка буквы. Если её выбить, она стягивается в круг и катится, а потом пружина уводит её домой.</span></p>
+      <p><span lang="en">Drops that touch have to run together, so they cannot be drawn one by one. Each of them adds <code>exp(K · depth)</code> to one common picture. The logarithm of the sum is a depth again, with one rim around them all and smooth necks in between. The rest is step two.</span><span lang="ru">Соседние капли должны сливаться, поэтому рисовать их по одной нельзя. Каждая прибавляет <code>exp(K · глубина)</code> к общей картинке. Логарифм суммы — это снова глубина, только край теперь один на всех, с плавными перемычками. Дальше всё как во втором шаге.</span></p>
+      <p><span lang="en">An SVG filter cannot be redrawn sixty times a second, a shader can. But a shader does not see the page, only a picture, so the letters have to be told what lies behind them.</span><span lang="ru">SVG-фильтр не успеть перерисовать шестьдесят раз в секунду, а шейдер успевает. Зато он не видит страницу, только картинку, и буквам нужно подсказать, что лежит за ними.</span></p>
+    </div>
+    <div class="code"><pre><code data-code="melt"></code></pre></div>
   </div>
 </section>
 
 <section class="step" id="safari">
   <h2><span lang="en">Safari and Firefox: <i>bend a copy</i></span><span lang="ru">Safari и Firefox: <i>преломляем копию</i></span></h2>
   <div class="stage tall" id="carry">
-    <img class="wall" src="../img/fields.webp" srcset="../img/fields-1280.webp 1280w, ../img/fields.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+    <img class="wall" src="../img/houses.webp" srcset="../img/houses-1280.webp 1280w, ../img/houses.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
     <div class="pane carried" id="carried"><div class="bent"></div></div>
   </div>
   <div class="ctl">
@@ -175,6 +248,7 @@
       <p><b><span lang="en">What took the longest to find out</span><span lang="ru">На что ушло больше всего времени</span></b></p>
       <ul>
         <li><span lang="en">In Safari a filtered element needs a <code>transform</code>, even <code>translate(0,0)</code>. Otherwise the filter lands in the wrong place.</span><span lang="ru">В Safari элементу с фильтром нужен <code>transform</code>, хотя бы <code>translate(0,0)</code>. Иначе фильтр попадает не туда.</span></li>
+        <li><span lang="en">A filter region given in px is counted from the corner of the page. Give it as a share of the element, <code>filterUnits="objectBoundingBox"</code>. In Chrome it has to be px, because what is behind an element has no box.</span><span lang="ru">Область фильтра в px Safari отсчитывает от угла страницы. Задавайте её в долях элемента: <code>filterUnits="objectBoundingBox"</code>. А в Chrome нужны px, потому что у фона за элементом своей рамки нет.</span></li>
         <li><span lang="en">Move what is inside it with <code>left</code> and <code>top</code>. After a long <code>translate()</code> Safari paints nothing.</span><span lang="ru">То, что внутри, двигайте через <code>left</code> и <code>top</code>. После длинного <code>translate()</code> Safari рисует пустоту.</span></li>
         <li><span lang="en">Never scale a filtered element above&nbsp;1, its contents shift. Make the lens a little too big and scale it down.</span><span lang="ru">Не растягивайте элемент с фильтром больше единицы, содержимое съедет. Сделайте линзу чуть больше и сжимайте.</span></li>
         <li><span lang="en">Put the blur inside the SVG filter. Written as <code>blur() url()</code> in one line it moves the picture.</span><span lang="ru">Размытие кладите внутрь SVG-фильтра. Запись <code>blur() url()</code> в одну строку сдвигает картинку.</span></li>
@@ -189,8 +263,8 @@
   <iframe class="live" src="minimal.html" title="The finished example" loading="lazy"></iframe>
   <div class="code" id="whole"><pre><code data-code="file"></code></pre><button type="button" class="copy"><span lang="en">Copy</span><span lang="ru">Копировать</span></button></div>
   <div class="say one">
-    <p><span lang="en">No libraries, no build. Change the numbers at the top of the script and reload. It runs in Chrome, Safari and Firefox. The library is the same idea carried further: drops and springs, coloured fringes, any corner, pages that scroll and change under the glass.</span><span lang="ru">Без библиотек и сборки. Поменяйте числа в начале скрипта и обновите страницу. Работает в Chrome, Safari и Firefox. Библиотека — та же идея, только дальше: капли и пружины, цветная кромка, любые углы, страницы, которые прокручиваются и меняются под стеклом.</span></p>
-    <p class="go left"><a class="button main" data-glass="button" href="../#install"><span lang="en">Use the library</span><span lang="ru">Взять библиотеку</span></a><a class="button gray" data-glass="button" href="https://github.com/millkivey/liquid-glass/tree/main/src"><span lang="en">Read its source</span><span lang="ru">Посмотреть исходники</span></a></p>
+    <p><span lang="en">No libraries, no build. Change the numbers at the top of the script and reload. It runs in Chrome, Safari and Firefox. The library is the same idea carried further: drops and springs, letters that break up, any corner, pages that scroll and change under the glass.</span><span lang="ru">Без библиотек и сборки. Поменяйте числа в начале скрипта и обновите страницу. Работает в Chrome, Safari и Firefox. Библиотека — та же идея, только дальше: капли и пружины, рассыпающиеся буквы, любые углы, страницы, которые прокручиваются и меняются под стеклом.</span></p>
+    <p class="go left"><a class="button" data-glass="button" href="../#install"><span lang="en">Use the library</span><span lang="ru">Взять библиотеку</span></a><a class="button" data-glass="button" href="https://github.com/millkivey/liquid-glass/tree/main/src"><span lang="en">Read its source</span><span lang="ru">Посмотреть исходники</span></a></p>
   </div>
 </section>
 

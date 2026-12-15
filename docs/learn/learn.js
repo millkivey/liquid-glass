@@ -5,6 +5,7 @@ import { $, $$, ru, clamp, loose, copyButtons } from '../ui.js';
 const { glass } = window.LiquidGlass;
 const say = (en, rus) => (ru() ? rus : en);
 const out = (input, text) => { input.closest('.knob').querySelector('output').textContent = text; };
+const still = { blur: 0, saturate: 1, shine: 0, shade: 0 };          // nothing but the bend
 const knob = (id, fn) => { const i = $(id), go = () => fn(+i.value, i); i.addEventListener('input', go); go(); return i; };
 
 /* ---- the same maths as in minimal.html ---- */
@@ -37,7 +38,7 @@ function makeMap(w, h, radius, o) {
 const code = {
   bend: () => ['js', `// ${say('how high the glass is: t = 0 at the rim,', 'высота стекла: t = 0 у самого края,')}
 // ${say('1 where the flat top begins', '1 там, где начинается плоский верх')}
-const height = (t) => (1 - (1 - t) ** 4) ** 0.25;
+const height = (t) => ${shape === 'lip' ? '1 + 0.15 * (1 - t) ** 2.5' : '(1 - (1 - t) ** 4) ** 0.25'};
 
 // ${say('how far aside we see at d px from the rim', 'насколько вбок мы смотрим в d px от края')}
 function bend(d) {
@@ -68,16 +69,33 @@ for (const p of pixels) {
 <style>
   .glass { backdrop-filter: url(#bend) }
 </style>`],
+  rainbow: () => ['html', `${way === 'turn' ? `<!-- turn: ${say('the same map, but its arrows', 'та же карта, но стрелки')}
+     ${say('are turned by 90° and follow the rim', 'повёрнуты на 90° и идут вдоль края')} -->` : `<!-- ${say('the same map again, red bent a little', 'ещё раз та же карта: красный изогнут')}
+     ${say('less than green, blue a little more', 'чуть слабее зелёного, синий чуть сильнее')} -->`}
+<feDisplacementMap in2="${way}"
+  in="${way === 'turn' ? 'bent' : 'SourceGraphic'}"
+  scale="${bent(-1)}" … result="a"/>
+<feDisplacementMap in2="${way}"
+  in="${way === 'turn' ? 'bent' : 'SourceGraphic'}"
+  scale="${bent(1)}" … result="b"/>
+
+<!-- ${say('red from a, green from bent, blue from b', 'красный из a, зелёный из bent, синий из b')} -->
+<feColorMatrix in="a" values="1 0 0 0 0
+  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red"/>
+…
+<feComposite in="red" in2="green"
+  operator="arithmetic" k2="1" k3="1"/>`],
   light: () => ['js', `// ${say('n: from the rim to the middle, lamp: to the lamp', 'n: от края к середине, lamp: в сторону лампы')}
 const facing = -(n.x * lamp.x + n.y * lamp.y);
 
-const lit = Math.max(0, facing) ** 2.4;    // ${say('this side', 'этот край')}
-const far = Math.max(0, -facing) ** 2.6;   // ${say('the opposite one', 'и противоположный')}
+// ${say('bright where it faces the lamp, and again', 'ярко там, где край смотрит на лампу,')}
+// ${say('where the light leaves on the far side', 'и там, где свет выходит с другой стороны')}
+const lit = Math.abs(facing) ** 1.6
+  * (facing > 0 ? 1 : ${(back / 100).toFixed(2)});
 
-// ${say('a line about one pixel wide, right at the rim', 'линия шириной около пикселя, у самого края')}
-const line = Math.exp(-(((d - 0.6) / 0.62) ** 2));
-
-const white = line * (0.1 + 0.9 * lit + 0.66 * far);`],
+const line = Math.exp(-(((d - 0.75) / 0.62) ** 2));
+const glow = Math.exp(-((d / 2.8) ** 2)) * ${(glow / 100).toFixed(2)};
+const white = (line + glow - line * glow) * lit;`],
   spring: () => ['js', `function step(s, dt, speed, damping) {
   const pull = speed * speed * (s.to - s.x);
   s.v += (pull - 2 * damping * speed * s.v) * dt;
@@ -96,17 +114,40 @@ blue.style.clipPath = \`path("\${box}")\`;
 
 // ${say('the same outline inside a big one is a hole', 'тот же контур внутри большого даёт дырку')}
 dark.style.clipPath =
-  \`path(evenodd, "M0 0H9999V999H0Z\${box}")\`;`],
+  \`path(evenodd, "M0 0H9999V999H0Z\${box}")\`;
+
+// ${say('and the one inside is seen through a lens', 'а тот, что внутри, виден сквозь линзу')}
+for (const word of blue.children)
+  word.style.scale = 1 + 0.13 * lifted;   // 0…1`],
+  form: () => ['js', `// ${say('three springs; the sign starts 0.1 s later', 'три пружины; значок начинает на 0,1 с позже')}
+glass.to = size.to = 1;
+setTimeout(() => { sign.to = 1; }, 100);
+
+// ${say('every frame', 'каждый кадр')}
+bend.scale = most * 2 * glass.x;          // ${say('0: flat, nothing to see', '0: плоское, его не видно')}
+key.style.scale = 1 + 0.16 * (1 - size.x);
+
+// ${say('the sign goes through a lens of its own', 'значок идёт через свою собственную линзу')}
+const away = 1 - sign.x;
+lens.scale = signMost * 2 * away;
+blur.stdDeviation = 6 * away ** 1.6;`],
+  melt: () => ['js', `// ${say('first shader: every bead adds itself up', 'первый шейдер: каждая бусина прибавляет себя')}
+float piece = shareOfTheLetter(p);      // ${say('its own corner', 'свой кусочек')}
+float drop  = r - length(p - bead);     // ${say('a round drop', 'круглая капля')}
+o.z = exp(K * mix(piece, drop, loose)); // blendFunc(ONE, ONE)
+
+// ${say('second shader: one rim for all of them', 'второй шейдер: один край на всех')}
+float d = log(texture(sum, p).z) / K;   // ${say('px to the rim', 'px до края')}`],
   file: () => ['html', whole],
 };
-let scale = 0, whole = '…';
+const bent = (at) => Math.round((way === 'map' ? glass.get($('#bowPane'))?.lens?.map.scale || 0 : 0) + 2 * bow * at);
+let scale = 0, whole = '…', shape = 'soft', way = 'turn', bow = 2.5, back = 80, glow = 45;
 const tell = (...names) => names.forEach((n) => { const [lang, text] = code[n](); $(`[data-code=${n}]`).innerHTML = paint(text, lang); });
 const tellAll = () => tell(...Object.keys(code));
 fetch('minimal.html').then((r) => r.text()).then((t) => { whole = t.trim(); tell('file'); });
 
 /* ---- the edge ---- */
-const edge = { type: 'panel', depth: 48, gap: 22, saturate: 1, shine: 0, shade: 0, bezel: 46, blur: 0 };
-glass($('#edgePane'), edge); loose($('#edgePane'), $('#edgePane').parentElement);
+glass($('#edgePane'), { type: 'panel', depth: 48, gap: 22, bezel: 46, ...still }); loose($('#edgePane'), $('#edgePane').parentElement);
 knob('#e-bezel', (v, i) => { out(i, `${v} px`); glass($('#edgePane'), { bezel: v }); });
 knob('#e-blur', (v, i) => { out(i, `${v} px`); glass($('#edgePane'), { blur: v }); });
 
@@ -117,6 +158,7 @@ const index = (v) => { const n = names.find(([a]) => Math.abs(a - v) < 0.04); re
 knob('#r-depth', (v, i) => { out(i, `${v} px`); rays.set({ depth: v }); });
 knob('#r-bezel', (v, i) => { out(i, `${v} px`); rays.set({ bezel: v }); });
 const ior = knob('#r-ior', (v, i) => { out(i, index(v)); rays.set({ ior: v }); });
+$('#shape').addEventListener('glass:change', (e) => { shape = e.detail.item.value; rays.set({ profile: shape }); tell('bend'); });
 
 /* ---- the map ---- */
 (() => {
@@ -126,7 +168,7 @@ const ior = knob('#r-ior', (v, i) => { out(i, index(v)); rays.set({ ior: v }); }
     W = view.clientWidth; H = view.clientHeight; if (!W) return;
     w = Math.min(380, Math.round(W * 0.74)); h = Math.min(250, Math.round(H * 0.62)); r = Math.min(88, h / 2 - 1);
     Object.assign(pane.style, { width: w + 'px', height: h + 'px', margin: `${-h / 2}px 0 0 ${-w / 2}px`, borderRadius: r + 'px' });
-    glass(pane, { type: 'panel', bezel: o.edge, depth: o.thick, gap: o.gap, saturate: 1, shine: 0, shade: 0, blur: 0 });
+    glass(pane, { type: 'panel', bezel: o.edge, depth: o.thick, gap: o.gap, ...still });
     map = makeMap(w, h, r, o); at ||= { x: -w / 2 + 16, y: -h / 8 }; draw();
   };
   const pen = (c) => { const k = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(W * k)) c.width = Math.round(W * k); if (c.height !== Math.round(H * k)) c.height = Math.round(H * k); const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H); return x; };
@@ -153,19 +195,34 @@ const ior = knob('#r-ior', (v, i) => { out(i, index(v)); rays.set({ ior: v }); }
 
 /* ---- strength ---- */
 const movePane = $('#movePane');
-glass(movePane, { type: 'panel', bezel: 50, depth: 60, gap: 26, blur: 0, saturate: 1, shine: 0, shade: 0 }); loose(movePane, movePane.parentElement);
-knob('#m-scale', (v, i) => { const g = glass(movePane, { amount: v }); scale = Math.round(g.map.scale * v); out(i, String(scale)); tell('filter'); });
+glass(movePane, { type: 'panel', bezel: 50, depth: 60, gap: 26, ...still }); loose(movePane, movePane.parentElement);
+knob('#m-scale', (v, i) => { const { lens } = glass(movePane, { amount: v }); scale = Math.round((lens?.map.scale || 0) * v); out(i, String(scale)); tell('filter'); });
+
+/* ---- the rainbow ---- */
+(() => {
+  const pane = $('#bowPane');
+  const put = () => {
+    const { lens } = glass(pane, { type: 'panel', bezel: 44, depth: 46, gap: 20, ...still, saturate: 1.2, rainbow: bow });
+    // the library always parts them along the rim; across it means bending red a little less and blue a little more
+    if (way === 'map') for (const [at, tap] of lens?.taps || []) for (const [k, v] of [['in', lens.fog ? 'page' : 'SourceGraphic'], ['in2', 'map'], ['scale', lens.map.scale + 2 * bow * at]]) tap.setAttribute(k, v);
+    tell('rainbow');
+  };
+  knob('#b-px', (v, i) => { bow = v; out(i, `${v} px`); put(); }); loose(pane, pane.parentElement);
+  $('#way').addEventListener('glass:change', (e) => { way = e.detail.item.value; put(); });
+})();
 
 /* ---- the lamp ---- */
 (() => {
   const stage = $('#lamp'), pane = $('#lightPane'), bulb = $('#bulb'); let angle = 322, held = false, due = 0;
-  glass(pane, { type: 'panel', bezel: 34, depth: 40, gap: 18, blur: 1, saturate: 1.2, shine: 1.3, rim: 1.3, shade: 0.3, light: angle });
+  glass(pane, { type: 'panel', bezel: 34, depth: 40, gap: 18, saturate: 1.2, shine: 1, side: 0.06, rim: 1.2, shade: 0.3, light: angle });
   const put = () => {
     const a = angle * Math.PI / 180, rx = Math.min(pane.offsetWidth / 2 + 96, stage.clientWidth / 2 - 26), ry = Math.min(pane.offsetHeight / 2 + 82, stage.clientHeight / 2 - 26);
     const k = 1 / Math.hypot(Math.sin(a) / rx, Math.cos(a) / ry);                // on the ellipse, at the same angle as the light
     bulb.style.left = stage.clientWidth / 2 + Math.sin(a) * k + 'px'; bulb.style.top = stage.clientHeight / 2 - Math.cos(a) * k + 'px';
     if (!due) due = requestAnimationFrame(() => { due = 0; glass(pane, { light: angle }); });
   };
+  knob('#l-back', (v, i) => { back = v; out(i, `${v}%`); glass(pane, { back: v / 100 }); tell('light'); });
+  knob('#l-glow', (v, i) => { glow = v; out(i, `${v}%`); glass(pane, { glow: v / 100 }); tell('light'); });
   const turn = (e) => { const b = stage.getBoundingClientRect(); angle = (Math.atan2(e.clientX - b.left - b.width / 2, b.top + b.height / 2 - e.clientY) * 180 / Math.PI + 360) % 360; put(); };
   stage.addEventListener('pointerdown', (e) => { held = true; stage.setPointerCapture(e.pointerId); turn(e); });
   stage.addEventListener('pointermove', (e) => { if (held) turn(e); });
@@ -177,7 +234,7 @@ knob('#m-scale', (v, i) => { const g = glass(movePane, { amount: v }); scale = M
 /* ---- the drop and its springs ---- */
 (() => {
   const bar = $('#dropBar'), stage = $('#springs'), coils = $('#coils'), slow = $('#d-slow');
-  const { drop } = glass(bar, { type: 'tabs', blur: 1 }), tick = drop.tick, draw = drop.draw;
+  const { drop } = glass(bar, { type: 'tabs' }), tick = drop.tick, draw = drop.draw;
   bar.addEventListener('click', (e) => e.preventDefault());
   drop.tick = (dt) => tick.call(drop, dt * (slow.checked ? 0.14 : 1));
   drop.draw = () => { draw.call(drop); paintCoils(); };
@@ -190,10 +247,10 @@ knob('#m-scale', (v, i) => { const g = glass(movePane, { amount: v }); scale = M
     for (const [spring, y, name] of rows) {
       const a = ox + spring.to, c = ox + spring.x, n = 13, gap = c - a;
       x.strokeStyle = 'rgba(20,32,46,.13)'; x.lineWidth = 1; x.beginPath(); x.moveTo(ox, y); x.lineTo(ox + b.width, y); x.stroke();
-      x.setLineDash([2, 5]); x.strokeStyle = 'rgba(10,92,255,.5)'; x.beginPath(); x.moveTo(c, under + 2); x.lineTo(c, y); x.stroke(); x.setLineDash([]);
+      x.setLineDash([2, 5]); x.strokeStyle = 'rgba(47,116,230,.5)'; x.beginPath(); x.moveTo(c, under + 2); x.lineTo(c, y); x.stroke(); x.setLineDash([]);
       x.strokeStyle = '#14202e'; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(a, y - 11); x.lineTo(a, y + 11); x.stroke();
       if (Math.abs(gap) > 3) { x.strokeStyle = 'rgba(20,32,46,.5)'; x.lineWidth = 1.6; x.lineJoin = 'round'; x.beginPath(); x.moveTo(a, y); for (let i = 1; i < n; i++) x.lineTo(a + gap * i / n, y + (i % 2 ? -7 : 7)); x.lineTo(c, y); x.stroke(); }
-      x.fillStyle = '#0a5cff'; x.beginPath(); x.arc(c, y, 7, 0, 7); x.fill();
+      x.fillStyle = '#2f74e6'; x.beginPath(); x.arc(c, y, 7, 0, 7); x.fill();
       if (W > 760) { x.fillStyle = '#5c6672'; x.font = '500 15px Inter, sans-serif'; x.textAlign = 'right'; x.textBaseline = 'middle'; x.fillText(name, ox - 24, y); }
     }
   }
@@ -224,6 +281,33 @@ knob('#m-scale', (v, i) => { const g = glass(movePane, { amount: v }); scale = M
   document.addEventListener('lang', fill); new ResizeObserver(put).observe(root); fill();
 })();
 
+/* ---- glass that forms ---- */
+(() => {
+  const stage = $('#forms'), keys = $$('button', stage).map((k) => glass(k, { type: 'clear' })), slow = $('#f-slow'); let on = true, mine = true, timer = 0;
+  for (const k of keys) { k.show(true); const { come } = k, tick = come.tick; come.tick = (dt) => tick.call(come, dt * (slow.checked ? 0.16 : 1)); }
+  const turn = () => { on = !on; stage.classList.toggle('on', on); keys.forEach((k) => (on ? k.show() : k.hide())); };
+  stage.addEventListener('click', (e) => { mine = false; clearInterval(timer); if (!e.target.closest('button')) turn(); });
+  // until somebody touches it, it comes and goes by itself
+  new IntersectionObserver(([e]) => { clearInterval(timer); if (e.isIntersecting && mine && !matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(turn, 4600); }, { threshold: 0.6 }).observe(stage);
+})();
+
+/* ---- letters, and the beads they are made of ---- */
+(() => {
+  const stage = $('#soup'), see = $('#beads'), on = $('#m-beads'), g = glass($('#word'), { type: 'text' }), draw = g.draw;
+  const xray = () => {
+    const k = Math.min(2, devicePixelRatio || 1), W = stage.clientWidth, H = stage.clientHeight, x = see.getContext('2d'); if (!W) return;
+    if (see.width !== Math.round(W * k) || see.height !== Math.round(H * k)) { see.width = Math.round(W * k); see.height = Math.round(H * k); }
+    x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H); if (!on.checked || !g.beads) return;
+    const s = stage.getBoundingClientRect(), p = g.pane.getBoundingClientRect(), q = p.width / g.b0.w || 1, X = (v) => p.left - s.left + v * q, Y = (v) => p.top - s.top + v * q;
+    x.lineWidth = 1.2; x.strokeStyle = 'rgba(255,255,255,.42)'; x.beginPath();
+    for (const b of g.beads.list) if (Math.hypot(b.x - b.hx, b.y - b.hy) > 2) { x.moveTo(X(b.hx), Y(b.hy)); x.lineTo(X(b.x), Y(b.y)); } x.stroke();
+    x.fillStyle = '#fff'; for (const b of g.beads.list) { x.beginPath(); x.arc(X(b.hx), Y(b.hy), 2, 0, 7); x.fill(); }
+    x.lineWidth = 2; x.strokeStyle = '#fff'; for (const b of g.beads.list) { x.beginPath(); x.arc(X(b.x), Y(b.y), b.r * q, 0, 7); x.stroke(); }
+  };
+  g.draw = () => { draw.call(g); xray(); };
+  on.addEventListener('change', xray); new ResizeObserver(xray).observe(stage);
+})();
+
 /* ---- the copy, made by hand, the way Safari and Firefox need it ---- */
 (() => {
   const stage = $('#carry'), pane = $('#carried'), bent = $('.bent', pane), wall = $('.wall', stage), copy = wall.cloneNode(); let off = 0;
@@ -236,7 +320,7 @@ knob('#m-scale', (v, i) => { const g = glass(movePane, { amount: v }); scale = M
   };
   const build = () => {
     const w = pane.offsetWidth, h = pane.offsetHeight, m = makeMap(w, h, Math.min(82, h / 2 - 1), { edge: 48, thick: 56, gap: 24, index: 1.5 });
-    svg.innerHTML = `<filter id="carry-bend" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="${m.canvas.toDataURL()}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="${(2 * m.most).toFixed(1)}" xChannelSelector="R" yChannelSelector="G" result="moved"/><feGaussianBlur in="moved" stdDeviation="0.4"/></filter>`;
+    svg.innerHTML = `<filter id="carry-bend" x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB"><feImage href="${m.canvas.toDataURL()}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="${(2 * m.most).toFixed(1)}" xChannelSelector="R" yChannelSelector="G" result="moved"/><feGaussianBlur in="moved" stdDeviation="0.4"/></filter>`;
     bent.style.filter = 'url(#carry-bend)'; put();
   };
   loose(pane, stage, put); new ResizeObserver(build).observe(stage);

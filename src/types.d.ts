@@ -1,46 +1,64 @@
-/** The look of a piece of glass. Every number can also be set in CSS as --glass-<name>. */
+/**
+ * The look of a piece of glass. Every number can also be set in CSS as --glass-<name>.
+ * The defaults of `shine`, `glow` and `shade` follow the colour of the glass: white glass
+ * glows at the edge, dark and clear glass only catches a thin line.
+ */
 export interface GlassOptions {
-  /** Width of the curved edge, px. Default 18. */
+  /** Width of the curved edge, px. Default 21. */
   bezel?: number;
-  /** Thickness of the glass, px. Default 26. */
+  /** Thickness of the glass, px. Default 24. */
   depth?: number;
-  /** Distance between the glass and the page, px. Default 14. */
+  /** How far it floats above the page, px. More bends more at the rim. Default 10. */
   gap?: number;
   /** Refractive index: 1 air, 1.33 water, 1.5 glass, 2.4 diamond. Default 1.5. */
   ior?: number;
-  /** Shape of the edge. Default 'soft'. */
-  profile?: 'round' | 'soft' | 'drop';
-  /** Frost, px. Default 2. */
+  /** Shape of the edge. 'lip' is turned up like the rim of a saucer and looks outwards. Default 'soft'. */
+  profile?: 'round' | 'soft' | 'drop' | 'lip';
+  /** Frost, px. Default 0. */
   blur?: number;
-  /** 1 leaves colours as they are. Default 1.4. */
+  /** 1 leaves colours as they are. Default 1.5. */
   saturate?: number;
-  /** How far the colours part, 0..0.5. Default 0. */
-  dispersion?: number;
+  /** Above 1 the page looks brighter through the glass. Default 1. */
+  bright?: number;
+  /** How far the colours part along the rim, px. Default 0. */
+  rainbow?: number;
   /** Above 1 the whole pane magnifies. Default 1. */
   zoom?: number;
-  /** Where the lamp is, degrees clockwise from the top. Default 340. */
+  /** Where the lamp is, degrees clockwise from the top. Default 0. */
   light?: number;
-  /** Brightness of the rim, 0..1.5. Default 0.9. */
+  /** The thin bright line on the edge, 0..1. */
   shine?: number;
+  /** The soft light behind that line, 0..1. */
+  glow?: number;
+  /** The dark hairline around the glass, 0..1. */
+  shade?: number;
   /** Thickness of the bright line, px. Default 1. */
   rim?: number;
-  /** Darkness of the inner edge, 0..1. Default 0.22. */
-  shade?: number;
+  /** How much light comes out at the far side, 0..1. Default 1. */
+  back?: number;
+  /** How much of the bright line runs all the way round, 0..1. Default 0. */
+  side?: number;
   /** Corner radius, px. By default the element's own border-radius. */
   radius?: number | null;
   /** Any CSS colour. By default the element's own background, thinned. */
   tint?: string | null;
+  /** By default the glass is light where the text is dark, and the other way round. */
+  tone?: 'light' | 'dark' | null;
   /** What to bend in Safari and Firefox: an element or a selector. */
   source?: Element | string | null;
-  /** 0..1, fades the whole effect. Cheap to animate. */
+  /** 0..1, fades the whole effect. Cheap to animate. Default 1. */
   amount?: number;
 }
 
-/** The moving lens inside tabs, switches and sliders. */
-export interface DropOptions extends Omit<GlassOptions, 'radius' | 'tint' | 'source' | 'amount'> {
-  /** px it gains on every side when it lifts. */
+/** The moving lens inside tabs, switches and sliders. In CSS: --glass-drop-<name>. */
+export interface DropOptions extends Omit<GlassOptions, 'radius' | 'tint' | 'tone' | 'source' | 'amount'> {
+  /** What it gains on every side when it lifts, as a part of its height. Default 0.16. */
   grow?: number;
-  /** How quickly it travels: 12 slow, 30 snappy. */
+  /** And this many times more at its ends. Default 1.28. */
+  wide?: number;
+  /** How much further the colours part at full speed. Default 2.4 times. */
+  rush?: number;
+  /** How quickly it travels: 12 slow, 30 snappy. Default 19. */
   speed?: number;
 }
 
@@ -60,6 +78,11 @@ export interface ControlOptions {
   source?: Element | string | null;
 }
 
+export interface ScrubberOptions {
+  /** Thickness of the bar, px. In the hand it nearly doubles. Default 8. */
+  bar?: number;
+}
+
 export interface Glass<O = GlassOptions> {
   readonly el: HTMLElement;
   /** Changes options; only what they touch is drawn again. */
@@ -70,6 +93,15 @@ export interface Glass<O = GlassOptions> {
   destroy(): void;
 }
 
+/** A panel, a button, or clear glass. */
+export interface GlassPane extends Glass {
+  /** The glass forms out of the light. `true` skips the show. Ends with the event `glass:shown`. */
+  show(now?: boolean): this;
+  /** It melts away. The element keeps its place in the layout. Ends with the event `glass:hidden`. */
+  hide(now?: boolean): this;
+  readonly shown: boolean;
+}
+
 export interface GlassTabs extends Glass<TabsOptions> {
   /** Index of the selected item. */
   readonly on: number;
@@ -77,18 +109,32 @@ export interface GlassTabs extends Glass<TabsOptions> {
   select(index: number): this;
 }
 
+/**
+ * Glass letters. Over an <img>, <video> or <canvas> named in `source` they break up into drops.
+ * Anywhere else, and on machines that are too slow for it, they lie still.
+ */
+export interface GlassText extends Glass<TextOptions> {
+  /** The letters around (x, y), in px from the top left corner of the text, fly apart. Reach and power are in heights of the letters. */
+  splash(x: number, y: number, reach?: number, power?: number): this;
+  /** The word starts as scattered drops and runs together. */
+  gather(): this;
+}
+
 type Target = string | Element | Iterable<Element>;
 
 export interface GlassFunction {
   (target: Target, options: TabsOptions & { type: 'tabs' }): GlassTabs;
-  (target: Target, options: TextOptions & { type: 'text' }): Glass<TextOptions>;
+  (target: Target, options: TextOptions & { type: 'text' }): GlassText;
   (target: Target, options: ControlOptions & { type: 'switch' | 'slider' }): Glass<ControlOptions>;
-  (target: Target, options?: GlassOptions & { type?: 'panel' | 'button' }): Glass;
+  (target: Target, options: ScrubberOptions & { type: 'scrubber' }): Glass<ScrubberOptions>;
+  (target: Target, options?: GlassOptions & { type?: 'panel' | 'button' | 'clear' }): GlassPane;
   /** The controller of an element, if it has one. */
   get(el: Element): Glass<any> | null;
+  /** Takes the glass off an element. */
   remove(el: Element): void;
 }
 
+/** Makes glass, or changes the glass that is already there. Several matches give an array of controllers. */
 export const glass: GlassFunction;
 
 /** Turns every [data-glass] into glass, now and whenever one is added. Returns a function that stops watching. */
@@ -108,5 +154,7 @@ export const defaults: Required<GlassOptions>;
 declare global {
   interface HTMLElementEventMap {
     'glass:change': CustomEvent<{ index: number; item: HTMLElement }>;
+    'glass:shown': CustomEvent;
+    'glass:hidden': CustomEvent;
   }
 }

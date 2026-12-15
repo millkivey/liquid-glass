@@ -57,17 +57,17 @@ export class Rays {
     const ray = (px, hot) => {
       const inside = px > x0 && px < x1, d = Math.min(px - x0, x1 - px), y = inside ? at(d) : page, q = px + bend(px);
       x.beginPath(); x.moveTo(px, top + strip + 6); x.lineTo(px, y); if (inside) x.lineTo(q, page);
-      x.strokeStyle = hot ? '#0066e0' : 'rgba(29,29,31,.26)'; x.lineWidth = hot ? 2.5 : 1; x.stroke();
+      x.strokeStyle = hot ? '#2f74e6' : 'rgba(29,29,31,.26)'; x.lineWidth = hot ? 2.5 : 1; x.stroke();
       if (!hot) return;
-      if (inside && Math.abs(q - px) > 0.5) { x.setLineDash([3, 4]); x.beginPath(); x.moveTo(px, y); x.lineTo(px, page); x.strokeStyle = 'rgba(0,102,224,.6)'; x.lineWidth = 1.5; x.stroke(); x.setLineDash([]); }
-      x.fillStyle = '#0066e0'; for (const [a, b] of [[px, top + strip / 2], [q, page + strip / 2]]) { x.beginPath(); x.arc(a, b, 7, 0, 7); x.fill(); x.lineWidth = 2.5; x.strokeStyle = '#fff'; x.stroke(); }
+      if (inside && Math.abs(q - px) > 0.5) { x.setLineDash([3, 4]); x.beginPath(); x.moveTo(px, y); x.lineTo(px, page); x.strokeStyle = 'rgba(47,116,230,.6)'; x.lineWidth = 1.5; x.stroke(); x.setLineDash([]); }
+      x.fillStyle = '#2f74e6'; for (const [a, b] of [[px, top + strip / 2], [q, page + strip / 2]]) { x.beginPath(); x.arc(a, b, 7, 0, 7); x.fill(); x.lineWidth = 2.5; x.strokeStyle = '#fff'; x.stroke(); }
     };
     const n = narrow ? 8 : 13;
     for (let i = 0; i <= n; i++) { const d = (bez * 1.08 * (i + 0.35)) / (n + 1); ray(x0 + d); ray(x1 - d); }
     const flat = gw - bez * 2, m = Math.max(0, Math.round(flat / (narrow ? 34 : 46)));
     for (let i = 1; i < m; i++) ray(x0 + bez + (flat * i) / m);
 
-    const px = Math.min(x1 + 40, Math.max(x0 - 40, this.at ?? x0 + bez * 0.2)), s = Math.abs(bend(px) / zoom);
+    const px = Math.min(x1 + 40, Math.max(x0 - 40, this.at ?? x0 + bez * 0.2)), go = bend(px) * Math.sign(W / 2 - px), s = Math.abs(go / zoom);
     ray(px, true);
 
     // words
@@ -76,9 +76,9 @@ export class Rays {
       x.textAlign = 'right'; const tx = x0 - 88;
       if (tx > 60) { x.fillText(ru ? 'что видно' : 'what you see', tx, top + strip / 2); x.fillText(ru ? 'стекло' : 'glass', tx, under - thick / 2); x.fillText(ru ? 'страница' : 'the page', tx, page + strip / 2); }
     }
-    const say = s < 0.05 ? (ru ? 'прямо вниз' : 'straight down') : (ru ? `сдвиг ${s.toFixed(1)} px` : `${s.toFixed(1)} px aside`);
+    const say = s < 0.05 ? (ru ? 'прямо вниз' : 'straight down') : (ru ? `${s.toFixed(1)} px ${go > 0 ? 'внутрь' : 'наружу'}` : `${s.toFixed(1)} px ${go > 0 ? 'inwards' : 'outwards'}`);
     x.font = `600 ${narrow ? 13 : 15}px Inter, sans-serif`;
     const ty = (top + strip + under - thick) / 2 + 4, w = x.measureText(say).width, left = px < W / 2 && px - 14 - w > 6, bx = left ? px - 14 : px + 14;
-    x.textAlign = left ? 'right' : 'left'; x.fillStyle = 'rgba(245,245,247,.92)'; x.fillRect(left ? bx - w - 4 : bx - 4, ty - 12, w + 8, 24); x.fillStyle = '#0066e0'; x.fillText(say, bx, ty);
+    x.textAlign = left ? 'right' : 'left'; x.fillStyle = 'rgba(245,245,247,.92)'; x.fillRect(left ? bx - w - 4 : bx - 4, ty - 12, w + 8, 24); x.fillStyle = '#2f74e6'; x.fillText(say, bx, ty);
   }
 }

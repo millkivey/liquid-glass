@@ -20,8 +20,10 @@ export const snippets = (ru) => ({
 <nav data-glass="tabs">…</nav>                                   ${ru ? '<!-- панель с каплей -->' : '<!-- a bar with a drop -->'}
 <div data-glass>…</div>                                          ${ru ? '<!-- просто стекло -->' : '<!-- a pane of glass -->'}
 <button data-glass="button">…</button>
+<button data-glass="clear">…</button>                            ${ru ? '<!-- прозрачная, для видео -->' : '<!-- clear, for video -->'}
 <label data-glass="switch"><input type="checkbox"></label>
 <div data-glass="slider"><input type="range"></div>
+<div data-glass="scrubber"><input type="range"></div>            ${ru ? '<!-- перемотка -->' : '<!-- to seek in a film -->'}
 <h1 data-glass="text">…</h1>                                     ${ru ? '<!-- стеклянные буквы -->' : '<!-- glass letters -->'}`],
   npm: ['js', `// npm install millkivey/liquid-glass
 
@@ -31,7 +33,10 @@ auto();                                        // ${ru ? 'всё, что пом�
 
 glass('.card', { blur: 6, depth: 40 });        // ${ru ? 'или по одному' : 'or one by one'}
 glass(nav, { type: 'tabs' }).select(2);
-nav.addEventListener('glass:change', (e) => open(e.detail.index));`],
+nav.addEventListener('glass:change', (e) => open(e.detail.index));
+
+const play = glass('#play', { type: 'clear' });
+play.hide();                                   // ${ru ? 'тает, а show() собирает её обратно' : 'melts away, and show() brings it back'}`],
   react: ['js', `import { useEffect, useRef } from 'react';
 import { glass } from '@millkivey/liquid-glass';
 

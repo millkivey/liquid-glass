@@ -289,7 +289,7 @@ function engineOf() {
   return /Chrom(e|ium)\//.test(navigator.userAgent) && CSS.supports("backdrop-filter", "url(#a)") ? "live" : "copy";
 }
 var config = { engine: engineOf(), source: null, speed: 1 };
-var numeric = ["bezel", "depth", "gap", "ior", "blur", "saturate", "rainbow", "light", "shine", "glow", "rim", "shade", "back", "side", "radius", "amount", "zoom", "bright", "rest", "round", "grow", "wide", "rush", "speed", "bar"];
+var numeric = ["bezel", "depth", "gap", "ior", "blur", "saturate", "rainbow", "light", "shine", "glow", "rim", "shade", "back", "side", "radius", "amount", "zoom", "bright", "round", "grow", "wide", "rush", "speed", "bar"];
 function cssOptions(el, prefix = "--glass-") {
   const cs = getComputedStyle(el), out = {};
   for (const k of numeric) {

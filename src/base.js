@@ -7,7 +7,7 @@ export function engineOf() {
 }
 export const config = { engine: engineOf(), source: null, speed: 1 };
 
-const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'bright', 'rest', 'round', 'grow', 'wide', 'rush', 'speed', 'bar'];
+const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'bright', 'round', 'grow', 'wide', 'rush', 'speed', 'bar'];
 
 /** Options can also be written in CSS: --glass-blur: 6; --glass-depth: 40; ... `--glass-drop-*` are the drop's own. */
 export function cssOptions(el, prefix = '--glass-') {
