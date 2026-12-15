@@ -23,7 +23,7 @@
     "test": "node --test \"test/*.test.js\""
   },
   "keywords": ["liquid-glass", "glass", "glassmorphism", "refraction", "backdrop-filter", "svg-filter", "displacement-map", "css", "ui", "tabs", "switch", "slider"],
-  "author": "milkivey (https://github.com/millkivey)",
+  "author": "millkivey (https://github.com/millkivey)",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+https://github.com/millkivey/liquid-glass.git" },
   "homepage": "https://millkivey.github.io/liquid-glass/",
