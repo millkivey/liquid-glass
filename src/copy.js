@@ -23,6 +23,8 @@ function print(from, to, ink) {
   const cs = getComputedStyle(from), s = to.style;
   if (!s) return;
   for (const p of KEEP) { const v = cs.getPropertyValue(p); if (v) s.setProperty(p, v); }
+  // whoever hides the glass hides the copy in it too, so what is visible anyway is not written down
+  if (cs.visibility === 'visible' && (!from.parentElement || getComputedStyle(from.parentElement).visibility === 'visible')) s.removeProperty('visibility');
   for (const p of COLOURS) {
     const v = cs.getPropertyValue(p);
     if (v) s.setProperty(p, v === ink ? (p === 'color' ? 'inherit' : 'currentColor') : v);
@@ -49,7 +51,7 @@ export function inkOf(items) {
 
 /** A still copy of a part of the page. Glass inside it is left out: it would only show a copy of a copy. */
 export function pageOf(source) {
-  const copy = source.cloneNode(true), from = family(source), to = family(copy), all = from.length <= 700;
+  const copy = source.cloneNode(true), from = family(source), to = family(copy), all = from.length <= 700, films = [];
   from.forEach((el, i) => {
     const c = to[i], tag = c.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE') { c.remove(); return; }
@@ -58,8 +60,8 @@ export function pageOf(source) {
     if (all || !i) print(el, c);
     strip(c);
     if (tag === 'CANVAS') { try { c.getContext('2d').drawImage(el, 0, 0); } catch { /* tainted or webgl */ } }
-    if (tag === 'VIDEO') { c.muted = true; c.currentTime = el.currentTime || 0; if (!el.paused) c.play?.().catch(() => {}); }
+    if (tag === 'VIDEO') { const still = make('lg-film', null, 'canvas'); still.style.cssText = c.style.cssText; c.replaceWith(still); films.push(el); }
   });
   copy.setAttribute('aria-hidden', 'true'); copy.inert = true;
-  return copy;
+  return { copy, films };
 }

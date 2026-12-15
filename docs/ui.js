@@ -41,6 +41,7 @@ export function loose(el, room, moved) {
   const up = (e) => {
     if (!p || e.pointerId !== p.id) return;
     if (e.timeStamp - p.t > 80) vx = vy = 0;
+    const v = Math.hypot(vx, vy), most = 2600; if (v > most) { vx *= most / v; vy *= most / v; }
     p = null; last = performance.now();
     if (!calm.matches) frame = requestAnimationFrame(slide);
   };

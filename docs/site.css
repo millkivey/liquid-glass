@@ -61,22 +61,43 @@ h2 i{display:inline-block;font-style:normal;color:#86868b}
 .line b{font-weight:400;color:#9a2393}.line u{text-decoration:none;color:#c2280f}.line em{font-style:normal;color:#0059c8;font-weight:600}
 .att{transition:opacity .3s}.line:not(.on) .att{opacity:.28}
 
+/* a film, and clear glass over it */
+.film{aspect-ratio:16/9;background:#0c1a18;color:#f2f2f2;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;--glass-accent:#f2f2f2}
+.film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1);transition:filter .35s}
+.film.on video{filter:brightness(.64)}
+.film:not(.ready) :is(.pill,.keys){visibility:hidden}      /* until the glass is there the browser shows its own player */
+.film button{padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.film :focus-visible{outline-color:#fff}
+.keys{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:70px;pointer-events:none}
+.keys button{flex:none;width:68px;height:68px;border-radius:50%;pointer-events:auto}
+.keys .big{width:96px;height:96px}
+.glyph,.glyph svg{display:block;width:100%;height:100%}
+.glyph{position:relative}
+.glyph svg{stroke-width:5.4}
+.glyph .five{stroke-width:4.4}
+.glyph .i-play,.glyph .i-pause{position:absolute;inset:0;fill:currentColor;stroke-width:7;transition:opacity .16s,scale .34s cubic-bezier(.3,1.5,.5,1),filter .16s}
+.big .i-pause{stroke:none}
+.film:not(.still) .i-play,.film.still .i-pause{opacity:0;scale:.45;filter:blur(5px);transition-timing-function:ease-out}
+.ring{transform-origin:50px 51px}
+.pill{position:absolute;display:flex;align-items:center;height:48px;border-radius:24px}
+.corner{left:28px;top:28px;padding:0 7px}
+.corner button{display:grid;place-items:center;width:46px;height:48px;border-radius:23px}
+.corner button[hidden]{display:none}
+.corner svg{width:24px;height:24px;stroke-width:2.1;transition:scale .25s cubic-bezier(.3,1.5,.5,1)}
+.corner button:active svg{scale:1.2}
+.clock{left:28px;right:28px;bottom:28px;gap:16px;padding:0 22px 0 18px;font-size:14.5px;font-weight:500;letter-spacing:0;font-variant-numeric:tabular-nums}
+.clock time{color:rgba(242,242,242,.62);transition:color .25s}
+.clock:has([data-lg-held]) time{color:#f2f2f2}
+.clock [data-glass]{flex:1;height:48px;--glass-bar:9}
+.film:fullscreen{aspect-ratio:auto;border-radius:0}
+
 /* the same glass by day and by night: only the colours differ */
-.room{height:660px;--panel:var(--milk);--plate:rgba(246,246,248,.62);--text:#111317;--dim:rgba(17,19,23,.66);--hair:rgba(17,19,23,.12);--on:var(--blue);--glass-track:rgba(17,19,23,.17)}
+.room{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:24px;min-height:640px;padding:40px 16px;--panel:var(--milk);--plate:rgba(246,246,248,.62);--text:#111317;--dim:rgba(17,19,23,.66);--hair:rgba(17,19,23,.12);--on:var(--blue);--glass-track:rgba(17,19,23,.17)}
 .room.dark{--panel:var(--smoke);--plate:rgba(48,48,48,.56);--text:#fff;--dim:rgba(255,255,255,.7);--hair:rgba(255,255,255,.14);--on:#6ab2f0;--blue:#3c88f6;--glass-track:rgba(255,255,255,.24)}
 .room .card,.room .seg,.room .bar{color:var(--text);--glass-tint:var(--panel);--glass-accent:var(--on)}
 .room .card{--glass-tint:var(--plate)}
 .card{position:relative;border-radius:34px}
-.player{position:absolute;left:44px;top:44px;width:372px;padding:24px}
-.now{display:flex;align-items:center;gap:16px;margin-bottom:22px}
-.now b,.now span{display:block;line-height:1.3}.now b{font-size:20px;font-weight:620;letter-spacing:-.02em}.now span{color:var(--dim);font-size:16px}
-.cover{width:72px;height:72px;border-radius:18px;object-fit:cover}
-.time{display:flex;justify-content:space-between;margin-top:4px;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--dim)}
-.keys{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:10px}
-.keys button{width:58px;height:58px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--blue);color:#fff;cursor:pointer}
-.keys .big{width:76px;height:76px}
-.keys svg{width:28px;height:28px}.keys .big svg{width:36px;height:36px}
-.col{position:absolute;right:44px;top:44px;width:420px;display:grid;gap:22px}
+.col{position:relative;width:min(440px,100%);display:grid;gap:24px}
 .seg{display:flex;padding:4px;border-radius:26px}
 .seg button{flex:1;height:42px;padding:0 14px;border:0;border-radius:22px;background:none;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}
 .seg.pale{color:var(--ink);--glass-tint:rgba(228,228,234,.6);--glass-accent:var(--blue)}
@@ -85,7 +106,8 @@ h2 i{display:inline-block;font-style:normal;color:#86868b}
 .row [data-glass]{--glass-accent:#34c759}
 .row label{flex:1;cursor:pointer;line-height:62px}
 .row+.row{box-shadow:0 -1px var(--hair)}
-.room .bar{position:absolute;left:50%;bottom:44px;translate:-50% 0;background:none}
+.room .bar{background:none}
+.lamp{gap:14px;color:var(--dim)}.lamp [data-glass]{flex:1;--glass-accent:var(--on)}.lamp svg{width:26px;height:26px}.lamp svg:first-child{width:19px;height:19px}
 
 .tune{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:44px;align-items:stretch}
 #bench{min-height:560px}
@@ -122,9 +144,7 @@ footer p{max-width:760px;margin:0 0 10px}
 footer a,footer button{margin-right:22px;padding:0;border:0;background:none;color:var(--ink);font-weight:540;cursor:pointer}
 
 @media (max-width:980px){
-  .room{height:auto;display:grid;justify-items:center;gap:20px;padding:24px 16px}
-  .player,.col,.room .bar{position:relative;left:auto;right:auto;top:auto;bottom:auto;translate:none}
-  .player,.col{width:min(440px,100%)}
+  .room{min-height:0;gap:20px;padding:24px 16px}.col{gap:20px}
   .tune{grid-template-columns:minmax(0,1fr);gap:30px}
   #bench{min-height:420px}
   .knobs{gap:18px}
@@ -142,9 +162,13 @@ footer a,footer button{margin-right:22px;padding:0;border:0;background:none;colo
   .go .button{flex:1 1 auto;padding:0 18px;font-size:16px}
   .walls{bottom:calc(18px + env(safe-area-inset-bottom))}
   .block{padding-left:18px;padding-right:18px}
-  .bar a{width:min(84px,21.2vw);height:56px;font-size:12px;line-height:15px}
+  .bar a{width:min(84px,19vw);height:56px;font-size:12px;line-height:15px}
   .bar svg{width:26px;height:26px}.bar b{width:26px;height:26px}.bar b svg{width:18px;height:18px}
   .by{padding:0 18px}.by nav{width:100%}.by .button{flex:1 1 auto;padding:0 16px}
+  .film{aspect-ratio:4/5}
+  .keys{gap:50px}.keys button{width:56px;height:56px}.keys .big{width:78px;height:78px}
+  .pill{height:44px;border-radius:22px}.corner{left:14px;top:14px;padding:0 5px}.corner button{width:42px;height:44px}
+  .clock{left:14px;right:14px;bottom:14px;gap:13px;padding:0 17px 0 14px;font-size:13px}.clock [data-glass]{height:44px;--glass-bar:8}
   .line{gap:16px}
   .line code{white-space:normal;line-height:1.6}
   .rays{aspect-ratio:360/400}
@@ -154,4 +178,4 @@ footer a,footer button{margin-right:22px;padding:0;border:0;background:none;colo
   #how{width:100%}#how button{min-width:0}
   .notes{margin-top:30px}
 }
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.att{transition:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.att,.film video,.big svg{transition:none}}

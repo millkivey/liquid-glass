@@ -45,11 +45,12 @@ export class Lens {
    * a blur() in the same list, so copies are blurred here and only live glass uses blur().
    * `melt` is a last blur that hides the single pixels; glass that magnifies needs a little more.
    */
-  set(map, w, h, { turn = null, pad = 0, blur = null, melt = 0.4 } = {}) {
+  set(map, w, h, { turn = null, pad = 0, blur = null, melt = 0.4, on = null } = {}) {
     this.map = map; this.turned = turn; this.pad = pad; this.pictures = [];
     this.size(w + pad * 2, h + pad * 2);
+    if (on) this.over(on, w, h);
     const kids = document.createDocumentFragment();
-    const picture = (m, result) => this.pictures.push([m, node('feImage', { href: m.url, x: pad - m.m, y: pad - m.m, width: w + m.m * 2, height: h + m.m * 2, preserveAspectRatio: 'none', result }, kids)]);
+    const picture = (m, result) => this.pictures.push([m, node('feImage', { href: m.url, x: pad - m.m - (on?.x || 0), y: pad - m.m - (on?.y || 0), width: w + m.m * 2, height: h + m.m * 2, preserveAspectRatio: 'none', result }, kids)]);
     const push = (from, by, result) => node('feDisplacementMap', { in: from, in2: by, xChannelSelector: 'R', yChannelSelector: 'G', ...(result && { result }) }, kids);
     picture(map, 'map');
     if (turn) picture(turn, 'turn');
@@ -63,9 +64,15 @@ export class Lens {
         if (i) node('feComposite', { in: i > 1 ? 's' + (i - 1) : 'c0', in2: 'c' + i, operator: 'arithmetic', k1: 0, k2: 1, k3: 1, k4: 0, result: 's' + i }, kids);
       });
     }
-    node('feGaussianBlur', { stdDeviation: melt }, kids);      // see the note on dithering in paint.js
+    this.last = node('feGaussianBlur', { stdDeviation: melt }, kids);      // see the note on dithering in paint.js
     this.el.replaceChildren(kids);
     this.strength(1); this.part(0);
+  }
+
+  /** The filter sits on something that lies at `on` under the glass, and covers all of the glass, not just that. */
+  over(on, w, h) {
+    const a = { filterUnits: 'objectBoundingBox', x: -on.x / on.w, y: -on.y / on.h, width: w / on.w, height: h / on.h };
+    for (const k in a) this.el.setAttribute(k, a[k]);
   }
 
   /** Fits the maps it already has to another size. */
@@ -82,5 +89,6 @@ export class Lens {
   part(px) { for (const [at, el] of this.taps) el.setAttribute('scale', (2 * px * at).toFixed(2)); }
 
   frost(blur) { this.fog?.setAttribute('stdDeviation', blur); }
+  melt(blur) { this.last.setAttribute('stdDeviation', blur); }
   destroy() { this.el.remove(); }
 }

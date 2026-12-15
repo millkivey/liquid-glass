@@ -1,6 +1,7 @@
 import { Rays } from './rays.js';
 import { paint, snippets } from './code.js';
 import { $, $$, ru, loose, copyButtons } from './ui.js';
+import { player } from './player.js';
 
 const { glass, config } = window.LiquidGlass;
 /* ---- the menu follows the page ---- */
@@ -16,6 +17,7 @@ addEventListener('scroll', () => requestAnimationFrame(spy), { passive: true });
 
 /* ---- things that can be picked up ---- */
 loose($('#lens'), $('.hero')); loose($('#slab'), $('#bench'));
+if (config.engine === 'live') $('#lens').style.zIndex = 1;        // glass over glass; a copy of the wallpaper would hide what is written there
 
 /* ---- the letters ---- */
 // The page opens with the word still in drops; they run together into letters.
@@ -31,7 +33,7 @@ async function paper(img, name) {
   try { await next.decode(); } catch { /* shown when it arrives */ }
   if (img.dataset.want !== name) return;
   const old = img.cloneNode(); old.removeAttribute('id'); old.className = 'was';
-  old.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .5s';
+  old.style.cssText += ';position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .5s';
   img.after(old); img.srcset = next.srcset; img.src = next.src;
   requestAnimationFrame(() => requestAnimationFrame(() => { old.style.opacity = 0; })); setTimeout(() => old.remove(), 560);
 }
@@ -44,19 +46,15 @@ bar.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) $
 document.addEventListener('click', (e) => { if (e.target.closest?.('.bar a')) e.preventDefault(); });
 new IntersectionObserver((l, o) => { if (!l[0].isIntersecting) return; o.disconnect(); setTimeout(() => { if (!attr.checked) attr.click(); }, 900); }, { threshold: 0.7 }).observe(bar.parentElement);
 
+/* ---- the film ---- */
+player($('#film'));
+
 /* ---- the room with everything in it ---- */
-const room = $('#room'), seek = $('#seek'), play = $('#play');
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-const show = () => { const s = (seek.value / 100) * 221; $('#t0').textContent = clock(s); $('#t1').textContent = '−' + clock(221 - s); };
-seek.step = 0.1; seek.addEventListener('input', show); show();
-let playing = 0;
-play.addEventListener('click', () => {
-  const on = !playing; $('use', play).setAttribute('href', on ? 'img/icons.svg#i-pause' : 'img/icons.svg#i-play'); play.setAttribute('aria-label', on ? 'Pause' : 'Play');
-  clearInterval(playing); playing = on ? setInterval(() => { seek.value = (+seek.value + 0.45) % 100; seek.dispatchEvent(new Event('input')); }, 1000) : 0;
-});
+const room = $('#room');
 const panes = () => $$('.card,.bar,.seg', room).map((el) => glass.get(el));
 $('#night').addEventListener('change', (e) => { room.classList.toggle('dark', e.target.checked); paper($('.wall', room), e.target.checked ? 'koi' : 'blossom'); panes().forEach((g) => g.refresh()); });
 $('#frost').addEventListener('change', (e) => { room.style.setProperty('--glass-blur', e.target.checked ? 7 : ''); panes().forEach((g) => g.refresh()); });
+$('#lamp').addEventListener('input', (e) => { $('.wall', room).style.filter = `brightness(${(+e.target.value).toFixed(3)})`; });
 $('#slow').addEventListener('change', (e) => { config.speed = e.target.checked ? 0.16 : 1; });
 
 /* ---- settings ---- */

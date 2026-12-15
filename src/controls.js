@@ -2,7 +2,7 @@
 // forms, labels, keyboards and screen readers work without any help from here.
 import { Drop, cut } from './drop.js';
 import { addStyle } from './style.js';
-import { cssOptions, make, sourceOf, clean } from './base.js';
+import { cssOptions, make, sourceOf, clean, listener, onSet } from './base.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // A knob is small, so it has a narrower rim than the drop of a tab bar, and it grows more. Little
@@ -19,11 +19,11 @@ class Control {
     this.track.setAttribute('aria-hidden', 'true');
     this.drop = new Drop(el, { ...drop, ...cssOptions(el, '--glass-drop-'), ...clean(this.o.drop) }, (rect, k) => this.frame(rect, k));
     this.drop.rest.classList.add('lg-knob'); this.drop.ghost?.classList.add('lg-knob');
-    this.off = [];
+    this.off = []; this.listen = listener(this.off);
     this.size = new ResizeObserver(() => this.sync(true)); this.size.observe(el);
     this.wire(); this.sync(true);
+    this.listen(document, 'reset', (e) => { if (e.target === this.input.form) setTimeout(() => this.sync()); });
   }
-  listen(t, n, f, o) { t.addEventListener(n, f, o); this.off.push(() => t.removeEventListener(n, f, o)); }
 
   /** 0..1, where the knob is right now. */
   show(f) { this.paint(this.fill, f); if (this.copy) this.paint(this.copy.firstChild, f); }
@@ -108,6 +108,6 @@ export class Slider extends Control {
     this.listen(this.input, 'input', () => this.sync());
     this.listen(this.input, 'change', () => this.sync());
     this.seen = new MutationObserver(() => this.sync()); this.seen.observe(this.input, { attributes: true, attributeFilter: ['min', 'max', 'value', 'step'] });
-    this.off.push(() => this.seen.disconnect());
+    this.off.push(() => this.seen.disconnect(), onSet(this.input, 'value', () => this.sync()));
   }
 }

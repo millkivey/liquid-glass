@@ -3,7 +3,8 @@ import { boxBend, boxTurn, boxLight } from './paint.js';
 import { Lens } from './lens.js';
 import { Mirror } from './mirror.js';
 import { addStyle } from './style.js';
-import { config, cssOptions, make, radiusOf, rgba, isDark, filterCss, setBackdrop, setLight, sourceOf, onTheme, clean, keepStyle } from './base.js';
+import { Appear } from './appear.js';
+import { config, cssOptions, make, nudge, radiusOf, rgba, isDark, filterCss, setBackdrop, setLight, sourceOf, onTheme, clean, keepStyle } from './base.js';
 
 export const defaults = {
   bezel: 21,        // width of the curved edge, px
@@ -13,6 +14,7 @@ export const defaults = {
   profile: 'soft',  // round | soft | drop | lip
   blur: 0,          // frost, px
   saturate: 1.5,
+  bright: 1,        // above 1 the page looks brighter through the glass
   rainbow: 0,       // how far the colours part along the rim, px
   zoom: 1,          // above 1 the glass also magnifies
   light: 0,         // where the lamp is, degrees clockwise from the top
@@ -46,7 +48,7 @@ export class Pane {
     this.paint(); this.o = this.resolve(); this.refresh();
   }
   /** Inline styles this kind of glass will write to the element. */
-  touches() { return []; }
+  touches() { return ['scale', 'translate']; }
 
   resolve() { return { ...defaults, ...this.look, ...cssOptions(this.el), ...this.own }; }
 
@@ -123,10 +125,10 @@ export class Pane {
   shine(b, o, dpr) { setLight(this.light, boxLight(b.w, b.h, b.r, o, dpr)); }
 
   apply(o) {
-    const k = Math.max(0, Math.min(1, o.amount)), z = this.zoom = 1 / (1 - (1 - 1 / (this.near || 1)) * k);
+    const k = Math.max(0, Math.min(1, o.amount)) * (this.seen ?? 1), z = this.zoom = 1 / (1 - (1 - 1 / (this.near || 1)) * k);
     this.lens?.strength(k * z); this.lens?.part(o.rainbow * k);
     for (const e of [this.light, this.tint, this.cast]) if (e) e.style.opacity = k < 1 ? k : '';
-    const f = { ...o, blur: o.blur * k, saturate: 1 + (o.saturate - 1) * k };
+    const f = { ...o, blur: o.blur * k, saturate: 1 + (o.saturate - 1) * k, bright: 1 + (o.bright - 1) * k };
     const source = config.engine === 'copy' && sourceOf(this.el, o.source);
     if (source) return this.reflect(source, f);
     setBackdrop(this.view, k === 0 ? 'none' : filterCss(this.frost(f), config.engine === 'live' && this.lens ? this.lens.url : ''));
@@ -149,8 +151,20 @@ export class Pane {
     return this.refresh();
   }
 
+  /** Lets the glass form out of the light, or melt away. Nothing moves in the layout. `now` skips the show. */
+  show(now) { (this.come ||= new Appear(this)).go(1, now); return this; }
+  hide(now) { (this.come ||= new Appear(this)).go(0, now); return this; }
+  get shown() { return this.come?.to !== 0; }
+
+  /** Moves and stretches the element the way its springs want it, on top of what the page does with it. */
+  pose() {
+    const [x, y, sx, sy] = this.push || [0, 0, 1, 1], k = this.larger ?? 1;
+    if (!this.push && k === 1) { this.hand?.end(); this.hand = null; } else (this.hand ||= nudge(this.el)).put(x, y, sx * k, sy * k);
+    if (config.engine === 'copy') this.mirror?.sync();
+  }
+
   destroy() {
-    this.dead = true; this.size.disconnect(); this.keep.disconnect(); this.offTheme(); clearTimeout(this.later);
+    this.dead = true; this.come?.destroy(); this.hand?.end(); this.size.disconnect(); this.keep.disconnect(); this.offTheme(); clearTimeout(this.later);
     this.mirror?.destroy(); this.lens?.destroy(); this.pane.remove();
     this.el.classList.remove('lg-host'); delete this.el.dataset.lgBare;
     this.restore();

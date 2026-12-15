@@ -289,7 +289,7 @@ function engineOf() {
   return /Chrom(e|ium)\//.test(navigator.userAgent) && CSS.supports("backdrop-filter", "url(#a)") ? "live" : "copy";
 }
 var config = { engine: engineOf(), source: null, speed: 1 };
-var numeric = ["bezel", "depth", "gap", "ior", "blur", "saturate", "rainbow", "light", "shine", "glow", "rim", "shade", "back", "side", "radius", "amount", "zoom", "round", "grow", "wide", "rush", "speed"];
+var numeric = ["bezel", "depth", "gap", "ior", "blur", "saturate", "rainbow", "light", "shine", "glow", "rim", "shade", "back", "side", "radius", "amount", "zoom", "bright", "rest", "round", "grow", "wide", "rush", "speed", "bar"];
 function cssOptions(el, prefix = "--glass-") {
   const cs = getComputedStyle(el), out = {};
   for (const k of numeric) {
@@ -318,7 +318,7 @@ var isDark = (colour) => {
   return (0.3 * r + 0.59 * g + 0.11 * b) / 255 < 0.55;
 };
 function filterCss(o, url) {
-  return `${o.blur > 0 ? `blur(${o.blur}px) ` : ""}${url ? url + " " : ""}saturate(${o.saturate})`;
+  return `${o.blur > 0 ? `blur(${o.blur}px) ` : ""}${url ? url + " " : ""}saturate(${o.saturate})${(o.bright ?? 1) !== 1 ? ` brightness(${o.bright})` : ""}`;
 }
 function setBackdrop(el, value) {
   el.style.webkitBackdropFilter = value;
@@ -375,6 +375,26 @@ function nudge(el) {
     }
   };
 }
+var listener = (off) => (t, n, f, o) => {
+  t.addEventListener(n, f, o);
+  off.push(() => t.removeEventListener(n, f, o));
+};
+function onSet(el, prop, fn) {
+  const own = Object.getOwnPropertyDescriptor(el, prop), d = own || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), prop);
+  if (!(d == null ? void 0 : d.set)) return () => {
+  };
+  Object.defineProperty(el, prop, { configurable: true, enumerable: d.enumerable, get() {
+    return d.get.call(this);
+  }, set(v) {
+    d.set.call(this, v);
+    fn();
+  } });
+  return () => {
+    if (own) Object.defineProperty(el, prop, own);
+    else delete el[prop];
+  };
+}
+var setValue = (input, v) => Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, v);
 function keepStyle(el, names) {
   const was = names.map((n) => [n, el.style.getPropertyValue(n)]);
   return () => {
@@ -429,14 +449,15 @@ var Lens = class {
    * a blur() in the same list, so copies are blurred here and only live glass uses blur().
    * `melt` is a last blur that hides the single pixels; glass that magnifies needs a little more.
    */
-  set(map, w, h, { turn = null, pad = 0, blur = null, melt = 0.4 } = {}) {
+  set(map, w, h, { turn = null, pad = 0, blur = null, melt = 0.4, on = null } = {}) {
     this.map = map;
     this.turned = turn;
     this.pad = pad;
     this.pictures = [];
     this.size(w + pad * 2, h + pad * 2);
+    if (on) this.over(on, w, h);
     const kids = document.createDocumentFragment();
-    const picture = (m, result) => this.pictures.push([m, node("feImage", { href: m.url, x: pad - m.m, y: pad - m.m, width: w + m.m * 2, height: h + m.m * 2, preserveAspectRatio: "none", result }, kids)]);
+    const picture = (m, result) => this.pictures.push([m, node("feImage", { href: m.url, x: pad - m.m - ((on == null ? void 0 : on.x) || 0), y: pad - m.m - ((on == null ? void 0 : on.y) || 0), width: w + m.m * 2, height: h + m.m * 2, preserveAspectRatio: "none", result }, kids)]);
     const push = (from, by, result) => node("feDisplacementMap", { in: from, in2: by, xChannelSelector: "R", yChannelSelector: "G", ...result && { result } }, kids);
     picture(map, "map");
     if (turn) picture(turn, "turn");
@@ -450,10 +471,15 @@ var Lens = class {
         if (i) node("feComposite", { in: i > 1 ? "s" + (i - 1) : "c0", in2: "c" + i, operator: "arithmetic", k1: 0, k2: 1, k3: 1, k4: 0, result: "s" + i }, kids);
       });
     }
-    node("feGaussianBlur", { stdDeviation: melt }, kids);
+    this.last = node("feGaussianBlur", { stdDeviation: melt }, kids);
     this.el.replaceChildren(kids);
     this.strength(1);
     this.part(0);
+  }
+  /** The filter sits on something that lies at `on` under the glass, and covers all of the glass, not just that. */
+  over(on, w, h) {
+    const a = { filterUnits: "objectBoundingBox", x: -on.x / on.w, y: -on.y / on.h, width: w / on.w, height: h / on.h };
+    for (const k in a) this.el.setAttribute(k, a[k]);
   }
   /** Fits the maps it already has to another size. */
   stretch(w, h) {
@@ -475,6 +501,9 @@ var Lens = class {
   frost(blur) {
     var _a;
     (_a = this.fog) == null ? void 0 : _a.setAttribute("stdDeviation", blur);
+  }
+  melt(blur) {
+    this.last.setAttribute("stdDeviation", blur);
   }
   destroy() {
     this.el.remove();
@@ -502,6 +531,7 @@ function print(from, to, ink) {
     const v = cs.getPropertyValue(p);
     if (v) s.setProperty(p, v);
   }
+  if (cs.visibility === "visible" && (!from.parentElement || getComputedStyle(from.parentElement).visibility === "visible")) s.removeProperty("visibility");
   for (const p of COLOURS) {
     const v = cs.getPropertyValue(p);
     if (v) s.setProperty(p, v === ink ? p === "color" ? "inherit" : "currentColor" : v);
@@ -547,9 +577,8 @@ function inkOf(items) {
   return layer;
 }
 function pageOf(source) {
-  const copy = source.cloneNode(true), from = family(source), to = family(copy), all2 = from.length <= 700;
+  const copy = source.cloneNode(true), from = family(source), to = family(copy), all2 = from.length <= 700, films2 = [];
   from.forEach((el, i) => {
-    var _a;
     const c = to[i], tag = c.tagName;
     if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEMPLATE") {
       c.remove();
@@ -573,15 +602,78 @@ function pageOf(source) {
       }
     }
     if (tag === "VIDEO") {
-      c.muted = true;
-      c.currentTime = el.currentTime || 0;
-      if (!el.paused) (_a = c.play) == null ? void 0 : _a.call(c).catch(() => {
-      });
+      const still2 = make("lg-film", null, "canvas");
+      still2.style.cssText = c.style.cssText;
+      c.replaceWith(still2);
+      films2.push(el);
     }
   });
   copy.setAttribute("aria-hidden", "true");
   copy.inert = true;
-  return copy;
+  return { copy, films: films2 };
+}
+
+// src/film.js
+var films = /* @__PURE__ */ new WeakMap();
+function open(video) {
+  const users = /* @__PURE__ */ new Set(), all2 = () => users.forEach((draw) => draw());
+  const f = { users, still: null }, frames = "requestVideoFrameCallback" in video;
+  let running2 = false;
+  const next = () => frames ? video.requestVideoFrameCallback(step) : requestAnimationFrame(step);
+  const step = () => {
+    all2();
+    if (users.size && (frames || !video.paused)) next();
+    else running2 = false;
+  };
+  f.run = () => {
+    if (!running2 && users.size && (frames || !video.paused)) {
+      running2 = true;
+      next();
+    }
+  };
+  for (const n of ["loadeddata", "seeked", "playing", "resize", "emptied"]) video.addEventListener(n, () => {
+    if (users.size) {
+      all2();
+      f.run();
+    }
+  });
+  if (video.poster) {
+    const p = new Image();
+    p.onload = () => {
+      f.still = p;
+      all2();
+    };
+    p.src = video.poster;
+  }
+  films.set(video, f);
+  return f;
+}
+function follow(video, draw) {
+  const f = films.get(video) || open(video);
+  f.users.add(draw);
+  f.run();
+  return () => f.users.delete(draw);
+}
+var PICTURES = { IMG: (e) => [e.naturalWidth, e.naturalHeight], VIDEO: (e) => [e.videoWidth, e.videoHeight], CANVAS: (e) => [e.width, e.height] };
+function fitted(el, w, h, as = el) {
+  const [iw, ih] = PICTURES[as.tagName](as);
+  if (!iw || !ih) return null;
+  const cs = getComputedStyle(el), fit = cs.objectFit, a = w / iw, b = h / ih;
+  let kx = a, ky = b;
+  if (fit === "cover") kx = ky = Math.max(a, b);
+  else if (fit === "contain") kx = ky = Math.min(a, b);
+  else if (fit === "none") kx = ky = 1;
+  else if (fit === "scale-down") kx = ky = Math.min(1, a, b);
+  const at = cs.objectPosition.split(" ").map((v, i) => {
+    const n = parseFloat(v);
+    return v.includes("%") ? (i ? h - ih * ky : w - iw * kx) * n / 100 : n;
+  });
+  return { x: at[0], y: at[1] ?? at[0], w: iw * kx, h: ih * ky };
+}
+function shoot(video, pen, x, y, w, h) {
+  var _a;
+  const what = video.readyState > 1 ? video : (_a = films.get(video)) == null ? void 0 : _a.still, at = what && fitted(video, w, h, what);
+  if (at) pen.drawImage(what, x + at.x, y + at.y, at.w, at.h);
 }
 
 // src/mirror.js
@@ -602,7 +694,7 @@ function syncSoon() {
 }
 var until = 0;
 var still = () => performance.now() > until;
-function follow() {
+function follow2() {
   if (still()) {
     until = performance.now() + 900;
     (function next() {
@@ -628,6 +720,7 @@ function original(source) {
         var _a, _b;
         return (_b = (_a = m.target).closest) == null ? void 0 : _b.call(_a, ".lg-host,[data-glass]");
       })) return;
+      syncSoon();
       clearTimeout(o.later);
       o.later = setTimeout(() => {
         o.copy = null;
@@ -652,7 +745,7 @@ var Mirror = class {
       addEventListener("pointermove", (e) => {
         if (e.buttons) syncSoon();
       }, { capture: true, passive: true });
-      for (const n of ["transitionrun", "animationstart"]) addEventListener(n, follow, { capture: true, passive: true });
+      for (const n of ["transitionrun", "animationstart"]) addEventListener(n, follow2, { capture: true, passive: true });
     }
     const o = this.o = original(source);
     if (!o.users.size) o.watch.observe(source, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "src", "style", "hidden"] });
@@ -663,12 +756,29 @@ var Mirror = class {
     this.copy();
   }
   copy() {
-    const next = (this.o.copy ||= pageOf(this.source)).cloneNode(true);
-    next.style.cssText += ";position:absolute!important;right:auto!important;bottom:auto!important;margin:0!important;transform:none!important;pointer-events:none!important;visibility:visible;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important";
+    var _a;
+    const film = this.source.tagName === "VIDEO", page = film ? null : this.o.copy ||= pageOf(this.source), next = film ? make("lg-film", null, "canvas") : page.copy.cloneNode(true);
+    (_a = this.films) == null ? void 0 : _a.forEach((f) => f.end());
+    this.film = film;
+    this.films = film ? [{ end: follow(this.source, () => this.place()) }] : page.films.map((v, i) => {
+      const c = next.querySelectorAll(".lg-film")[i], draw = () => {
+        const w = v.clientWidth, h = v.clientHeight;
+        if (!w || this.hidden) return;
+        if (c.width !== w || c.height !== h) {
+          c.width = w;
+          c.height = h;
+        }
+        shoot(v, c.getContext("2d"), 0, 0, w, h);
+      };
+      draw();
+      return { end: follow(v, draw) };
+    });
+    next.style.cssText += ";position:absolute!important;right:auto!important;bottom:auto!important;margin:0!important;transform:none!important;pointer-events:none!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important";
     if (this.look) next.style.filter = this.look;
     if (this.el) this.el.replaceWith(next);
     else this.frame.prepend(next);
     this.el = next;
+    this.seen = null;
     this.sync();
   }
   sync() {
@@ -677,12 +787,37 @@ var Mirror = class {
       if (it.source === this.source) it.draw();
     });
   }
+  /** Nobody sees it: melted away, or off the screen. */
+  get hidden() {
+    const f = this.frame.getBoundingClientRect();
+    return !f.width || f.bottom < -60 || f.top > innerHeight + 60 || !!this.frame.closest("[data-lg-away]");
+  }
   place() {
     const s = this.source.getBoundingClientRect(), f = this.frame.getBoundingClientRect();
-    const w = this.source.offsetWidth || s.width, h = this.source.offsetHeight || s.height;
     const k = f.width / (this.frame.offsetWidth || f.width || 1) || 1, z = this.zoom;
     const from = (a, size) => (size / 2 + (a - size / 2) * z) / k;
-    const put = { width: w * z, height: h * z, left: from(s.left - f.left, f.width), top: from(s.top - f.top, f.height) };
+    const picture = /^(IMG|VIDEO|CANVAS)$/.test(this.source.tagName), q = picture ? z / k : 1;
+    const put = { width: (picture ? s.width : this.source.offsetWidth) * q, height: (picture ? s.height : this.source.offsetHeight) * q, left: from(s.left - f.left, f.width), top: from(s.top - f.top, f.height) };
+    if (!this.look) {
+      const look = getComputedStyle(this.source).filter;
+      if (look !== this.seen) this.el.style.filter = this.seen = look;
+    }
+    if (this.film) {
+      if (this.hidden) return;
+      const c = this.el, d = Math.min(2, window.devicePixelRatio || 1), W = Math.round(this.frame.offsetWidth * d), H = Math.round(this.frame.offsetHeight * d);
+      for (const p of ["left", "top"]) c.style.setProperty(p, "0", "important");
+      c.style.setProperty("width", "100%", "important");
+      c.style.setProperty("height", "100%", "important");
+      if (c.width !== W || c.height !== H) {
+        c.width = W;
+        c.height = H;
+      }
+      return shoot(this.source, c.getContext("2d"), put.left * d, put.top * d, put.width * d, put.height * d);
+    }
+    if (!picture) {
+      this.el.style.transformOrigin = "0 0";
+      this.el.style.scale = Math.abs(k - 1) < 1e-4 ? "" : 1 / k;
+    }
     for (const p in put) this.el.style.setProperty(p, put[p].toFixed(2) + "px", "important");
   }
   /** The part of the letters that lies in this frame. Copying a shader's canvas is not free, so only if there is any. */
@@ -713,6 +848,7 @@ var Mirror = class {
   }
   destroy() {
     this.over.forEach((c) => c.remove());
+    this.films.forEach((f) => f.end());
     live.delete(this);
     this.o.users.delete(this);
     if (!this.o.users.size) this.o.watch.disconnect();
@@ -726,6 +862,9 @@ var css = `
 :where(.lg-host){position:relative;box-shadow:0 6px 24px rgba(0,0,0,.08)}
 .lg-host{isolation:isolate}
 .lg-host[data-lg-bare]{background-color:transparent!important}
+.lg-host[data-lg-away]{visibility:hidden!important}
+.lg-host[data-lg-coming]>:not(lg-layer){opacity:var(--lg-ink-o)!important;filter:var(--lg-ink-f)!important;scale:var(--lg-ink-s)!important;transition:none!important}
+.lg-host[data-lg-coming=text]{color:var(--lg-ink-c)!important}
 .lg-host[data-lg-busy]{transition-property:color,background-color,border-color,box-shadow,opacity!important}
 lg-layer{display:block;box-sizing:border-box;margin:0!important;padding:0!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;float:none!important}
 lg-layer,.lg-ink *,.lg-bent *{pointer-events:none!important}
@@ -755,23 +894,27 @@ lg-layer,.lg-ink *,.lg-bent *{pointer-events:none!important}
 .lg-tabs[data-lg-live=done] [data-lg-on]{color:var(--lg-accent)!important}
 .lg-pill{background:var(--glass-pill,var(--lg-pill))}
 
-:where(.lg-switch,.lg-slider){box-shadow:none;vertical-align:middle;-webkit-tap-highlight-color:transparent;--lg-on:var(--glass-accent,#34c759)}
+:where(.lg-switch,.lg-slider,.lg-scrubber){box-shadow:none;vertical-align:middle;-webkit-tap-highlight-color:transparent;--lg-on:var(--glass-accent,#34c759)}
 :where(.lg-switch){display:inline-block;width:64px;height:28px;border-radius:99px;cursor:pointer}
 :where(.lg-slider){display:block;height:28px;--lg-on:var(--glass-accent,#0a84ff)}
+:where(.lg-scrubber){display:block;height:28px;cursor:pointer;--lg-on:var(--glass-accent,currentColor)}
 .lg-switch{touch-action:pan-y;-webkit-user-select:none;user-select:none}
-.lg-switch input,.lg-slider input{position:absolute;inset:0;z-index:3;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:inherit;-webkit-appearance:none;appearance:none}
+.lg-scrubber{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.lg-scrubber input{pointer-events:none!important}
+.lg-switch input,.lg-slider input,.lg-scrubber input{position:absolute;inset:0;z-index:3;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:inherit;-webkit-appearance:none;appearance:none}
 .lg-switch input{outline-color:transparent;transition:outline-color 1ms}
 .lg-switch input:checked{outline-color:#0001}
 .lg-slider input{touch-action:pan-y;cursor:pointer}
 .lg-slider input::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:28px}
 .lg-slider input::-moz-range-thumb{width:38px;height:28px;border:0}
-.lg-switch:has(:focus-visible),.lg-slider:has(:focus-visible){outline:2px solid var(--lg-on);outline-offset:3px;border-radius:99px}
+.lg-switch:has(:focus-visible),.lg-slider:has(:focus-visible),.lg-scrubber:not([data-lg-hand]):has(:focus-visible){outline:2px solid var(--lg-on);outline-offset:3px;border-radius:99px}
 .lg-track{position:absolute;border-radius:99px;background:var(--glass-track,rgba(120,120,128,.3))}
 .lg-switch .lg-track{inset:0}
 .lg-slider .lg-track{left:0;right:0;top:calc(50% - 3px);height:6px}
+.lg-scrubber .lg-track{overflow:hidden;isolation:isolate;background:var(--glass-track,color-mix(in srgb,currentColor 24%,transparent))}
 .lg-fill{position:absolute;inset:0;border-radius:inherit;background:var(--lg-on)}
 .lg-knob{z-index:1;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.16),0 0 1px rgba(0,0,0,.2)}
-.lg-switch:has(:disabled),.lg-slider:has(:disabled){opacity:.45;cursor:default}
+.lg-switch:has(:disabled),.lg-slider:has(:disabled),.lg-scrubber:has(:disabled){opacity:.45;cursor:default}
 
 :where(.lg-button){cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .lg-button{-webkit-user-select:none;user-select:none}
@@ -800,6 +943,180 @@ function addStyle() {
   document.head.prepend(s);
 }
 
+// src/spring.js
+var Spring = class {
+  constructor(x = 0) {
+    this.x = x;
+    this.to = x;
+    this.v = 0;
+  }
+  /**
+   * The exact answer for a damped spring after `dt` seconds, so the result does not
+   * depend on the frame rate. `speed` is in radians per second (12 slow, 30 snappy),
+   * `damp` is 1 for a spring that never overshoots and less for a bouncy one.
+   */
+  step(dt, speed, damp) {
+    const z = Math.min(damp, 0.9999), k = z * speed, w = speed * Math.sqrt(1 - z * z);
+    const a = this.x - this.to, b = (this.v + k * a) / w;
+    const e = Math.exp(-k * dt), c = Math.cos(w * dt), s = Math.sin(w * dt);
+    this.x = this.to + e * (a * c + b * s);
+    this.v = e * ((b * w - a * k) * c - (a * w + b * k) * s);
+    return this.x;
+  }
+  jump(x) {
+    this.x = this.to = x;
+    this.v = 0;
+  }
+  still(near = 0.05) {
+    return Math.abs(this.x - this.to) < near && Math.abs(this.v) < near * 20;
+  }
+};
+var running = /* @__PURE__ */ new Set();
+var frame = 0;
+var last = 0;
+function tick(now) {
+  const dt = (last ? Math.max(1e-3, Math.min(0.05, (now - last) / 1e3)) : 1 / 60) * config.speed;
+  last = now;
+  frame = 0;
+  running.forEach((task) => {
+    if (!task.tick(dt)) running.delete(task);
+  });
+  if (!running.size) last = 0;
+  else if (!frame) frame = requestAnimationFrame(tick);
+}
+function animate(task) {
+  running.add(task);
+  if (!frame) frame = requestAnimationFrame(tick);
+}
+var stop = (task) => running.delete(task);
+var calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// src/appear.js
+var part = (v) => Math.max(0, Math.min(1, v));
+var LARGER = 0.16;
+var Appear = class {
+  constructor(pane) {
+    this.pane = pane;
+    this.to = 1;
+    this.far = 0;
+    this.glass = new Spring(1);
+    this.size = new Spring(1);
+    this.ink = new Spring(1);
+  }
+  go(to, now) {
+    const { el } = this.pane, all2 = [this.glass, this.size, this.ink];
+    if (to === this.to && !now) return;
+    this.to = to;
+    el.inert = !to;
+    delete el.dataset.lgAway;
+    if (now || calm()) {
+      all2.forEach((s) => s.jump(to));
+      this.draw();
+      if (now && !to) (window.requestIdleCallback || setTimeout)(() => this.pane.dead || this.grind());
+      return this.end();
+    }
+    if (to && this.ink.x < 0.03) this.far = 1;
+    else if (!to && this.ink.x > 0.97) this.far = 0.12;
+    this.wait = to ? 0.1 : 0.05;
+    this.look();
+    this.draw();
+    animate(this);
+  }
+  /** One thing alone in the middle, like the sign on a button, goes through a lens of the same shape as the glass. */
+  grind() {
+    var _a;
+    const { el } = this.pane, kids = [...el.children].filter((e) => e.localName !== "lg-layer" && getComputedStyle(e).position !== "absolute"), one = kids.length === 1 && !kids[0].querySelector("input") && kids[0];
+    const b = one && this.pane.box(), at = one && rectIn(el, one), key = one && [b.w, b.h, at.x, at.y, at.w, at.h].map(Math.round).join();
+    if (!one || b.w < 4) {
+      (_a = this.lens) == null ? void 0 : _a.destroy();
+      this.lens = this.key = null;
+      return;
+    }
+    if (this.key !== key) {
+      const side = Math.min(b.w, b.h) / 2, map = boxBend(b.w, b.h, b.r, { bezel: side, depth: side * 0.9, gap: side * 0.1, ior: 1.5, profile: "drop", zoom: 1.75 }, Math.min(2, window.devicePixelRatio || 1));
+      this.key = key;
+      this.lens ||= new Lens();
+      this.lens.set(map, b.w, b.h, { melt: 0, on: this.lens.boxed ? null : at });
+    }
+    return { el: one, ...at };
+  }
+  look() {
+    var _a;
+    const { el } = this.pane, one = this.grind(), c = getComputedStyle(el).color;
+    this.text = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && rgba(c);
+    if (((_a = this.lens) == null ? void 0 : _a.boxed) && !this.double) {
+      this.double = inkOf([one]);
+      this.double.classList.add("lg-bent");
+      this.double.style.color = c;
+      el.appendChild(this.double);
+    }
+    el.dataset.lgComing = this.text ? "text" : "";
+  }
+  tick(dt) {
+    const { glass: glass2, size, ink, to } = this, gone = (this.wait -= dt) <= 0;
+    if (to) {
+      glass2.to = size.to = 1;
+      if (gone) ink.to = 1;
+    } else {
+      ink.to = 0;
+      if (gone) glass2.to = size.to = 0;
+    }
+    glass2.step(dt, to ? 19 : 12, 1);
+    size.step(dt, to ? 13 : 8, to ? 0.74 : 1);
+    ink.step(dt, to ? 13 : 25, 1);
+    const done2 = (to ? [glass2, size, ink] : [glass2, ink]).every((s) => s.to === to && s.still(4e-3));
+    if (done2) [glass2, size, ink].forEach((s) => s.jump(to));
+    this.draw();
+    if (done2) this.end();
+    return !done2;
+  }
+  draw() {
+    var _a, _b;
+    const { pane, lens, double } = this, i = part(this.ink.x), away = (1 - i) * this.far, s = pane.el.style, soft2 = Math.min(((_a = pane.b) == null ? void 0 : _a.w) || 60, ((_b = pane.b) == null ? void 0 : _b.h) || 60) * 0.1;
+    pane.seen = part(this.glass.x);
+    pane.larger = 1 + LARGER * (1 - this.size.x);
+    pane.apply(pane.o);
+    pane.pose();
+    const clear = part(i * 1.3 - 0.06), blur = (this.to ? soft2 * (1 - i) ** 1.6 : soft2 * 0.9 * (1 - i)).toFixed(2);
+    if (lens) {
+      lens.strength(away);
+      lens.melt(blur);
+    }
+    if (double) {
+      double.style.filter = lens.url;
+      double.style.opacity = clear.toFixed(3);
+    }
+    s.setProperty("--lg-ink-o", double ? 0 : clear.toFixed(3));
+    s.setProperty("--lg-ink-f", double ? "none" : lens ? lens.url : `blur(${blur}px)`);
+    s.setProperty("--lg-ink-s", lens ? 1 : (1 + 0.1 * away).toFixed(4));
+    if (this.text) {
+      const [r, g, b, a] = this.text;
+      s.setProperty("--lg-ink-c", `rgba(${r},${g},${b},${(a * clear).toFixed(3)})`);
+    }
+  }
+  end() {
+    var _a;
+    const { el } = this.pane;
+    (_a = this.double) == null ? void 0 : _a.remove();
+    this.double = null;
+    delete el.dataset.lgComing;
+    for (const n of ["o", "f", "s", "c"]) el.style.removeProperty("--lg-ink-" + n);
+    if (!this.to) el.dataset.lgAway = "";
+    el.dispatchEvent(new CustomEvent(this.to ? "glass:shown" : "glass:hidden", { bubbles: true }));
+  }
+  destroy() {
+    var _a, _b;
+    stop(this);
+    this.to = 1;
+    (_a = this.double) == null ? void 0 : _a.remove();
+    const { el } = this.pane;
+    delete el.dataset.lgComing;
+    delete el.dataset.lgAway;
+    el.inert = false;
+    (_b = this.lens) == null ? void 0 : _b.destroy();
+  }
+};
+
 // src/pane.js
 var defaults = {
   bezel: 21,
@@ -815,6 +1132,8 @@ var defaults = {
   blur: 0,
   // frost, px
   saturate: 1.5,
+  bright: 1,
+  // above 1 the page looks brighter through the glass
   rainbow: 0,
   // how far the colours part along the rim, px
   zoom: 1,
@@ -867,7 +1186,7 @@ var Pane = class {
   }
   /** Inline styles this kind of glass will write to the element. */
   touches() {
-    return [];
+    return ["scale", "translate"];
   }
   resolve() {
     return { ...defaults, ...this.look, ...cssOptions(this.el), ...this.own };
@@ -947,11 +1266,11 @@ var Pane = class {
   }
   apply(o) {
     var _a, _b;
-    const k = Math.max(0, Math.min(1, o.amount)), z = this.zoom = 1 / (1 - (1 - 1 / (this.near || 1)) * k);
+    const k = Math.max(0, Math.min(1, o.amount)) * (this.seen ?? 1), z = this.zoom = 1 / (1 - (1 - 1 / (this.near || 1)) * k);
     (_a = this.lens) == null ? void 0 : _a.strength(k * z);
     (_b = this.lens) == null ? void 0 : _b.part(o.rainbow * k);
     for (const e of [this.light, this.tint, this.cast]) if (e) e.style.opacity = k < 1 ? k : "";
-    const f = { ...o, blur: o.blur * k, saturate: 1 + (o.saturate - 1) * k };
+    const f = { ...o, blur: o.blur * k, saturate: 1 + (o.saturate - 1) * k, bright: 1 + (o.bright - 1) * k };
     const source = config.engine === "copy" && sourceOf(this.el, o.source);
     if (source) return this.reflect(source, f);
     setBackdrop(this.view, k === 0 ? "none" : filterCss(this.frost(f), config.engine === "live" && this.lens ? this.lens.url : ""));
@@ -977,69 +1296,46 @@ var Pane = class {
     Object.assign(this.own, clean(options));
     return this.refresh();
   }
-  destroy() {
+  /** Lets the glass form out of the light, or melt away. Nothing moves in the layout. `now` skips the show. */
+  show(now) {
+    (this.come ||= new Appear(this)).go(1, now);
+    return this;
+  }
+  hide(now) {
+    (this.come ||= new Appear(this)).go(0, now);
+    return this;
+  }
+  get shown() {
+    var _a;
+    return ((_a = this.come) == null ? void 0 : _a.to) !== 0;
+  }
+  /** Moves and stretches the element the way its springs want it, on top of what the page does with it. */
+  pose() {
     var _a, _b;
+    const [x, y, sx, sy] = this.push || [0, 0, 1, 1], k = this.larger ?? 1;
+    if (!this.push && k === 1) {
+      (_a = this.hand) == null ? void 0 : _a.end();
+      this.hand = null;
+    } else (this.hand ||= nudge(this.el)).put(x, y, sx * k, sy * k);
+    if (config.engine === "copy") (_b = this.mirror) == null ? void 0 : _b.sync();
+  }
+  destroy() {
+    var _a, _b, _c, _d;
     this.dead = true;
+    (_a = this.come) == null ? void 0 : _a.destroy();
+    (_b = this.hand) == null ? void 0 : _b.end();
     this.size.disconnect();
     this.keep.disconnect();
     this.offTheme();
     clearTimeout(this.later);
-    (_a = this.mirror) == null ? void 0 : _a.destroy();
-    (_b = this.lens) == null ? void 0 : _b.destroy();
+    (_c = this.mirror) == null ? void 0 : _c.destroy();
+    (_d = this.lens) == null ? void 0 : _d.destroy();
     this.pane.remove();
     this.el.classList.remove("lg-host");
     delete this.el.dataset.lgBare;
     this.restore();
   }
 };
-
-// src/spring.js
-var Spring = class {
-  constructor(x = 0) {
-    this.x = x;
-    this.to = x;
-    this.v = 0;
-  }
-  /**
-   * The exact answer for a damped spring after `dt` seconds, so the result does not
-   * depend on the frame rate. `speed` is in radians per second (12 slow, 30 snappy),
-   * `damp` is 1 for a spring that never overshoots and less for a bouncy one.
-   */
-  step(dt, speed, damp) {
-    const z = Math.min(damp, 0.9999), k = z * speed, w = speed * Math.sqrt(1 - z * z);
-    const a = this.x - this.to, b = (this.v + k * a) / w;
-    const e = Math.exp(-k * dt), c = Math.cos(w * dt), s = Math.sin(w * dt);
-    this.x = this.to + e * (a * c + b * s);
-    this.v = e * ((b * w - a * k) * c - (a * w + b * k) * s);
-    return this.x;
-  }
-  jump(x) {
-    this.x = this.to = x;
-    this.v = 0;
-  }
-  still(near = 0.05) {
-    return Math.abs(this.x - this.to) < near && Math.abs(this.v) < near * 20;
-  }
-};
-var running = /* @__PURE__ */ new Set();
-var frame = 0;
-var last = 0;
-function tick(now) {
-  const dt = (last ? Math.max(1e-3, Math.min(0.05, (now - last) / 1e3)) : 1 / 60) * config.speed;
-  last = now;
-  frame = 0;
-  running.forEach((task) => {
-    if (!task.tick(dt)) running.delete(task);
-  });
-  if (!running.size) last = 0;
-  else if (!frame) frame = requestAnimationFrame(tick);
-}
-function animate(task) {
-  running.add(task);
-  if (!frame) frame = requestAnimationFrame(tick);
-}
-var stop = (task) => running.delete(task);
-var calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // src/drop.js
 var dropDefaults = {
@@ -1614,9 +1910,12 @@ var Tabs = class {
       this.p = null;
       (_a2 = this.give) == null ? void 0 : _a2.to(false);
       if (!p.on) return;
-      const now = performance.now(), trail = p.trail.filter(([t]) => now - t < 80), [t0, a] = trail[0] || [now, p.at];
-      const ahead = trail.length > 1 ? 90 / Math.max(16, now - t0) : 0;
-      const i = p.moved ? this.nearest({ x: p.at.x - p.dx + (p.at.x - a.x) * ahead, y: p.at.y - p.dy + (p.at.y - a.y) * ahead }) : p.i;
+      const q = { x: p.at.x - p.dx, y: p.at.y - p.dy };
+      let i = p.moved ? this.nearest(q) : p.i;
+      if (p.moved && i === this.on) {
+        const now = performance.now(), trail = p.trail.filter(([t2]) => now - t2 < 80), [t0, a] = trail[0] || [now, p.at], t = this.items[i], k = 90 / Math.max(16, now - t0);
+        i = this.nearest({ x: q.x + clamp((p.at.x - a.x) * k, -t.w * 0.7, t.w * 0.7), y: q.y + clamp((p.at.y - a.y) * k, -t.h * 0.7, t.h * 0.7) });
+      }
       if (p.moved) this.eat = performance.now();
       if (i === this.on) this.go(i);
       else if (p.moved) this.items[i].el.click();
@@ -1762,14 +2061,14 @@ var Control = class {
     this.drop.rest.classList.add("lg-knob");
     (_a = this.drop.ghost) == null ? void 0 : _a.classList.add("lg-knob");
     this.off = [];
+    this.listen = listener(this.off);
     this.size = new ResizeObserver(() => this.sync(true));
     this.size.observe(el);
     this.wire();
     this.sync(true);
-  }
-  listen(t, n, f, o) {
-    t.addEventListener(n, f, o);
-    this.off.push(() => t.removeEventListener(n, f, o));
+    this.listen(document, "reset", (e) => {
+      if (e.target === this.input.form) setTimeout(() => this.sync());
+    });
   }
   /** 0..1, where the knob is right now. */
   show(f) {
@@ -1934,7 +2233,163 @@ var Slider = class extends Control {
     this.listen(this.input, "change", () => this.sync());
     this.seen = new MutationObserver(() => this.sync());
     this.seen.observe(this.input, { attributes: true, attributeFilter: ["min", "max", "value", "step"] });
-    this.off.push(() => this.seen.disconnect());
+    this.off.push(() => this.seen.disconnect(), onSet(this.input, "value", () => this.sync()));
+  }
+};
+
+// src/scrubber.js
+var clamp3 = (v) => Math.max(0, Math.min(1, v));
+var SLOP = 3;
+var GIVE = 9;
+var Scrubber = class {
+  constructor(el, options = {}) {
+    addStyle();
+    this.el = el;
+    this.own = clean(options);
+    const input = this.input = el.querySelector("input");
+    if (!input) throw new Error("liquid-glass: lg-scrubber needs an <input> inside");
+    el.classList.add("lg-host", "lg-scrubber");
+    this.track = make("lg-track", el);
+    this.fill = make("lg-fill", this.track);
+    this.track.setAttribute("aria-hidden", "true");
+    this.at = new Spring();
+    this.grip = new Spring();
+    this.pull = new Spring();
+    this.off = [];
+    this.wire(listener(this.off));
+    this.size = new ResizeObserver(() => this.sync(true));
+    this.size.observe(el);
+    this.refresh();
+  }
+  get flip() {
+    return getComputedStyle(this.el).direction === "rtl";
+  }
+  range() {
+    const a = +(this.input.min || 0), b = +(this.input.max || 100);
+    return [a, Math.max(b, a)];
+  }
+  value() {
+    const [a, b] = this.range(), f = b > a ? clamp3((this.input.value - a) / (b - a)) : 0;
+    return this.flip ? 1 - f : f;
+  }
+  wire(on) {
+    const { el, input } = this, where = (e) => {
+      const r = el.getBoundingClientRect();
+      return (e.clientX - r.left) / (r.width || 1);
+    };
+    on(el, "pointerdown", (e) => {
+      if (e.button || input.disabled || this.held) return;
+      const touch = e.pointerType === "touch", x = where(e);
+      this.held = { id: e.pointerId, x, from: clamp3(this.at.x), touch, since: e.timeStamp, was: input.value, w: el.getBoundingClientRect().width || 1 };
+      el.dataset.lgHeld = el.dataset.lgHand = "";
+      this.grip.to = 1;
+      input.focus({ preventScroll: true });
+      if (!touch) this.put(x);
+      animate(this);
+    });
+    on(el, "mousedown", (e) => e.preventDefault());
+    on(window, "pointermove", (e) => {
+      const p = this.held;
+      if ((p == null ? void 0 : p.id) !== e.pointerId) return;
+      let d = where(e) - p.x;
+      if (p.touch) {
+        if (!p.moved) {
+          if (Math.abs(d) * p.w < SLOP) return;
+          p.moved = true;
+          p.x += Math.sign(d) * (SLOP / p.w);
+          d = where(e) - p.x;
+        }
+        this.put(p.from + d);
+      } else this.put(where(e));
+    }, { passive: true });
+    const let_go = (e) => {
+      const p = this.held;
+      if ((p == null ? void 0 : p.id) !== e.pointerId) return;
+      if (p.touch && !p.moved && e.type === "pointerup" && e.timeStamp - p.since < 350) this.put(p.x);
+      this.held = null;
+      delete el.dataset.lgHeld;
+      this.grip.to = this.pull.to = 0;
+      animate(this);
+      if (input.value !== p.was) input.dispatchEvent(new Event("change", { bubbles: true }));
+      this.sync();
+    };
+    on(window, "pointerup", let_go);
+    on(window, "pointercancel", let_go);
+    for (const n of ["keydown", "blur"]) on(input, n, () => {
+      if (!this.held) delete el.dataset.lgHand;
+    });
+    on(input, "input", () => this.sync());
+    on(input, "change", () => this.sync());
+    on(document, "reset", (e) => {
+      if (e.target === input.form) setTimeout(() => this.sync());
+    });
+    this.off.push(onSet(input, "value", () => this.sync()));
+    const seen = new MutationObserver(() => this.sync());
+    seen.observe(input, { attributes: true, attributeFilter: ["min", "max", "value", "step"] });
+    this.off.push(() => seen.disconnect());
+  }
+  /** The finger is at `f` (0 left, 1 right; it may be outside). The bar follows it, the input gets the nearest step. */
+  put(f) {
+    var _a;
+    const { input, at, pull, el } = this, [a, b] = this.range(), q = clamp3(f), was = input.value;
+    at.to = q;
+    if (((_a = this.held) == null ? void 0 : _a.touch) && this.held.moved) at.jump(q);
+    pull.to = GIVE * Math.tanh((f - q) * el.offsetWidth / 110);
+    setValue(input, a + (this.flip ? 1 - q : q) * (b - a));
+    if (input.value !== was) input.dispatchEvent(new Event("input", { bubbles: true }));
+    animate(this);
+  }
+  sync(now) {
+    if (this.held || this.dead) return this;
+    const f = this.value(), far = Math.abs(f - this.at.x) * this.el.offsetWidth;
+    if (now || calm() || far < 2 && this.at.still(0.02)) {
+      this.at.jump(f);
+      this.draw();
+    } else {
+      this.at.to = f;
+      animate(this);
+    }
+    return this;
+  }
+  tick(dt) {
+    const { at, grip, pull, held } = this;
+    if (calm()) {
+      at.jump(at.to);
+      grip.jump(grip.to);
+      pull.jump(0);
+    } else {
+      at.step(dt, held ? 55 : 24, 1);
+      grip.step(dt, held ? 24 : 17, held ? 0.7 : 0.85);
+      pull.step(dt, held ? 40 : 17, held ? 1 : 0.42);
+    }
+    const done2 = at.still(4e-4) && grip.still(4e-3) && pull.still(0.05);
+    if (done2) [at, grip, pull].forEach((s) => s.jump(s.to));
+    this.draw();
+    return !done2;
+  }
+  draw() {
+    const { track, fill, at, o } = this, g = this.grip.x, p = this.pull.x, H = this.el.clientHeight, h = Math.min(H, o.bar * (1 + 0.85 * g) * (1 - Math.abs(p) * 0.011)), wide = 4 * g;
+    Object.assign(track.style, { height: h.toFixed(2) + "px", top: ((H - h) / 2).toFixed(2) + "px", left: (-wide + (p < 0 ? p : p * 0.3)).toFixed(2) + "px", right: (-wide - (p > 0 ? p : p * 0.3)).toFixed(2) + "px" });
+    const f = clamp3(at.x);
+    fill.style.transform = `translateX(${((this.flip ? f : f - 1) * 100).toFixed(3)}%)`;
+  }
+  refresh() {
+    this.o = { bar: 8, ...cssOptions(this.el), ...this.own };
+    return this.sync(true);
+  }
+  set(options) {
+    Object.assign(this.own, clean(options));
+    return this.refresh();
+  }
+  destroy() {
+    this.dead = true;
+    stop(this);
+    this.off.forEach((f) => f());
+    this.size.disconnect();
+    this.track.remove();
+    delete this.el.dataset.lgHeld;
+    delete this.el.dataset.lgHand;
+    this.el.classList.remove("lg-host", "lg-scrubber");
   }
 };
 
@@ -1954,11 +2409,10 @@ var Button = class extends Pane {
     this.x = new Spring();
     this.y = new Spring();
     this.down = (e) => {
-      if (e.button || el.disabled) return;
+      if (e.button || el.disabled || this.quiet) return;
       this.id = e.pointerId;
       this.box0 = el.getBoundingClientRect();
       this.press.to = 1;
-      this.hand ||= nudge(el);
       this.move(e);
       animate(this);
       addEventListener("pointermove", this.move, { passive: true });
@@ -1983,9 +2437,6 @@ var Button = class extends Pane {
     };
     el.addEventListener("pointerdown", this.down);
   }
-  touches() {
-    return ["scale", "translate"];
-  }
   // A coloured button is a colour first and glass second: it keeps its background whole.
   thin([r, g, b, a]) {
     this.solid = a > 0.5 && Math.max(r, g, b) - Math.min(r, g, b) > 45;
@@ -2005,7 +2456,6 @@ var Button = class extends Pane {
     removeEventListener("pointercancel", this.lift);
   }
   tick(dt) {
-    var _a, _b, _c;
     const { press, x, y, el } = this, held = press.to;
     press.step(dt, held ? 26 : 17, held ? 0.7 : 0.5);
     x.step(dt, 20, held ? 0.9 : 0.5);
@@ -2016,22 +2466,43 @@ var Button = class extends Pane {
     if (!calm()) {
       const w = el.offsetWidth, h = el.offsetHeight, swell = 1 + Math.min(0.2, 20 / w) * press.x;
       const sx = swell + (Math.abs(x.x) * 0.9 - Math.abs(y.x) * 0.35) / w, sy = swell + (Math.abs(y.x) * 0.9 - Math.abs(x.x) * 0.35) / h;
-      (_a = this.hand) == null ? void 0 : _a.put(x.x, y.x, sx, sy);
-      if (config.engine === "copy") (_b = this.mirror) == null ? void 0 : _b.sync();
-    }
-    if (done2 && !held) {
-      (_c = this.hand) == null ? void 0 : _c.end();
-      this.hand = null;
+      this.push = done2 && !held ? null : [x.x, y.x, sx, sy];
+      this.pose();
     }
     return !done2;
   }
   destroy() {
-    var _a;
     stop(this);
     this.unhook();
-    (_a = this.hand) == null ? void 0 : _a.end();
     this.el.removeEventListener("pointerdown", this.down);
     this.el.classList.remove("lg-button");
+    super.destroy();
+  }
+};
+
+// src/clear.js
+var Clear = class extends Button {
+  constructor(el, options = {}) {
+    super(el, options);
+    el.classList.add("lg-clear");
+  }
+  /** Only what can be pressed behaves like a button; around other things it is just glass. */
+  get quiet() {
+    return !this.el.matches("button,a,label,summary,[role=button],[tabindex]");
+  }
+  thin([r, g, b, a]) {
+    return `rgba(${r},${g},${b},${Math.min(a, 0.06)})`;
+  }
+  paint() {
+    this.solid = false;
+    Pane.prototype.paint.call(this);
+  }
+  looks() {
+    const s = Math.min(this.pane.offsetWidth, this.pane.offsetHeight) || 60;
+    return { profile: "soft", bezel: s * 0.3, depth: s * 0.5, gap: s * 0.16, blur: s * 0.026, saturate: 1.3, rainbow: 0.7, shine: 0.46, side: 0.5, back: 1, light: 325, rim: 0.8, shade: 0.12, glow: 0 };
+  }
+  destroy() {
+    this.el.classList.remove("lg-clear");
     super.destroy();
   }
 };
@@ -2191,7 +2662,7 @@ var Letters = class extends Pane {
 
 // src/beads.js
 var TICK = 1 / 120;
-var clamp3 = (v, a, b) => Math.max(a, Math.min(b, v));
+var clamp4 = (v, a, b) => Math.max(a, Math.min(b, v));
 function cutUp(depth, w, h, deep) {
   const gap = deep * 1.95, soft2 = 10 / (gap * gap), step = Math.max(1, deep / 7), edge = gap * 2, across = Math.ceil(w / edge) + 2, cells = /* @__PURE__ */ new Map(), seeds = [];
   const near = (x, y, fn) => {
@@ -2274,7 +2745,7 @@ var Beads = class {
     const { size, dice } = this, dx = x1 - x0, dy = y1 - y0, long = dx * dx + dy * dy || 1e-6, speed = Math.hypot(vx, vy);
     if (speed < size * 0.3) return;
     for (const b of this.list) {
-      const t = clamp3(((b.x - x0) * dx + (b.y - y0) * dy) / long, 0, 1), nx = b.x - x0 - dx * t, ny = b.y - y0 - dy * t, d = Math.hypot(nx, ny) || 1e-6, lim = reach + b.r * 0.6;
+      const t = clamp4(((b.x - x0) * dx + (b.y - y0) * dy) / long, 0, 1), nx = b.x - x0 - dx * t, ny = b.y - y0 - dy * t, d = Math.hypot(nx, ny) || 1e-6, lim = reach + b.r * 0.6;
       if (d > lim * 2) continue;
       if (d > lim) {
         if (!b.out) {
@@ -2306,8 +2777,8 @@ var Beads = class {
     const { room, size, dice } = this, w = Math.max(...this.list.map((b) => b.hx));
     for (const b of this.list) {
       const t = dice() * Math.PI * 2, far = size * (0.5 + 0.9 * dice());
-      b.x = clamp3(b.hx + Math.cos(t) * far, room.x + b.r, room.x + room.w - b.r);
-      b.y = clamp3(b.hy + Math.sin(t) * far, room.y + b.r, room.y + room.h - b.r);
+      b.x = clamp4(b.hx + Math.cos(t) * far, room.x + b.r, room.x + room.w - b.r);
+      b.y = clamp4(b.hy + Math.sin(t) * far, room.y + b.r, room.y + room.h - b.r);
       b.vx = b.vy = 0;
       b.m = 1;
       b.mv = 0;
@@ -2336,7 +2807,7 @@ var Beads = class {
       const dx = b.hx - b.x, dy = b.hy - b.y, far = Math.hypot(dx, dy);
       if (b.out) {
         b.age += dt;
-        const c = clamp3((b.age - b.wait) / 0.6, 0, 1);
+        const c = clamp4((b.age - b.wait) / 0.6, 0, 1);
         b.call = c * c * (3 - 2 * c);
         const roll = Math.exp(-1.7 * (1 - b.call) * dt);
         b.vx *= roll;
@@ -2356,11 +2827,11 @@ var Beads = class {
       const to = b.out ? 1 : gone ? 0.72 * gone / b.next.length : 0, w = b.out ? 17 : 13;
       b.mv += ((to - b.m) * w * w - b.mv * w * (b.out ? 1 : 0.85)) * dt;
       b.m += b.mv * dt;
-      const s = Math.hypot(b.vx, b.vy), e = Math.min(0.3, s / (size * 13)) * clamp3(b.m, 0, 1) / (s * s || 1);
+      const s = Math.hypot(b.vx, b.vy), e = Math.min(0.3, s / (size * 13)) * clamp4(b.m, 0, 1) / (s * s || 1);
       b.av += ((e * (b.vx * b.vx - b.vy * b.vy) - b.a) * 520 - b.av * 13) * dt;
       b.bv += ((e * 2 * b.vx * b.vy - b.b) * 520 - b.bv * 13) * dt;
-      b.a = clamp3(b.a + b.av * dt, -0.45, 0.45);
-      b.b = clamp3(b.b + b.bv * dt, -0.45, 0.45);
+      b.a = clamp4(b.a + b.av * dt, -0.45, 0.45);
+      b.b = clamp4(b.b + b.bv * dt, -0.45, 0.45);
       if (!b.out && !gone && far < 0.04 && s < 1.5 && Math.abs(b.m) < 3e-3 && Math.abs(b.mv) < 0.05 && Math.abs(b.a) + Math.abs(b.b) < 3e-3) {
         b.still = true;
         b.x = b.hx;
@@ -2441,22 +2912,6 @@ void main(){
   o=vec4(c.rgb,c.a+dark*(1.-cover))*look.w;
 }`
 ];
-var PICTURES = { IMG: (e) => [e.naturalWidth, e.naturalHeight], VIDEO: (e) => [e.videoWidth, e.videoHeight], CANVAS: (e) => [e.width, e.height] };
-function fitted(el, w, h) {
-  const [iw, ih] = PICTURES[el.tagName](el);
-  if (!iw || !ih) return null;
-  const cs = getComputedStyle(el), fit = cs.objectFit, a = w / iw, b = h / ih;
-  let kx = a, ky = b;
-  if (fit === "cover") kx = ky = Math.max(a, b);
-  else if (fit === "contain") kx = ky = Math.min(a, b);
-  else if (fit === "none") kx = ky = 1;
-  else if (fit === "scale-down") kx = ky = Math.min(1, a, b);
-  const at = cs.objectPosition.split(" ").map((v, i) => {
-    const n = parseFloat(v);
-    return v.includes("%") ? (i ? h - ih * ky : w - iw * kx) * n / 100 : n;
-  });
-  return { x: at[0], y: at[1] ?? at[0], w: iw * kx, h: ih * ky };
-}
 var Wet = class {
   constructor(canvas2) {
     const gl = this.gl = canvas2.getContext("webgl2", { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true });
@@ -2583,7 +3038,7 @@ var Liquid = class extends Letters {
     this.on(c, "webglcontextlost", (e) => e.preventDefault());
     this.on(c, "webglcontextrestored", () => {
       this.wet.start();
-      this.shown = null;
+      this.taken = null;
       this.refresh(true);
     });
     this.wire();
@@ -2631,7 +3086,7 @@ var Liquid = class extends Letters {
     this.b0 = b;
     this.beads = new Beads(cut2.seeds, b.size, { x: 0, y: 0, w: b.w, h: b.h });
     this.place(true);
-    this.show(source);
+    this.take(source);
     if (!this.blind) float.add(this);
   }
   shine(...a) {
@@ -2663,16 +3118,16 @@ var Liquid = class extends Letters {
     if (!force) this.draw();
   }
   /** Takes the picture in; if another one was there, the new one fades in over it. */
-  show(source) {
+  take(source) {
     var _a, _b, _c;
     if (this.source !== source) {
       (_a = this.source) == null ? void 0 : _a.removeEventListener("load", this.fresh);
       (_b = this.source) == null ? void 0 : _b.removeEventListener("loadeddata", this.fresh);
       this.source = source;
-      this.shown = null;
+      this.taken = null;
       this.fresh = () => {
         if (!this.dead) {
-          this.show(this.source);
+          this.take(this.source);
           this.draw();
         }
       };
@@ -2683,14 +3138,14 @@ var Liquid = class extends Letters {
       this.box2.observe(source);
     }
     const key = source.currentSrc || source.src || "canvas", [w] = PICTURES[source.tagName](source);
-    if (!w || key === this.shown && source.tagName === "IMG") return;
-    if (this.shown) {
+    if (!w || key === this.taken && source.tagName === "IMG") return;
+    if (this.taken) {
       this.wet.turn();
       this.before = this.now;
       this.fade = 0;
       animate(this);
     }
-    this.shown = key;
+    this.taken = key;
     try {
       this.wet.picture(source, source.tagName === "VIDEO");
       this.now = {};
@@ -2721,7 +3176,7 @@ var Liquid = class extends Letters {
       has: [((_d = this.now) == null ? void 0 : _d.box) ? 1 : 0, ((_e = this.before) == null ? void 0 : _e.box) ? 1 : 0],
       fade: this.fade,
       lens: [o.bezel, o.depth, o.gap, o.ior],
-      look: [Math.log2(1 + o.blur), o.saturate, o.rainbow, Math.max(0, Math.min(1, o.amount))],
+      look: [Math.log2(1 + o.blur), o.saturate, o.rainbow, Math.max(0, Math.min(1, o.amount * (this.seen ?? 1)))],
       lamp: [Math.cos(r), Math.sin(r), o.shine, o.rim],
       tint: [t[0] / 255, t[1] / 255, t[2] / 255, t[3]],
       rest: [o.shade, 0.42, blur]
@@ -2868,7 +3323,7 @@ var Liquid = class extends Letters {
 };
 
 // src/index.js
-var kinds = { panel: Pane, tabs: Tabs, switch: Switch, slider: Slider, button: Button, text: Liquid };
+var kinds = { panel: Pane, tabs: Tabs, switch: Switch, slider: Slider, scrubber: Scrubber, button: Button, clear: Clear, text: Liquid };
 var made = /* @__PURE__ */ new WeakMap();
 function glass(target, options = {}) {
   if (typeof document === "undefined") return null;

@@ -1,11 +1,13 @@
 import { Pane, defaults } from './pane.js';
 import { Tabs } from './tabs.js';
 import { Switch, Slider } from './controls.js';
+import { Scrubber } from './scrubber.js';
 import { Button } from './button.js';
+import { Clear } from './clear.js';
 import { Liquid } from './liquid.js';
 import { config } from './base.js';
 
-const kinds = { panel: Pane, tabs: Tabs, switch: Switch, slider: Slider, button: Button, text: Liquid };
+const kinds = { panel: Pane, tabs: Tabs, switch: Switch, slider: Slider, scrubber: Scrubber, button: Button, clear: Clear, text: Liquid };
 const made = new WeakMap();
 
 /**

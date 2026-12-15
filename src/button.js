@@ -2,7 +2,7 @@
 // gets brighter and leans after the touch, then springs back.
 import { Pane } from './pane.js';
 import { Spring, animate, stop, calm } from './spring.js';
-import { config, make, nudge } from './base.js';
+import { make } from './base.js';
 
 const soft = (d, most) => most * Math.tanh(d / (most * 6));
 const looks = {
@@ -18,8 +18,8 @@ export class Button extends Pane {
     this.glow = make('lg-glow', this.pane);
     this.press = new Spring(); this.x = new Spring(); this.y = new Spring();
     this.down = (e) => {
-      if (e.button || el.disabled) return;
-      this.id = e.pointerId; this.box0 = el.getBoundingClientRect(); this.press.to = 1; this.hand ||= nudge(el); this.move(e); animate(this);
+      if (e.button || el.disabled || this.quiet) return;
+      this.id = e.pointerId; this.box0 = el.getBoundingClientRect(); this.press.to = 1; this.move(e); animate(this);
       addEventListener('pointermove', this.move, { passive: true }); addEventListener('pointerup', this.lift); addEventListener('pointercancel', this.lift);
     };
     this.move = (e) => {
@@ -32,8 +32,6 @@ export class Button extends Pane {
     this.lift = (e) => { if (e.pointerId !== this.id) return; this.press.to = this.x.to = this.y.to = 0; this.unhook(); animate(this); };
     el.addEventListener('pointerdown', this.down);
   }
-  touches() { return ['scale', 'translate']; }
-
   // A coloured button is a colour first and glass second: it keeps its background whole.
   thin([r, g, b, a]) { this.solid = a > 0.5 && Math.max(r, g, b) - Math.min(r, g, b) > 45; return this.solid ? `rgba(${r},${g},${b},${a})` : super.thin([r, g, b, a]); }
   paint() { this.solid = false; super.paint(); if (!this.tint.style.background && this.tone === 'dark') this.tint.style.background = 'linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.08))'; }
@@ -50,11 +48,9 @@ export class Button extends Pane {
       // it grows as a whole, by about 10 px on each side, so the words on it keep their shape
       const w = el.offsetWidth, h = el.offsetHeight, swell = 1 + Math.min(0.2, 20 / w) * press.x;
       const sx = swell + (Math.abs(x.x) * 0.9 - Math.abs(y.x) * 0.35) / w, sy = swell + (Math.abs(y.x) * 0.9 - Math.abs(x.x) * 0.35) / h;
-      this.hand?.put(x.x, y.x, sx, sy);
-      if (config.engine === 'copy') this.mirror?.sync();
+      this.push = done && !held ? null : [x.x, y.x, sx, sy]; this.pose();
     }
-    if (done && !held) { this.hand?.end(); this.hand = null; }
     return !done;
   }
-  destroy() { stop(this); this.unhook(); this.hand?.end(); this.el.removeEventListener('pointerdown', this.down); this.el.classList.remove('lg-button'); super.destroy(); }
+  destroy() { stop(this); this.unhook(); this.el.removeEventListener('pointerdown', this.down); this.el.classList.remove('lg-button'); super.destroy(); }
 }

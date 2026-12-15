@@ -221,10 +221,12 @@ export class Tabs {
       const p = this.p; if (!p || e.pointerId !== p.id) return;
       clearTimeout(p.timer); this.p = null; this.give?.to(false);
       if (!p.on) return;                                       // a plain tap: the click that follows does the rest
-      // let go while moving and it lands where it was heading
-      const now = performance.now(), trail = p.trail.filter(([t]) => now - t < 80), [t0, a] = trail[0] || [now, p.at];
-      const ahead = trail.length > 1 ? 90 / Math.max(16, now - t0) : 0;
-      const i = p.moved ? this.nearest({ x: p.at.x - p.dx + (p.at.x - a.x) * ahead, y: p.at.y - p.dy + (p.at.y - a.y) * ahead }) : p.i;
+      const q = { x: p.at.x - p.dx, y: p.at.y - p.dy };
+      let i = p.moved ? this.nearest(q) : p.i;
+      if (p.moved && i === this.on) {                          // a short flick: over to the neighbour it was heading for
+        const now = performance.now(), trail = p.trail.filter(([t]) => now - t < 80), [t0, a] = trail[0] || [now, p.at], t = this.items[i], k = 90 / Math.max(16, now - t0);
+        i = this.nearest({ x: q.x + clamp((p.at.x - a.x) * k, -t.w * 0.7, t.w * 0.7), y: q.y + clamp((p.at.y - a.y) * k, -t.h * 0.7, t.h * 0.7) });
+      }
       if (p.moved) this.eat = performance.now();
       if (i === this.on) this.go(i);
       else if (p.moved) this.items[i].el.click();              // held still on another item: the click that follows picks it

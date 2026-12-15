@@ -75,19 +75,30 @@
 </section>
 
 <section class="block" id="controls">
+  <h2><span lang="en">Over video the glass is clear. <i>Tap the picture and it melts&nbsp;away.</i></span><span lang="ru">Над видео стекло прозрачное. <i>Нажмите на&nbsp;кадр, и&nbsp;оно&nbsp;растает.</i></span></h2>
+  <div class="stage film on" id="film" data-glass-source="video">
+    <video poster="img/film.webp" controls muted loop playsinline preload="none" aria-label="A short film: a pond with koi, flower fields, fruit, hills at night, a cherry tree, a town">
+      <source src="video/film.webm" type='video/webm; codecs="av01.0.08M.08"'>
+      <source src="video/film.mp4" type="video/mp4">
+    </video>
+    <div class="pill corner" data-glass="clear">
+      <button type="button" data-do="pip" aria-label="Picture in picture"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3.2"/><rect x="11.6" y="11.3" width="7" height="5.3" rx="1.4" fill="currentColor" stroke="none"/></svg></button>
+      <button type="button" data-do="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5l-6 6M10 19.5H4.5V14M4.5 19.5l6-6"/></svg></button>
+    </div>
+    <div class="keys">
+      <button type="button" data-glass="clear" data-do="back" aria-label="Back 5 seconds"><span class="glyph"><svg viewBox="0 0 100 100"><g class="ring"><path d="M50 27a24 24 0 1 1-20.8 12"/><path d="M52.5 19.5v15L42 27z" fill="currentColor"/></g><path class="five" d="M55 42.7h-8.6l-.9 7.5c1.4-1 3-1.5 4.7-1.5 3.4 0 5.8 2.2 5.8 5.4 0 3.3-2.6 5.5-6.1 5.5-2.5 0-4.5-1-5.7-2.7"/></svg></span></button>
+      <button type="button" data-glass="clear" data-do="play" aria-label="Play" class="big"><span class="glyph"><svg class="i-pause" viewBox="0 0 100 100"><rect x="32.7" y="27" width="14" height="46" rx="3.4"/><rect x="53.3" y="27" width="14" height="46" rx="3.4"/></svg><svg class="i-play" viewBox="0 0 100 100"><path d="M40 31.5 72 50 40 68.5z"/></svg></span></button>
+      <button type="button" data-glass="clear" data-do="on" aria-label="Forward 5 seconds"><span class="glyph"><svg viewBox="0 0 100 100"><g class="ring"><path d="M50 27a24 24 0 1 0 20.8 12"/><path d="M47.5 19.5v15L58 27z" fill="currentColor"/></g><path class="five" d="M55 42.7h-8.6l-.9 7.5c1.4-1 3-1.5 4.7-1.5 3.4 0 5.8 2.2 5.8 5.4 0 3.3-2.6 5.5-6.1 5.5-2.5 0-4.5-1-5.7-2.7"/></svg></span></button>
+    </div>
+    <div class="pill clock" data-glass="clear"><time>0:00</time><div data-glass="scrubber"><input type="range" min="0" max="24" step="any" value="0" aria-label="Position"></div><time>−0:24</time></div>
+  </div>
+  <p class="text"><span lang="en">There is no colour in these keys, only the picture behind them, bent. They gather out of the light and melt back into it, and the bar swells under your&nbsp;finger. Write <code>data-glass="clear"</code> on a button and <code>data-glass="scrubber"</code> around a range&nbsp;input.</span><span lang="ru">В этих кнопках нет своего цвета, только изогнутый кадр за&nbsp;ними. Они собираются прямо из&nbsp;света и&nbsp;так&nbsp;же тают, а&nbsp;полоса под пальцем становится толще. Достаточно написать <code>data-glass="clear"</code> на&nbsp;кнопке и&nbsp;<code>data-glass="scrubber"</code> вокруг обычного ползунка.</span></p>
+</section>
+
+<section class="block" id="more">
   <h2><span lang="en">It moves like water. <i>Tap it, drag it, throw&nbsp;it.</i></span><span lang="ru">Движется как вода. <i>Нажмите, потяните,&nbsp;бросьте.</i></span></h2>
   <div class="stage room" id="room" data-glass-source=".wall">
     <img class="wall" src="img/blossom.webp" srcset="img/blossom-1280.webp 1280w, img/blossom.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
-    <div class="card player" data-glass>
-      <div class="now"><img src="img/citrus-thumb.webp" alt="" class="cover"><div><b>Slow Light</b><span>Refractions</span></div></div>
-      <div data-glass="slider"><input type="range" id="seek" value="38" aria-label="Position"></div>
-      <div class="time"><span id="t0">1:24</span><span id="t1">−2:17</span></div>
-      <div class="keys">
-        <button data-glass="button" aria-label="Previous"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-prev"/></svg></button>
-        <button data-glass="button" aria-label="Play" id="play" class="big"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-play"/></svg></button>
-        <button data-glass="button" aria-label="Next"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-next"/></svg></button>
-      </div>
-    </div>
     <div class="col">
       <div class="seg" data-glass="tabs" role="tablist" aria-label="Period">
         <button role="tab" aria-selected="true"><span lang="en">Day</span><span lang="ru">День</span></button>
@@ -99,13 +110,14 @@
         <div class="row"><label for="night"><span lang="en">Dark theme</span><span lang="ru">Тёмная тема</span></label><span data-glass="switch"><input type="checkbox" id="night"></span></div>
         <div class="row"><label for="frost"><span lang="en">Frosted glass</span><span lang="ru">Матовое стекло</span></label><span data-glass="switch"><input type="checkbox" id="frost"></span></div>
         <div class="row"><label for="slow"><span lang="en">Slow motion</span><span lang="ru">Замедлить движение</span></label><span data-glass="switch"><input type="checkbox" id="slow"></span></div>
+        <div class="row lamp"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-sun"/></svg><div data-glass="slider"><input type="range" id="lamp" min="0.3" max="1.15" step="any" value="1" aria-label="Brightness"></div><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-sun"/></svg></div>
       </div>
     </div>
     <nav class="bar" data-glass="tabs" aria-label="Example">
-      <a href="#controls" class="active"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-home"/></svg><span lang="en">Home</span><span lang="ru">Главная</span></a>
-      <a href="#controls"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-chats"/></svg><em>6</em><span lang="en">Chats</span><span lang="ru">Чаты</span></a>
-      <a href="#controls"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-photos"/></svg><span lang="en">Photos</span><span lang="ru">Фото</span></a>
-      <a href="#controls"><b><svg viewBox="0 0 24 24"><use href="img/icons.svg#duskyr"/></svg></b><span lang="en">Profile</span><span lang="ru">Профиль</span></a>
+      <a href="#more" class="active"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-home"/></svg><span lang="en">Home</span><span lang="ru">Главная</span></a>
+      <a href="#more"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-chats"/></svg><em>6</em><span lang="en">Chats</span><span lang="ru">Чаты</span></a>
+      <a href="#more"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-photos"/></svg><span lang="en">Photos</span><span lang="ru">Фото</span></a>
+      <a href="#more"><b><svg viewBox="0 0 24 24"><use href="img/icons.svg#duskyr"/></svg></b><span lang="en">Profile</span><span lang="ru">Профиль</span></a>
     </nav>
   </div>
   <p class="text"><span lang="en">Underneath are ordinary links, checkboxes and range inputs. Keyboards, forms and screen readers work the way they did before, and people who ask for less motion get less&nbsp;motion.</span><span lang="ru">Внутри обычные ссылки, чекбоксы и ползунки. Клавиатура, формы и экранные дикторы работают как раньше, а у тех, кто просит меньше движения, его и&nbsp;меньше.</span></p>

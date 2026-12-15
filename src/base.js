@@ -7,7 +7,7 @@ export function engineOf() {
 }
 export const config = { engine: engineOf(), source: null, speed: 1 };
 
-const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'round', 'grow', 'wide', 'rush', 'speed'];
+const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'bright', 'rest', 'round', 'grow', 'wide', 'rush', 'speed', 'bar'];
 
 /** Options can also be written in CSS: --glass-blur: 6; --glass-depth: 40; ... `--glass-drop-*` are the drop's own. */
 export function cssOptions(el, prefix = '--glass-') {
@@ -41,7 +41,7 @@ export function rgba(colour) {
 export const isDark = (colour) => { const [r, g, b] = rgba(colour); return (0.3 * r + 0.59 * g + 0.11 * b) / 255 < 0.55; };
 
 export function filterCss(o, url) {
-  return `${o.blur > 0 ? `blur(${o.blur}px) ` : ''}${url ? url + ' ' : ''}saturate(${o.saturate})`;
+  return `${o.blur > 0 ? `blur(${o.blur}px) ` : ''}${url ? url + ' ' : ''}saturate(${o.saturate})${(o.bright ?? 1) !== 1 ? ` brightness(${o.bright})` : ''}`;
 }
 
 export function setBackdrop(el, value) {
@@ -104,6 +104,23 @@ export function nudge(el) {
     end() { el.style.translate = el.style.scale = ''; delete el.dataset.lgBusy; },
   };
 }
+
+/** addEventListener that remembers how to take itself off again. */
+export const listener = (off) => (t, n, f, o) => { t.addEventListener(n, f, o); off.push(() => t.removeEventListener(n, f, o)); };
+
+/**
+ * Calls fn when a script writes to `prop`. No event tells of that, so the element gets a property of its own that
+ * passes everything on. React does the same; whoever came first is kept and put back afterwards.
+ */
+export function onSet(el, prop, fn) {
+  const own = Object.getOwnPropertyDescriptor(el, prop), d = own || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), prop);
+  if (!d?.set) return () => {};
+  Object.defineProperty(el, prop, { configurable: true, enumerable: d.enumerable, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); fn(); } });
+  return () => { if (own) Object.defineProperty(el, prop, own); else delete el[prop]; };
+}
+
+/** Writes to an input the way a person would, so that React and the like notice. */
+export const setValue = (input, v) => Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, v);
 
 /** Remembers what is about to be changed on an element and can put it all back. */
 export function keepStyle(el, names) {

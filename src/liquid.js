@@ -12,6 +12,7 @@ import { maskField } from './field.js';
 import { make, rgba, sourceOf } from './base.js';
 import { animate, stop, calm } from './spring.js';
 import { float, spill } from './mirror.js';
+import { PICTURES, fitted } from './film.js';
 
 const HEAD = `#version 300 es
 precision highp float;precision highp sampler2D;
@@ -63,18 +64,6 @@ void main(){
   c=vec4(c.rgb*(1.-w)+white,c.a*(1.-w)+w)*cover;
   o=vec4(c.rgb,c.a+dark*(1.-cover))*look.w;
 }`];
-
-const PICTURES = { IMG: (e) => [e.naturalWidth, e.naturalHeight], VIDEO: (e) => [e.videoWidth, e.videoHeight], CANVAS: (e) => [e.width, e.height] };
-
-/** Where the picture's own pixels lie inside its box: object-fit and object-position. */
-function fitted(el, w, h) {
-  const [iw, ih] = PICTURES[el.tagName](el); if (!iw || !ih) return null;
-  const cs = getComputedStyle(el), fit = cs.objectFit, a = w / iw, b = h / ih;
-  let kx = a, ky = b;
-  if (fit === 'cover') kx = ky = Math.max(a, b); else if (fit === 'contain') kx = ky = Math.min(a, b); else if (fit === 'none') kx = ky = 1; else if (fit === 'scale-down') kx = ky = Math.min(1, a, b);
-  const at = cs.objectPosition.split(' ').map((v, i) => { const n = parseFloat(v); return v.includes('%') ? ((i ? h - ih * ky : w - iw * kx) * n) / 100 : n; });
-  return { x: at[0], y: at[1] ?? at[0], w: iw * kx, h: ih * ky };
-}
 
 /** The drawing half: a canvas, two programs and the pictures they read. */
 class Wet {
@@ -139,7 +128,7 @@ export class Liquid extends Letters {
     try { this.wet = new Wet(c); } catch { this.wet = null; return; }
     this.pane.appendChild(c);
     this.on(c, 'webglcontextlost', (e) => e.preventDefault());
-    this.on(c, 'webglcontextrestored', () => { this.wet.start(); this.shown = null; this.refresh(true); });
+    this.on(c, 'webglcontextrestored', () => { this.wet.start(); this.taken = null; this.refresh(true); });
     this.wire();
   }
   on(t, n, f, o) { t.addEventListener(n, f, o); this.off.push(() => t.removeEventListener(n, f, o)); }
@@ -165,7 +154,7 @@ export class Liquid extends Letters {
     const h = profiles[o.profile] || profiles.drop, table = new Float32Array(1024), e = 1e-3;
     for (let i = 0; i < 256; i++) { const t = Math.min(1 - e, Math.max(e, i / 255)); table[i * 4] = h(i / 255); table[i * 4 + 1] = (h(t + e) - h(t - e)) / (2 * e); }
     this.wet.floats('F', W, H, data); this.wet.floats('S', cut.W, cut.H, sum); this.wet.floats('L', 256, 1, table);
-    this.b0 = b; this.beads = new Beads(cut.seeds, b.size, { x: 0, y: 0, w: b.w, h: b.h }); this.place(true); this.show(source); if (!this.blind) float.add(this);
+    this.b0 = b; this.beads = new Beads(cut.seeds, b.size, { x: 0, y: 0, w: b.w, h: b.h }); this.place(true); this.take(source); if (!this.blind) float.add(this);
   }
   shine(...a) { if (!this.beads) super.shine(...a); }
   apply(o) { if (!this.beads) return super.apply(o); this.opt = { ...o, bezel: this.opt.bezel }; this.draw(); }
@@ -189,17 +178,17 @@ export class Liquid extends Letters {
   }
 
   /** Takes the picture in; if another one was there, the new one fades in over it. */
-  show(source) {
+  take(source) {
     if (this.source !== source) {
-      this.source?.removeEventListener('load', this.fresh); this.source?.removeEventListener('loadeddata', this.fresh); this.source = source; this.shown = null;
-      this.fresh = () => { if (!this.dead) { this.show(this.source); this.draw(); } };
+      this.source?.removeEventListener('load', this.fresh); this.source?.removeEventListener('loadeddata', this.fresh); this.source = source; this.taken = null;
+      this.fresh = () => { if (!this.dead) { this.take(this.source); this.draw(); } };
       source.addEventListener('load', this.fresh); source.addEventListener('loadeddata', this.fresh);
       this.box2?.disconnect(); this.box2 = new ResizeObserver(() => this.place()); this.box2.observe(source);
     }
     const key = source.currentSrc || source.src || 'canvas', [w] = PICTURES[source.tagName](source);
-    if (!w || (key === this.shown && source.tagName === 'IMG')) return;
-    if (this.shown) { this.wet.turn(); this.before = this.now; this.fade = 0; animate(this); }
-    this.shown = key;
+    if (!w || (key === this.taken && source.tagName === 'IMG')) return;
+    if (this.taken) { this.wet.turn(); this.before = this.now; this.fade = 0; animate(this); }
+    this.taken = key;
     try { this.wet.picture(source, source.tagName === 'VIDEO'); this.now = {}; } catch { this.blind = true; this.refresh(true); return; }      // a picture from another site: no shader may look at it
     if (source.tagName === 'VIDEO') animate(this);
   }
@@ -214,7 +203,7 @@ export class Liquid extends Letters {
     wet.draw(rows, {
       area: [a.x, a.y, a.w, a.h], view: [a.x, a.y, 1 / a.q, this.canvas.height], size: [this.b0.w, this.b0.h], melt: [30 / size, this.cut.soft, o.bezel],
       pa: this.now?.box || [0, 0, 1, 1], pb: this.before?.box || [0, 0, 1, 1], has: [this.now?.box ? 1 : 0, this.before?.box ? 1 : 0], fade: this.fade,
-      lens: [o.bezel, o.depth, o.gap, o.ior], look: [Math.log2(1 + o.blur), o.saturate, o.rainbow, Math.max(0, Math.min(1, o.amount))], lamp: [Math.cos(r), Math.sin(r), o.shine, o.rim],
+      lens: [o.bezel, o.depth, o.gap, o.ior], look: [Math.log2(1 + o.blur), o.saturate, o.rainbow, Math.max(0, Math.min(1, o.amount * (this.seen ?? 1)))], lamp: [Math.cos(r), Math.sin(r), o.shine, o.rim],
       tint: [t[0] / 255, t[1] / 255, t[2] / 255, t[3]], rest: [o.shade, 0.42, blur],
     }, Math.round(a.w * a.m), Math.round(a.h * a.m));
     spill(this);
