@@ -16,6 +16,8 @@
 
 Most “glass” on the web is a blurred rectangle. Real glass is clear in the middle and bends the picture at its edge. This library works that bend out from the shape of the glass, with Snell’s law, and lets the browser apply it to whatever lies behind: a photo, text, a film that is playing.
 
+https://github.com/user-attachments/assets/5bf26ebb-87d4-4612-b30c-cfd13cc991e2
+
 ## Put it on your site
 
 ```html
