@@ -4,7 +4,7 @@ import { Lens } from './lens.js';
 import { Mirror } from './mirror.js';
 import { addStyle } from './style.js';
 import { Appear } from './appear.js';
-import { config, cssOptions, make, nudge, radiusOf, rgba, isDark, filterCss, setBackdrop, setLight, sourceOf, onTheme, clean, keepStyle } from './base.js';
+import { config, cssOptions, make, nudge, radiusOf, rgba, isDark, filterCss, setBackdrop, setLight, sourceOf, onTheme, clean, keepStyle, panes, visible } from './base.js';
 
 export const defaults = {
   bezel: 21,        // width of the curved edge, px
@@ -12,11 +12,12 @@ export const defaults = {
   gap: 10,          // how far it floats above the page, px: more = stronger bend at the rim
   ior: 1.5,         // refractive index: 1 air, 1.33 water, 1.5 glass, 2.4 diamond
   profile: 'soft',  // round | soft | drop | lip
-  blur: 0,          // frost, px
+  blur: 1,          // frost, px. This little takes the crumbs out of a busy picture; 0 is perfectly clear
   saturate: 1.5,
   bright: 1,        // above 1 the page looks brighter through the glass
   rainbow: 0,       // how far the colours part along the rim, px
   zoom: 1,          // above 1 the glass also magnifies
+  scale: 1,         // everything above that is in px, times this: for things that are drawn large
   light: 0,         // where the lamp is, degrees clockwise from the top
   shine: 0.2,       // the thin bright line on the edge
   glow: 0,          // the soft light behind it
@@ -32,13 +33,13 @@ export const defaults = {
 
 const THIN = 0.5;   // what is left of an opaque background when it becomes glass
 const needsMap = ['bezel', 'depth', 'gap', 'ior', 'profile', 'radius', 'zoom', 'source'];
-const needsLight = ['light', 'shine', 'glow', 'rim', 'shade', 'back', 'side', 'radius'];
+const needsLight = ['light', 'shine', 'glow', 'rim', 'scale', 'shade', 'back', 'side', 'radius'];
 
 export class Pane {
   constructor(el, options = {}) {
     addStyle();
     this.el = el; this.own = clean(options); this.restore = keepStyle(el, this.touches());
-    el.classList.add('lg-host');
+    el.classList.add('lg-host'); panes.set(el, this);
     this.build();
     this.size = new ResizeObserver(() => this.resized()); this.size.observe(el);
     // frameworks that rewrite an element's content throw our layer away: put it back
@@ -50,7 +51,13 @@ export class Pane {
   /** Inline styles this kind of glass will write to the element. */
   touches() { return ['scale', 'translate']; }
 
-  resolve() { return { ...defaults, ...this.look, ...cssOptions(this.el), ...this.own }; }
+  resolve() {
+    const o = { ...defaults, ...this.look, ...cssOptions(this.el), ...this.own };
+    for (const n of this.grows) o[n] *= o.scale;
+    return o;
+  }
+  /** What `scale` makes larger. The light looks after itself. */
+  get grows() { return ['bezel', 'depth', 'gap', 'blur', 'rainbow']; }
 
   build() {
     this.pane = make('lg-pane', this.el); this.pane.setAttribute('aria-hidden', 'true');
@@ -119,7 +126,7 @@ export class Pane {
     this.pad = copy ? Math.ceil(o.blur * 3) : 0;
     // The copy of a picture can simply be laid out larger. That is sharper than magnifying what is on the screen.
     this.near = s && /^(IMG|VIDEO|CANVAS)$/.test(s.tagName) && /cover|contain|fill/.test(getComputedStyle(s).objectFit) ? o.zoom : 1;
-    this.lens.set(boxBend(b.w, b.h, b.r, this.near === 1 ? o : { ...o, zoom: 1 }, k), b.w, b.h, { turn: o.rainbow ? boxTurn(b.w, b.h, b.r, o.bezel * 0.5, k) : null, pad: this.pad, blur: copy ? o.blur : null, melt: this.near === 1 ? 0.4 + 0.6 * Math.min(1, Math.abs(o.zoom - 1)) : 0.4 });
+    this.lens.set(boxBend(b.w, b.h, b.r, this.near === 1 ? o : { ...o, zoom: 1 }, k, 0, !copy), b.w, b.h, { turn: o.rainbow ? boxTurn(b.w, b.h, b.r, o.bezel * 0.5, k, 0, !copy) : null, pad: this.pad, blur: copy ? o.blur : null, melt: this.near === 1 ? 0.4 + 0.6 * Math.min(1, Math.abs(o.zoom - 1)) : 0.4 });
   }
 
   shine(b, o, dpr) { setLight(this.light, boxLight(b.w, b.h, b.r, o, dpr)); }
@@ -128,7 +135,7 @@ export class Pane {
     const k = Math.max(0, Math.min(1, o.amount)) * (this.seen ?? 1), z = this.zoom = 1 / (1 - (1 - 1 / (this.near || 1)) * k);
     this.lens?.strength(k * z); this.lens?.part(o.rainbow * k);
     for (const e of [this.light, this.tint, this.cast]) if (e) e.style.opacity = k < 1 ? k : '';
-    const f = { ...o, blur: o.blur * k, saturate: 1 + (o.saturate - 1) * k, bright: 1 + (o.bright - 1) * k };
+    const f = { ...o, blur: k < 1 ? visible(o.blur * k) : o.blur, saturate: 1 + (o.saturate - 1) * k, bright: 1 + (o.bright - 1) * k };
     const source = config.engine === 'copy' && sourceOf(this.el, o.source);
     if (source) return this.reflect(source, f);
     setBackdrop(this.view, k === 0 ? 'none' : filterCss(this.frost(f), config.engine === 'live' && this.lens ? this.lens.url : ''));
@@ -166,7 +173,7 @@ export class Pane {
   destroy() {
     this.dead = true; this.come?.destroy(); this.hand?.end(); this.size.disconnect(); this.keep.disconnect(); this.offTheme(); clearTimeout(this.later);
     this.mirror?.destroy(); this.lens?.destroy(); this.pane.remove();
-    this.el.classList.remove('lg-host'); delete this.el.dataset.lgBare;
+    this.el.classList.remove('lg-host'); delete this.el.dataset.lgBare; panes.delete(this.el);
     this.restore();
   }
 }

@@ -3,19 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>How liquid glass is made</title>
+<title data-ru="Как сделать жидкое стекло">How liquid glass is made</title>
 <meta name="description" content="A hands-on lesson: refraction, displacement maps, light, a rainbow on the rim, a drop that moves like water, letters that break up, and how to make it work in Safari and Firefox. With a complete example in one file.">
-<link rel="canonical" href="https://millkivey.github.io/liquid-glass/learn/">
+<link rel="canonical" href="https://duskyr.com/glass/learn/">
 <meta property="og:type" content="article">
 <meta property="og:title" content="How liquid glass is made">
 <meta property="og:description" content="A hands-on lesson with a complete example in one file.">
-<meta property="og:url" content="https://millkivey.github.io/liquid-glass/learn/">
-<meta property="og:image" content="https://millkivey.github.io/liquid-glass/img/social.jpg">
+<meta property="og:url" content="https://duskyr.com/glass/learn/">
+<meta property="og:image" content="https://duskyr.com/glass/img/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../img/icon.svg" type="image/svg+xml">
 <link rel="preload" href="../fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="learn.css">
+<link rel="modulepreload" href="../ui.js">
+<link rel="modulepreload" href="../rays.js">
+<link rel="modulepreload" href="../code.js">
+<link rel="modulepreload" href="../lib/optics.js">
 <script src="../lang.js"></script>
 </head>
 <body>
@@ -253,6 +257,8 @@
         <li><span lang="en">Never scale a filtered element above&nbsp;1, its contents shift. Make the lens a little too big and scale it down.</span><span lang="ru">Не растягивайте элемент с фильтром больше единицы, содержимое съедет. Сделайте линзу чуть больше и сжимайте.</span></li>
         <li><span lang="en">Put the blur inside the SVG filter. Written as <code>blur() url()</code> in one line it moves the picture.</span><span lang="ru">Размытие кладите внутрь SVG-фильтра. Запись <code>blur() url()</code> в одну строку сдвигает картинку.</span></li>
         <li><span lang="en">In Chrome, a parent with its own <code>filter</code>, <code>opacity</code>, <code>mask</code>, <code>clip-path</code> or <code>backdrop-filter</code> cuts the glass off from the page. Keep the glass in a layer next to the content, not around it.</span><span lang="ru">В Chrome родитель со своим <code>filter</code>, <code>opacity</code>, <code>mask</code>, <code>clip-path</code> или <code>backdrop-filter</code> отрезает стекло от страницы. Держите стекло слоем рядом с содержимым, а не вокруг него.</span></li>
+        <li><span lang="en">Chrome also forgets the round corners of <code>overflow: hidden</code> around glass when there is another rounded box further out. Cut the shape in the filter itself: leave the map see-through outside it and finish with <code>feComposite operator="in"</code>.</span><span lang="ru">Ещё Chrome забывает про круглые углы у <code>overflow: hidden</code> вокруг стекла, если снаружи есть другой скруглённый блок. Вырезайте форму в самом фильтре: вне её карта прозрачная, а последним шагом идёт <code>feComposite operator="in"</code>.</span></li>
+        <li><span lang="en">Chrome sends the map to the graphics card again with every frame. The middle of a pane is flat and its edges are the same all along, so draw only the corners and one thin line across each edge, and let the filter stretch the lines.</span><span lang="ru">Chrome отправляет карту на видеокарту заново с каждым кадром. Середина панели плоская, а края одинаковые по всей длине. Поэтому рисуйте только углы и по одной тонкой полоске поперёк каждого края, а фильтр растянет полоски сам.</span></li>
       </ul>
     </div>
   </div>

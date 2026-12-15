@@ -44,24 +44,24 @@ export class Water {
     this.x.to = x; this.y.to = y;
   }
 
-  /** `speed` is how quickly it flies, `stretch` how much it gives: 0 for a stone, 1 for water. */
-  step(dt, speed, stretch = 1) {
+  /** `speed` is how quickly it flies, `stretch` how much it gives: 0 for a stone, 1 for water. `scale`: how much larger than usual everything is. */
+  step(dt, speed, stretch = 1, scale = 1) {
     const { x, y, ex, ey, was, hand } = this, c = water;
     x.step(dt, speed, c.land); y.step(dt, speed, c.land);
     const vx = (x.x - was.x) / dt, vy = (y.x - was.y) / dt, v = this.v = Math.hypot(vx, vy);
     was.x = x.x; was.y = y.x;
     if (hand) { const f = ease(dt, 0.03); hand.x += (vx - hand.x) * f; hand.y += (vy - hand.y) * f; }
-    if (v > 30) { const f = ease(dt, 0.024); this.wx += (vx / v - this.wx) * f; this.wy += (vy / v - this.wy) * f; }      // the way it goes
+    if (v > 30 * scale) { const f = ease(dt, 0.024); this.wx += (vx / v - this.wx) * f; this.wy += (vy / v - this.wy) * f; }      // the way it goes
     this.v1 += (v - this.v1) * ease(dt, c.lag); this.v2 += (this.v1 - this.v2) * ease(dt, c.lag);      // its speed, and its speed a moment ago
-    const k = Math.tanh((this.v1 - this.v2) / c.pull) * stretch, along = k * (k > 0 ? c.long : c.short), across = -k * (k > 0 ? c.flat : c.tall);
+    const k = Math.tanh((this.v1 - this.v2) / (c.pull * scale)) * stretch, along = k * (k > 0 ? c.long : c.short), across = -k * (k > 0 ? c.flat : c.tall);
     const n = this.wx ** 2 + this.wy ** 2, p = n ? this.wx ** 2 / n : 1;                                // 1 for a way along x, 0 for one along y
     ex.to = along * p + across * (1 - p); ey.to = along * (1 - p) + across * p;
     ex.step(dt, c.skin, c.calm); ey.step(dt, c.skin, c.calm);
   }
 
   /** What it fills now if it is w x h at rest. x and y are its middle. */
-  box(w, h) {
-    const W = w + this.ex.x * Math.min(w, water.size), H = h + this.ey.x * Math.min(h, water.size), d = water.tail / 2;
+  box(w, h, scale = 1) {
+    const size = water.size * scale, W = w + this.ex.x * Math.min(w, size), H = h + this.ey.x * Math.min(h, size), d = water.tail / 2;
     return { x: this.x.x - this.wx * (W - w) * d, y: this.y.x - this.wy * (H - h) * d, w: W, h: H };
   }
 

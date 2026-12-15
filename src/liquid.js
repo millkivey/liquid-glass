@@ -8,11 +8,10 @@
 import { Letters } from './letters.js';
 import { Beads, cutUp } from './beads.js';
 import { profiles } from './optics.js';
-import { maskField } from './field.js';
-import { make, rgba, sourceOf } from './base.js';
+import { config, make, rgba, sourceOf } from './base.js';
 import { animate, stop, calm } from './spring.js';
 import { float, spill } from './mirror.js';
-import { PICTURES, fitted } from './film.js';
+import { PICTURES, fitted, follow, shownOf } from './film.js';
 
 const HEAD = `#version 300 es
 precision highp float;precision highp sampler2D;
@@ -74,35 +73,49 @@ class Wet {
     this.canvas = canvas; this.start();
   }
   start() {
-    const { gl } = this; this.tex = {}; this.units = 0;
+    const { gl } = this; this.tex = {}; this.units = 0; this.most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    this.side = gl.getExtension('KHR_parallel_shader_compile'); this.able = false;
     this.melt = this.program(MELT, ['F', 'S']); this.glass = this.program(GLASS, ['M', 'L', 'A', 'B']);
     this.target = gl.createFramebuffer(); this.sized = '';
     this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); this.buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     [[4, 0], [4, 16], [1, 32]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 36, at); gl.vertexAttribDivisor(i, 1); });
   }
   program(text, textures) {
-    const { gl } = this, p = gl.createProgram(), at = {};
+    const { gl } = this, p = gl.createProgram();
     [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach((type, i) => { const s = gl.createShader(type); gl.shaderSource(s, text[i]); gl.compileShader(s); gl.attachShader(p, s); });
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)).join('') || gl.getProgramInfoLog(p) || 'link');
-    gl.useProgram(p);
+    gl.linkProgram(p);
     for (const n of textures) {
       const t = this.tex[n] = { id: gl.createTexture(), unit: this.units++ };
       gl.activeTexture(gl.TEXTURE0 + t.unit); gl.bindTexture(gl.TEXTURE_2D, t.id);
       for (const [k, w] of [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[w]);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-      gl.uniform1i(gl.getUniformLocation(p, n), t.unit);
     }
-    for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const { name } = gl.getActiveUniform(p, i); at[name] = gl.getUniformLocation(p, name); }
-    return { p, at };
+    return { p, textures, at: {} };
+  }
+  /** Shaders are compiled beside the page, and whoever asks how it went has to wait for them. So the first question is only whether they are done. */
+  get ready() {
+    const { gl, side, melt, glass } = this; if (this.able) return true;
+    if (gl.isContextLost() || (side && [melt, glass].some(({ p }) => !gl.getProgramParameter(p, side.COMPLETION_STATUS_KHR)))) return false;
+    for (const { p, textures, at } of [melt, glass]) {
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)).join('') || gl.getProgramInfoLog(p) || 'link');
+      gl.useProgram(p);
+      for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const { name } = gl.getActiveUniform(p, i); at[name] = gl.getUniformLocation(p, name); }
+      for (const n of textures) gl.uniform1i(at[n], this.tex[n].unit);
+    }
+    return (this.able = true);
   }
   /** Numbers, as half floats: those can be smoothed by any WebGL 2. */
   floats(name, w, h, data) { const { gl } = this, t = this.tex[name]; gl.activeTexture(gl.TEXTURE0 + t.unit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data); }
-  picture(el, moving) {
-    const { gl } = this, t = this.tex.A;
+  /** Takes a picture in. False: the browser does not hand it over, not yet or not at all. */
+  picture(el, moving, name = 'A') {
+    const { gl } = this, t = this.tex[name], ask = !moving && config.engine !== 'live';      // Chromium never refuses, and the question alone can cost it forty milliseconds
+    if (ask) gl.getError();
     gl.activeTexture(gl.TEXTURE0 + t.unit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
+    if (ask && gl.getError()) return false;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, moving ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR); if (!moving) gl.generateMipmap(gl.TEXTURE_2D);
+    return true;
   }
-  /** The picture in use becomes the previous one, so the next can fade in over it. */
+  /** The picture in use becomes the previous one, and the one that was taken in beside it is used. */
   turn() { const { gl, tex } = this, a = tex.A.id; tex.A.id = tex.B.id; tex.B.id = a; for (const n of ['A', 'B']) { gl.activeTexture(gl.TEXTURE0 + tex[n].unit); gl.bindTexture(gl.TEXTURE_2D, tex[n].id); } }
   set({ at }, values) { for (const n in values) { const v = [].concat(values[n]); if (at[n]) this.gl[`uniform${v.length}fv`](at[n], v); } }
 
@@ -121,6 +134,9 @@ class Wet {
   }
 }
 
+/** A copy that fits any graphics card. */
+const smaller = (el, w, h) => { const k = Math.min(1, 4096 / Math.max(w, h)), c = make('', null, 'canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); c.getContext('2d').drawImage(el, 0, 0, c.width, c.height); return c; };
+
 export class Liquid extends Letters {
   build() {
     super.build();
@@ -128,7 +144,7 @@ export class Liquid extends Letters {
     try { this.wet = new Wet(c); } catch { this.wet = null; return; }
     this.pane.appendChild(c);
     this.on(c, 'webglcontextlost', (e) => e.preventDefault());
-    this.on(c, 'webglcontextrestored', () => { this.wet.start(); this.taken = null; this.refresh(true); });
+    this.on(c, 'webglcontextrestored', () => { this.wet.start(); this.taken = this.asked = null; this.refresh(true); });
     this.wire();
   }
   on(t, n, f, o) { t.addEventListener(n, f, o); this.off.push(() => t.removeEventListener(n, f, o)); }
@@ -142,10 +158,10 @@ export class Liquid extends Letters {
     this.canvas.style.display = source ? '' : 'none';
     this.el.classList.toggle('lg-liquid', !!source);
     if (!source) { this.beads = null; float.delete(this); return super.bend(b, o, dpr); }
-    const k = Math.min(2, dpr, Math.sqrt(9e5 / (b.w * b.h))), { W, H, d, soft, alpha } = this.outline(b, o, k);
-    const out = maskField(alpha.map((a) => 255 - a), W, H), data = new Float32Array(W * H * 4);
+    // the field is smooth, and exact between its pixels as well: 140 of them for the height of a letter are plenty
+    const k = Math.min(2, dpr, 140 / b.size, Math.sqrt(9e5 / (b.w * b.h))), { W, H, far, soft } = this.outline(b, o, k), data = new Float32Array(W * H * 4);
     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-      data[i * 4] = d[i] - out[i] / k;
+      data[i * 4] = far[i];
       data[i * 4 + 1] = ((soft[x < W - 1 ? i + 1 : i] - soft[x ? i - 1 : i]) * k) / 2;
       data[i * 4 + 2] = ((soft[y < H - 1 ? i + W : i] - soft[y ? i - W : i]) * k) / 2;
     }
@@ -180,23 +196,59 @@ export class Liquid extends Letters {
   /** Takes the picture in; if another one was there, the new one fades in over it. */
   take(source) {
     if (this.source !== source) {
-      this.source?.removeEventListener('load', this.fresh); this.source?.removeEventListener('loadeddata', this.fresh); this.source = source; this.taken = null;
+      this.source?.removeEventListener('load', this.fresh); this.source?.removeEventListener('loadeddata', this.fresh); this.reel?.(); this.reel = this.lent = null; this.source = source; this.taken = null;
       this.fresh = () => { if (!this.dead) { this.take(this.source); this.draw(); } };
       source.addEventListener('load', this.fresh); source.addEventListener('loadeddata', this.fresh);
       this.box2?.disconnect(); this.box2 = new ResizeObserver(() => this.place()); this.box2.observe(source);
     }
-    const key = source.currentSrc || source.src || 'canvas', [w] = PICTURES[source.tagName](source);
-    if (!w || (key === this.taken && source.tagName === 'IMG')) return;
-    if (this.taken) { this.wet.turn(); this.before = this.now; this.fade = 0; animate(this); }
-    this.taken = key;
-    try { this.wet.picture(source, source.tagName === 'VIDEO'); this.now = {}; } catch { this.blind = true; this.refresh(true); return; }      // a picture from another site: no shader may look at it
-    if (source.tagName === 'VIDEO') animate(this);
+    if (source.tagName === 'VIDEO') {
+      // a film brings its pictures by itself, and between two of them there is nothing to do
+      this.reel ||= follow(source, () => { if (this.dead || !this.beads) return; if (this.lent || !this.taken || source.readyState < 2) this.take(source); else this.wet.picture(source, true); if (!this.busy) this.draw(); });
+      const still = shownOf(source); if (!still || (still !== source && this.lent === still)) return;
+      this.lent = still === source ? null : still;                        // only its poster so far
+    }
+    const pic = this.lent || source, key = pic.currentSrc || pic.src || 'canvas', [w, h] = PICTURES[pic.tagName](pic), film = pic.tagName === 'VIDEO'; let ok;
+    if (!w || (key === this.taken && pic.tagName === 'IMG')) return;
+    if (pic.complete === false) return;                                   // on a slow line its size is known long before the rest; 'load' calls again
+    const large = Math.max(w, h) > this.wet.most, bits = pic.tagName === 'IMG' && !large ? this.unpacked(key) : null; if (bits === undefined) return;
+    try {
+      ok = !large && this.wet.picture(bits || pic, film, 'B');
+      // Safari says no while it is still unpacking the picture, and for a moment after that: ask again a little later
+      if (!ok && !large && pic.decode) {
+        this.tries = this.asked === key ? this.tries + 1 : 1; this.asked = key;
+        if (this.tries < 7) { pic.decode().catch(() => {}).then(() => setTimeout(this.fresh, 40 * this.tries)); return; }
+      }
+      ok ||= this.wet.picture(smaller(pic, w, h), film, 'B');
+    } catch { /* a picture from another site: no shader may look at it */ }
+    if (!ok) { this.blind = true; this.refresh(true); return; }
+    bits?.close(); this.bits = null;
+    this.wet.turn(); if (this.taken || this.bare) { this.before = this.now; this.fade = 0; animate(this); }
+    this.taken = key; this.asked = null; this.now = {}; this.bare = false;
+  }
+
+  /**
+   * Unpacking a large photo takes fifty milliseconds, and the page stands still meanwhile. Chromium does it beside the
+   * page if it gets the file itself, which is in its cache by now. undefined: not done yet, null: not possible.
+   */
+  unpacked(key) {
+    if (config.engine !== 'live' || !window.createImageBitmap) return null;
+    if (this.bits?.key === key) return this.bits.map;
+    const bits = this.bits = { key };
+    fetch(key, { mode: 'same-origin', cache: 'only-if-cached' }).then((r) => (r.ok ? r.blob() : null)).then((b) => b && createImageBitmap(b, { premultiplyAlpha: 'none' })).catch(() => null)
+      .then((map) => { if (this.bits !== bits || this.dead) map?.close(); else { bits.map = map; this.fresh(); } });
+  }
+
+  /** Is there anything to draw with yet? If not, it is asked again in the next frame. */
+  get compiled() {
+    let ok; try { ok = this.wet.ready; } catch { this.blind = true; this.refresh(true); return false; }
+    if (!ok) this.wait ||= requestAnimationFrame(() => { this.wait = 0; this.draw(); });
+    return ok;
   }
 
   draw() {
-    const { beads, wet, area: a, opt: o, over, source: s } = this; if (!beads || this.dead) return;
+    const { beads, wet, area: a, opt: o, over, source: s } = this; if (!beads || this.dead || !this.compiled) return;
     this.where = this.pane.getBoundingClientRect();
-    const at = s && fitted(s, over.w, over.h); if (this.now && at) this.now.box = [over.x + at.x, over.y + at.y, at.w, at.h];
+    this.bare ||= !this.now; const at = s && fitted(s, over.w, over.h, this.lent || s); if (this.now && at) this.now.box = [over.x + at.x, over.y + at.y, at.w, at.h];
     const { size } = this.b0, { list } = beads, blur = size * 0.045, rows = this.rows?.length === list.length * 9 ? this.rows : (this.rows = new Float32Array(list.length * 9));
     list.forEach((b, i) => rows.set([b.hx, b.hy, b.x, b.y, b.r, b.m, b.a, b.b, Math.max(b.reach, b.r * 1.6) + blur * 3.4], i * 9));
     const r = (o.light * Math.PI) / 180, t = rgba(getComputedStyle(this.tint).backgroundColor);
@@ -218,7 +270,7 @@ export class Liquid extends Letters {
   /** Where drawing takes too long it gets coarser, and where that does not help the letters lie still. */
   keepUp() {
     const now = performance.now(), gap = now - this.then; this.then = now;
-    this.late = Math.max(0, this.late + (gap > 150 ? 4 : gap > 45 ? 1 : -1)); if (this.late < 16) return true;
+    this.late = Math.max(0, this.late + (gap > 150 ? 2 : gap > 45 ? 1 : -1)); if (this.late < 16) return true;      // a page that is still loading stumbles now and then, that is not it
     this.late = 0;
     if (gap < 150 && this.sharp > 0.55) { this.sharp *= 0.72; this.place(true); return true; }
     this.blind = true; this.refresh(true); return false;
@@ -230,7 +282,7 @@ export class Liquid extends Letters {
   point(e) { const p = this.pane.getBoundingClientRect(), k = p.width / (this.b0?.w || p.width) || 1; return { x: (e.clientX - p.left) / k, y: (e.clientY - p.top) / k }; }
 
   wire() {
-    const { el } = this, mine = (e) => el.contains(e.target) || e.target === this.source || e.target.contains?.(el);      // not through a button that lies on top
+    const { el } = this, mine = ({ target: t }) => t instanceof Node && (t === this.source || el.contains(t) || t.contains(el));      // not through a button that lies on top
     this.on(el, 'pointerdown', (e) => {
       if (e.button || this.grip || !this.beads || calm()) return;
       this.grip = { id: e.pointerId, at: this.point(e), from: this.point(e), slow: e.pointerType === 'touch' };
@@ -264,20 +316,20 @@ export class Liquid extends Letters {
   gather() { if (this.beads && !calm()) { this.beads.scatter(); this.draw(); animate(this); } return this; }
 
   tick(dt) {
-    const { beads, pass } = this; if (!beads || this.dead || !this.keepUp()) return false;
+    const { beads, pass } = this; if (!beads || this.dead) return false;
+    if (!this.compiled) return !!this.beads;
+    if (!this.keepUp()) return false;
     if (pass) beads.sweep(pass.from.x, pass.from.y, pass.x, pass.y, (pass.x - pass.from.x) / dt, (pass.y - pass.from.y) / dt, this.b0.size * (this.grip ? 0.2 : 0.1));
     this.pass = null;
     if (this.fade < 1) this.fade = Math.min(1, this.fade + dt / 0.5);
-    const video = this.source?.tagName === 'VIDEO' && !this.source.paused && !this.source.ended;
-    if (video && this.source.readyState > 1) this.wet.picture(this.source, true);
     const more = beads.step(dt);
     this.draw();
-    const busy = more || this.fade < 1 || video; if (!busy) this.then = undefined;
-    return busy;
+    this.busy = more || this.fade < 1; if (!this.busy) this.then = undefined;
+    return this.busy;
   }
 
   destroy() {
-    stop(this); float.delete(this); this.off.forEach((f) => f()); this.box2?.disconnect(); clearTimeout(this.grip?.timer);
+    stop(this); float.delete(this); this.off.forEach((f) => f()); this.box2?.disconnect(); clearTimeout(this.grip?.timer); cancelAnimationFrame(this.wait); this.reel?.();
     this.source?.removeEventListener('load', this.fresh); this.source?.removeEventListener('loadeddata', this.fresh);
     this.wet?.gl.getExtension('WEBGL_lose_context')?.loseContext();
     this.el.classList.remove('lg-liquid'); delete this.el.dataset.lgHeld;

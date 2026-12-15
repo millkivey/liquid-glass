@@ -5,7 +5,7 @@ import { Spring, animate, stop, calm } from './spring.js';
 import { Lens } from './lens.js';
 import { boxBend } from './paint.js';
 import { inkOf } from './copy.js';
-import { rectIn, rgba } from './base.js';
+import { rectIn, rgba, visible } from './base.js';
 
 const part = (v) => Math.max(0, Math.min(1, v));
 const LARGER = 0.16;
@@ -62,7 +62,7 @@ export class Appear {
     const { pane, lens, double } = this, i = part(this.ink.x), away = (1 - i) * this.far, s = pane.el.style, soft = Math.min(pane.b?.w || 60, pane.b?.h || 60) * 0.1;
     pane.seen = part(this.glass.x); pane.larger = 1 + LARGER * (1 - this.size.x);
     pane.apply(pane.o); pane.pose();
-    const clear = part(i * 1.3 - 0.06), blur = (this.to ? soft * (1 - i) ** 1.6 : soft * 0.9 * (1 - i)).toFixed(2);
+    const clear = part(i * 1.3 - 0.06), blur = visible(this.to ? soft * (1 - i) ** 1.6 : soft * 0.9 * (1 - i)).toFixed(2);
     if (lens) { lens.strength(away); lens.melt(blur); }
     if (double) { double.style.filter = lens.url; double.style.opacity = clear.toFixed(3); }
     s.setProperty('--lg-ink-o', double ? 0 : clear.toFixed(3));

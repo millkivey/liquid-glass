@@ -29,7 +29,7 @@ class Give {
     for (const e of [bar.tint, wash]) e?.style.setProperty('--lg-held', Math.max(0, up.x).toFixed(3));
     // Not in Safari and Firefox: there everything on the bar would have to be copied again.
     if (config.engine === 'live') {
-      const k = 1 + (Math.min(10, el.offsetWidth * 0.026) * up.x) / el.offsetWidth;
+      const k = 1 + (Math.min(10 * this.tabs.drop.o.scale, el.offsetWidth * 0.026) * up.x) / el.offsetWidth;
       (this.hand ||= nudge(el)).put(0, 0, k, k);
       if (done && !up.to) { this.hand.end(); this.hand = null; }
     }
@@ -47,7 +47,7 @@ export class Tabs {
     if (!this.bar) el.classList.add('lg-host');
     el.classList.add('lg-tabs');
     this.give = this.bar ? new Give(this) : null;
-    this.drop = new Drop(el, { ...cssOptions(el, '--glass-drop-'), ...this.own }, (rect, k) => this.frame(rect, k));
+    this.drop = new Drop(el, this.dropLook(rest), (rect, k) => this.frame(rect, k));
     this.drop.rest.classList.add('lg-pill'); this.drop.ghost?.classList.add('lg-pill');
     this.drop.holds = !!this.drop.space;
     this.drop.onrest = () => { if (!this.p?.on && !this.drop.lifted) this.settle(); };
@@ -125,8 +125,10 @@ export class Tabs {
   /** The labels once more, in the selected colour. Done ahead of time: an icon in them may have to be loaded first. */
   print() {
     if (this.ink && !this.stale) return;
+    const d = this.el.dataset, coming = d.lgComing;
     this.ink?.remove(); this.stale = false;
-    this.ink = inkOf(this.items); this.ink.style.display = 'none';
+    delete d.lgComing; this.ink = inkOf(this.items); if (coming !== undefined) d.lgComing = coming;      // a bar that is just forming is printed as it is going to be
+    this.ink.style.display = 'none';
     // under the drop and under the labels: the lens sees the coloured print, not the labels
     if (this.drop.space) this.drop.space.appendChild(this.ink); else this.el.insertBefore(this.ink, this.drop.el);
   }
@@ -199,7 +201,7 @@ export class Tabs {
     let n = 0; while (n < s.length - 2 && q > c(s[n + 1])) n++;
     const a = s[n], b = s[n + 1] || a, f = clamp((q - c(a)) / (c(b) - c(a) || 1), 0, 1);
     const w = mix(a.w, b.w, f), h = mix(a.h, b.h, f), m = { x: mix(mid(a).x, mid(b).x, f), y: mix(mid(a).y, mid(b).y, f) };
-    m[axis] = q + 3 * Math.tanh(over / 40);
+    const z = this.drop.o.scale; m[axis] = q + 3 * z * Math.tanh(over / (40 * z));
     return { w, h, x: m.x - w / 2, y: m.y - h / 2 };
   }
 
@@ -301,14 +303,19 @@ export class Tabs {
     return this;
   }
 
-  /** Options of the drop: from CSS, and over them the ones given in code. */
+  /** Options of the drop: from CSS, and over them the ones given in code. It is as large as its bar. */
+  dropLook(bar = this.bar?.own) { return { scale: bar?.scale ?? cssOptions(this.el).scale ?? 1, ...cssOptions(this.el, '--glass-drop-'), ...this.own }; }
   look() {
-    const o = { ...cssOptions(this.el, '--glass-drop-'), ...this.own }, key = JSON.stringify(o);
+    const o = this.dropLook(), key = JSON.stringify(o);
     if (this.key !== undefined && this.key !== key) this.drop.set({ ...dropDefaults, ...o });
     this.key = key;
   }
 
   select(i) { if (this.items[i]) this.items[i].el.click(); return this; }
+  /** The bar forms out of the light, or melts away, with everything on it. */
+  show(now) { this.bar?.show(now); return this; }
+  hide(now) { this.bar?.hide(now); return this; }
+  get shown() { return this.bar?.shown ?? true; }
   set({ drop, bar, ...rest } = {}) { Object.assign(this.own, clean(drop)); this.bar?.set(rest); return this.refresh(); }
 
   destroy() {

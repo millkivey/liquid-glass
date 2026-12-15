@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://millkivey.github.io/liquid-glass/"><img src="docs/img/preview.webp" width="100%" alt="The words Liquid Glass, made of glass, burst into drops over a field of flowers and run together again. Then an ordinary tab bar turns into glass when one attribute is added to it."></a>
+  <a href="https://duskyr.com/glass/"><img src="docs/img/preview.webp" width="100%" alt="The words Liquid Glass, made of glass, burst into drops over a field of flowers and run together again. Then an ordinary tab bar turns into glass when one attribute is added to it."></a>
 </p>
 
 <h1 align="center">Liquid Glass</h1>
@@ -7,9 +7,9 @@
 <p align="center">Real refraction for any website. One attribute, no dependencies.</p>
 
 <p align="center">
-  <b><a href="https://millkivey.github.io/liquid-glass/">Live demo</a></b>
+  <b><a href="https://duskyr.com/glass/">Live demo</a></b>
   &nbsp;·&nbsp;
-  <b><a href="https://millkivey.github.io/liquid-glass/learn/">How it’s made, step by step</a></b>
+  <b><a href="https://duskyr.com/glass/learn/">How it’s made, step by step</a></b>
   &nbsp;·&nbsp;
   <a href="README.ru.md">По-русски</a>
 </p>
@@ -83,7 +83,7 @@ Every number is a CSS variable:
 }
 ```
 
-The easiest way to find your numbers is to turn the knobs [in the demo](https://millkivey.github.io/liquid-glass/#settings) and copy what you like.
+The easiest way to find your numbers is to turn the knobs [in the demo](https://duskyr.com/glass/#settings) and copy what you like.
 
 | Variable | Default | |
 | --- | --- | --- |
@@ -92,11 +92,12 @@ The easiest way to find your numbers is to turn the knobs [in the demo](https://
 | `--glass-gap` | 10 | How far it floats above the page, px. More bends more at the rim. |
 | `--glass-ior` | 1.5 | Refractive index: 1 air, 1.33 water, 1.5 glass, 2.4 diamond. |
 | `--glass-profile` | `soft` | Shape of the edge: `round`, `soft`, `drop`, or `lip`, which is turned up like the rim of a saucer. |
-| `--glass-blur` | 0 | Frost, px. |
+| `--glass-blur` | 1 | Frost, px. 0 is perfectly clear. |
 | `--glass-saturate` | 1.5 | 1 leaves the colours as they are. |
 | `--glass-bright` | 1 | Above 1 the page looks brighter through the glass. |
 | `--glass-rainbow` | 0 | How far the colours part along the rim, px. |
 | `--glass-zoom` | 1 | Above 1 the whole pane magnifies. |
+| `--glass-scale` | 1 | Edge, thickness, frost, rainbow and light, all times this. For things that are drawn large. |
 | `--glass-light` | 0 | Where the lamp is, degrees clockwise from the top. |
 | `--glass-shine` | 0.2 | The thin bright line on the edge. |
 | `--glass-back` | 1 | How much of that light comes out on the far side. |
@@ -115,6 +116,7 @@ The drop in tabs, switches and sliders has the same variables under `--glass-dro
 | `--glass-drop-zoom` | 1.13 | How much larger the label under the drop gets. |
 | `--glass-drop-rainbow` | 1.1 | How far the colours part along its rim, px. |
 | `--glass-drop-rush` | 2.4 | How many times further at full speed. |
+| `--glass-drop-glint` | 0 | How bright the rainbow is that runs along its rim while it moves, 0 to 1. The knobs of switches and sliders have 1. |
 | `--glass-drop-grow` | 0.16 | What it gains on every side when it lifts, as a part of its height. |
 | `--glass-drop-wide` | 1.33 | How many times more than that at its ends. |
 | `--glass-drop-speed` | 16.6 | How quickly it flies to another place: 10 is slow, 30 is snappy. |
@@ -165,7 +167,7 @@ key.hide();                                // ends with the event glass:hidden
 key.show();                                // ends with the event glass:shown
 ```
 
-The element keeps its place in the layout all the while. Panes and buttons can do the same.
+The element keeps its place in the layout all the while. Panes, buttons and tab bars can do the same.
 
 ## Letters
 
@@ -235,7 +237,7 @@ People who ask their system for less motion get less motion, those who ask for l
 6. **Light.** A thin line where the rim faces the lamp, a second one on the far side, where the light comes out again, and a dark hairline around it all.
 7. **Movement.** Water would like to keep the speed it had a moment ago. Speeding up, the drop is pulled long and flat. Braking, it runs on into its own front and stands up, short and tall. At an even pace it is round again.
 
-[The lesson](https://millkivey.github.io/liquid-glass/learn/) goes through all of it, with something to pull and turn on every step. [minimal.html](docs/learn/minimal.html) is the whole effect in a hundred lines, without the library. Take it apart and build your own.
+[The lesson](https://duskyr.com/glass/learn/) goes through all of it, with something to pull and turn on every step. [minimal.html](docs/learn/minimal.html) is the whole effect in a hundred lines, without the library. Take it apart and build your own.
 
 Where to look in the code:
 
@@ -245,6 +247,7 @@ Where to look in the code:
 | [src/paint.js](src/paint.js) | The maps and the light. |
 | [src/lens.js](src/lens.js) | The SVG filter. |
 | [src/water.js](src/water.js) | How the drop moves and stretches. No DOM. |
+| [src/glint.js](src/glint.js) | The thin rainbow that runs round the knob of a slider. |
 | [src/mirror.js](src/mirror.js), [src/copy.js](src/copy.js) | The copy of the page for Safari and Firefox. |
 | [src/liquid.js](src/liquid.js), [src/beads.js](src/beads.js) | Letters that break into drops: the shader and the beads. |
 
@@ -255,6 +258,7 @@ npm install
 npm run dev      # the site, on http://localhost:4173/docs/
 npm run build    # src/ → dist/
 npm test
+node scripts/site.mjs ../site    # a copy of the site for a server of your own
 ```
 
 ## Licence

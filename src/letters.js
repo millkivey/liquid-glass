@@ -2,7 +2,7 @@
 // aloud. Its picture is turned into a height map, and that map bends and lights the page.
 import { Pane } from './pane.js';
 import { canvas, fieldBend, fieldTurn, fieldLight } from './paint.js';
-import { maskField, smooth } from './field.js';
+import { outlineField, smooth } from './field.js';
 import { config, make } from './base.js';
 
 // Letters are beads of water, not panes: one long curve from rim to rim, lit from the side.
@@ -14,6 +14,8 @@ const JOINED = /[֐-ࣿऀ-෿฀-໿က-႟יִ-﻿]/;
 /** Draws an element's text exactly where the browser has put it. */
 function drawText(el, x, left, top, k) {
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = document.createRange();
+  // a hair off the level: otherwise a browser moves the line to the nearest row of pixels
+  const put = (s, px, py) => { x.save(); x.translate(px, py); x.transform(1, 5e-4, 0, 1, 0, 0); x.fillText(s, 0, 0); x.restore(); };
   for (let n; (n = walk.nextNode());) {
     const host = n.parentElement; if (!n.data.trim() || host.closest('.lg-pane')) continue;
     const cs = getComputedStyle(host); if (cs.visibility === 'hidden') continue;
@@ -26,7 +28,7 @@ function drawText(el, x, left, top, k) {
       range.setStart(n, p.index); range.setEnd(n, p.index + p[0].length);
       const r = range.getBoundingClientRect(); if (!r.width) continue;
       const mid = (r.top + r.height / 2 - top) * k;
-      if (parts.source === '\\S+' && cs.direction === 'rtl') { x.direction = 'rtl'; x.textAlign = 'right'; x.fillText(p[0], (r.right - left) * k, mid + (up - down) / 2); } else x.fillText(p[0], (r.left - left) * k, mid + (up - down) / 2);
+      if (parts.source === '\\S+' && cs.direction === 'rtl') { x.direction = 'rtl'; x.textAlign = 'right'; put(p[0], (r.right - left) * k, mid + (up - down) / 2); } else put(p[0], (r.left - left) * k, mid + (up - down) / 2);
     }
   }
 }
@@ -34,8 +36,12 @@ function drawText(el, x, left, top, k) {
 export class Letters extends Pane {
   constructor(el, options = {}) {
     super(el, options);
-    document.fonts?.ready.then(() => this.refresh(true));
-    this.words = new MutationObserver((l) => { if (l.some((m) => !this.pane.contains(m.target))) { clearTimeout(this.soon); this.soon = setTimeout(() => this.refresh(true), 60); } });
+    const again = (ms) => { clearTimeout(this.soon); this.soon = setTimeout(() => !this.dead && this.refresh(true), ms); }, fonts = document.fonts;
+    // a font that arrives later, or the part of it that another language needs
+    this.font = (e) => { const own = getComputedStyle(el).fontFamily; if ((e.fontfaces || []).some((f) => own.includes(f.family.replace(/["']/g, '')))) again(0); };
+    fonts?.addEventListener?.('loadingdone', this.font);
+    if (fonts && fonts.status !== 'loaded') fonts.ready.then(() => again(0));
+    this.words = new MutationObserver((l) => { if (l.some((m) => !this.pane.contains(m.target))) again(60); });
     this.words.observe(el, { subtree: true, characterData: true, childList: true });
   }
   build() {
@@ -62,18 +68,19 @@ export class Letters extends Pane {
     for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3];
     // Water has no corners. Blurring the outline and cutting it again at one half is
     // surface tension for free: tips get round, inner corners fill up.
-    const round = (o.round ?? b.size * 0.022) * k;
-    if (round >= 1) {
-      const a = smooth(alpha, W, H, round), hard = Math.max(1, round * 0.9);
+    // (Three box blurs of radius `round` reach as far as one gaussian of that width.)
+    const wide = (o.round ?? b.size * 0.0235) * k, round = Math.sqrt(wide * wide + 0.25) - 0.5; let a = alpha;
+    if (round >= 0.4) {
+      a = smooth(alpha, W, H, round); const hard = Math.max(1, round * 0.9);
       for (let i = 0; i < a.length; i++) { alpha[i] = (a[i] - 127.5) * hard + 127.5; px[i * 4 + 3] = alpha[i]; }
       x.putImageData(img, 0, 0);
     }
-    const d = maskField(alpha, W, H); let deep = 0;
-    for (let i = 0; i < d.length; i++) { d[i] /= k; if (d[i] > deep) deep = d[i]; }
+    const far = outlineField(a, W, H), d = new Float32Array(far.length); let deep = 0;
+    for (let i = 0; i < d.length; i++) { const v = (far[i] /= k); if (v > 0) { d[i] = v; if (v > deep) deep = v; } }
     const opt = this.opt = { ...o, bezel: o.bezel > 0 ? Math.min(o.bezel, deep) : Math.max(2, deep) };
     // the raw distance has a crease along the spine of every stroke; a blur rounds it off
     const soft = smooth(d, W, H, Math.max(1, opt.bezel * 0.16 * k));
-    return (this.shapeOf = { c, d, soft, alpha, W, H, k });
+    return (this.shapeOf = { c, far, d, soft, alpha, W, H, k });
   }
 
   bend(b, o, dpr) {
@@ -99,5 +106,5 @@ export class Letters extends Pane {
   refresh(force) { const b = this.box(); if (!force && this.b && this.b.w === b.w && this.b.h === b.h && this.b.size === b.size && !this.touched) { this.o = this.resolve(); this.apply(this.o); return this; } this.touched = false; return super.refresh(true); }
   set(o) { this.touched = Object.keys(o || {}).some((k) => k !== 'amount'); return super.set(o); }
   frost(f) { return config.engine === 'live' ? f : { ...f, blur: 5 }; }
-  destroy() { this.words.disconnect(); clearTimeout(this.soon); this.el.classList.remove('lg-letters'); super.destroy(); }
+  destroy() { this.words.disconnect(); document.fonts?.removeEventListener?.('loadingdone', this.font); clearTimeout(this.soon); this.el.classList.remove('lg-letters'); super.destroy(); }
 }

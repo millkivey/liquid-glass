@@ -28,17 +28,20 @@ export function cutUp(depth, w, h, deep) {
     seeds.push(s); if (cells.has(key)) cells.get(key).push(s); else cells.set(key, [s]);
   }
   // the logarithm of the sum of all shares, on a coarse grid; on the way every bead learns how much glass it has
-  const every = Math.max(1, deep / 9), W = Math.max(2, Math.ceil(w / every)), H = Math.max(2, Math.ceil(h / every)), sx = w / W, sy = h / H, sum = new Float32Array(W * H), hits = [];
+  const every = Math.max(1, deep / 9), W = Math.max(2, Math.ceil(w / every)), H = Math.max(2, Math.ceil(h / every)), sx = w / W, sy = h / H, sum = new Float32Array(W * H), far = new Float64Array(seeds.length);
+  const hoods = new Map(), hood = (x, y) => { const key = Math.floor(y / edge) * across + Math.floor(x / edge); let l = hoods.get(key); if (!l) { l = []; near(x, y, (s) => l.push(s)); hoods.set(key, l); } return l; };
   for (let j = 0, n = 0; j < H; j++) {
+    const y = (j + 0.5) * sy; let list = null, until = -1;
     for (let i = 0; i < W; i++, n++) {
-      const x = (i + 0.5) * sx, y = (j + 0.5) * sy, d = depth(x, y); if (d < -deep * 2.6) continue;
+      const x = (i + 0.5) * sx, d = depth(x, y); if (d < -deep * 2.6) continue;
+      if (x >= until) { list = hood(x, y); until = (Math.floor(x / edge) + 1) * edge; }
+      const m = list.length; if (!m) continue;
       const c = Math.min(1, Math.max(0, d / deep)), own = soft * Math.max(0.3, Math.sqrt(c / (2 - c)));
-      let best = Infinity, all = 0; hits.length = 0;
-      near(x, y, (s) => { const q = (s.x - x) ** 2 + (s.y - y) ** 2; hits.push(s, q); if (q < best) best = q; });
-      if (best === Infinity) continue;
-      for (let k = 0; k < hits.length; k += 2) all += hits[k + 1] = Math.exp(-own * (hits[k + 1] - best));
+      let best = Infinity, all = 0;
+      for (let k = 0; k < m; k++) { const s = list[k], q = (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y); far[k] = q; if (q < best) best = q; }
+      for (let k = 0; k < m; k++) { const a = own * (far[k] - best); all += far[k] = a > 40 ? 0 : Math.exp(-a); }
       sum[n] = Math.log(all) - own * best;
-      if (d > 0) for (let k = 0; k < hits.length; k += 2) { const s = hits[k], share = hits[k + 1] / all; s.r += share * sx * sy; if (share > 0.03) s.reach = Math.max(s.reach, Math.hypot(s.x - x, s.y - y)); }
+      if (d > 0) for (let k = 0; k < m; k++) { const share = far[k] / all; if (share < 1e-6) continue; const s = list[k]; s.r += share * sx * sy; if (share > 0.03) s.reach = Math.max(s.reach, Math.hypot(s.x - x, s.y - y)); }
     }
   }
   for (const s of seeds) {

@@ -23,8 +23,8 @@ function print(from, to, ink) {
   const cs = getComputedStyle(from), s = to.style;
   if (!s) return;
   for (const p of KEEP) { const v = cs.getPropertyValue(p); if (v) s.setProperty(p, v); }
-  // whoever hides the glass hides the copy in it too, so what is visible anyway is not written down
-  if (cs.visibility === 'visible' && (!from.parentElement || getComputedStyle(from.parentElement).visibility === 'visible')) s.removeProperty('visibility');
+  // Whoever hides or shows the glass does the same to the copy in it, so only what differs from the parent is written down.
+  if (cs.visibility === (from.parentElement ? getComputedStyle(from.parentElement).visibility : 'visible')) s.removeProperty('visibility');
   for (const p of COLOURS) {
     const v = cs.getPropertyValue(p);
     if (v) s.setProperty(p, v === ink ? (p === 'color' ? 'inherit' : 'currentColor') : v);
@@ -60,6 +60,7 @@ export function pageOf(source) {
     if (!c.isConnected && i && !copy.contains(c)) return;                  // already thrown out with its parent
     if (i && (el.hasAttribute('data-glass') || el.classList.contains('lg-host'))) { c.replaceChildren(); c.removeAttribute('class'); print(el, c); c.style.visibility = 'hidden'; strip(c); return; }
     if (all || !i) print(el, c);
+    if (!i && getComputedStyle(el).visibility !== 'visible') c.style.visibility = 'hidden';      // the copy is going to stand somewhere else
     strip(c);
     if (tag === 'CANVAS') { try { c.getContext('2d').drawImage(el, 0, 0); } catch { /* tainted or webgl */ } }
     if (tag === 'VIDEO') { const still = make('lg-film', null, 'canvas'); still.style.cssText = c.style.cssText; c.replaceWith(still); films.push(el); }

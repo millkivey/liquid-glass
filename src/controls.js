@@ -2,13 +2,14 @@
 // forms, labels, keyboards and screen readers work without any help from here.
 import { Drop, cut } from './drop.js';
 import { addStyle } from './style.js';
-import { cssOptions, make, sourceOf, clean, listener, onSet } from './base.js';
+import { cssOptions, make, sourceOf, paneUnder, clean, listener, onSet } from './base.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const JUMP = 12;      // px: a held knob goes along with the hand, but over a longer step it flies
-// A knob is small, so it has a narrower rim than the drop of a tab bar, and it grows more. Little
-// lies under it, only the track, so its colours part further: that is where the glints come from.
-const knob = { bezel: 14, depth: 17, gap: 7, zoom: 1, grow: 0.32, wide: 1.1, rainbow: 2.4 };
+// A knob is small, so it has a narrower rim than the drop of a tab bar, and it grows more. The rim is round and looks far
+// inwards, up to the track: the colour of the track runs along the edge and thins out there. The rainbow comes only with
+// the movement, as a glint. Were the colours of the track to part, as they do in a tab bar, so thin a line would fall to pieces.
+const knob = { profile: 'soft', bezel: 6, depth: 16, gap: 13, zoom: 1, grow: 0.38, wide: 1, rainbow: 0, glint: 1, fine: 3, melt: 0.85 };
 
 class Control {
   constructor(el, options, drop, cls) {
@@ -32,19 +33,28 @@ class Control {
   frame(rect, k) {
     const { x0, x1, w } = this.g, f = clamp((this.drop.m.x.x - w / 2 - x0) / (x1 - x0 || 1), 0, 1);
     if (this.drop.space) {                                     // Safari, Firefox: bend a copy, hide the original under it
-      if (!this.copy) { this.drop.reflect(sourceOf(this.el, this.o.source)); this.copy = this.drop.space.appendChild(this.track.cloneNode(true)); this.drop.space.appendChild(this.drop.ghost); }
-      const t = this.track;
+      const up = k > 0.004, ask = !this.copy || (up && !this.up), t = this.track; this.up = up;
+      if (ask) this.soak();
+      if (!this.copy) { this.copy = this.drop.space.appendChild(t.cloneNode(true)); this.drop.space.appendChild(this.drop.ghost); }
       Object.assign(this.copy.style, { inset: 'auto', left: t.offsetLeft + 'px', top: t.offsetTop + 'px', width: t.offsetWidth + 'px', height: t.offsetHeight + 'px' });
       cut(t, k > 0.004 ? rect : null, t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight);
     }
     this.show(f); this.onshow?.(f);
     if (this.landing && this.drop.left < w * 0.12) { this.landing = false; if (!this.held) this.drop.lift(false); }
   }
+  /** Asked at every lift, because the page may have got another picture or another theme since. On a panel of glass the copy is tinted like the panel. */
+  soak() {
+    const source = sourceOf(this.el, this.o.source), p = source && paneUnder(this.el), { space } = this.drop;
+    this.drop.reflect(source, p ? `saturate(${p.o.saturate})` : '');
+    if (p && !this.wash) { this.wash = make('lg-wash lg-flood'); space.insertBefore(this.wash, this.copy || null); }
+    if (this.wash) Object.assign(this.wash.style, { display: p ? '' : 'none', background: p ? getComputedStyle(p.tint).backgroundColor : '', opacity: p?.tint.style.opacity || '' });
+  }
   sync(now) {
     const W = this.el.clientWidth, H = this.el.clientHeight;
     if (!W) return this;
-    this.g = this.measure(W, H);
+    this.g = this.measure(W, H, cssOptions(this.el).scale || 1);
     const { x0, x1, y, w, h } = this.g, x = x0 + (x1 - x0) * this.value();
+    if (Math.abs(h / 24 - this.drop.o.scale) > 0.02) this.drop.set({ scale: h / 24 });      // a larger knob is a thicker piece of glass
     this.drop.aim({ x, y, w, h }, h / 2, !!this.held && Math.abs(x - this.drop.goal) < JUMP);
     if (now) this.drop.jump();
     return this;
@@ -57,7 +67,7 @@ class Control {
 /** <label data-glass="switch"><input type="checkbox"></label> */
 export class Switch extends Control {
   constructor(el, options = {}) { super(el, options, { ...knob, speed: 21 }, 'lg-switch'); }
-  measure(W, H) { const h = H - 4, w = Math.round(h * 1.6); return { x0: 2, x1: W - 2 - w, y: 2, w, h }; }
+  measure(W, H) { const a = H / 14, h = H - a * 2, w = Math.round(h * 1.6); return { x0: a, x1: W - a - w, y: a, w, h }; }
   value() { const on = this.input.checked ? 1 : 0; return getComputedStyle(this.el).direction === 'rtl' ? 1 - on : on; }
   paint(fill, f) { fill.style.opacity = getComputedStyle(this.el).direction === 'rtl' ? 1 - f : f; }
   wire() {
@@ -95,8 +105,8 @@ export class Switch extends Control {
 
 /** <div data-glass="slider"><input type="range"></div> */
 export class Slider extends Control {
-  constructor(el, options = {}) { super(el, options, { ...knob, speed: 30 }, 'lg-slider'); }
-  measure(W, H) { const h = Math.min(24, H), w = Math.round(h * 1.6); return { x0: 0, x1: W - w, y: (H - h) / 2, w, h }; }
+  constructor(el, options = {}) { super(el, options, { ...knob, bezel: 8, depth: 18, gap: 14, speed: 30 }, 'lg-slider'); }
+  measure(W, H, scale) { const h = Math.min(24 * scale, H), w = Math.round(h * 1.6); return { x0: 0, x1: W - w, y: (H - h) / 2, w, h }; }
   value() {
     const i = this.input, a = +(i.min || 0), b = +(i.max || 100), f = b > a ? (i.value - a) / (b - a) : 0;
     return getComputedStyle(this.el).direction === 'rtl' ? 1 - f : f;

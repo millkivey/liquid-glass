@@ -9,20 +9,23 @@ const css = `
 .lg-host[data-lg-coming=text]{color:var(--lg-ink-c)!important}
 .lg-host[data-lg-busy]{transition-property:color,background-color,border-color,box-shadow,opacity!important}
 lg-layer{display:block;box-sizing:border-box;margin:0!important;padding:0!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;float:none!important}
-lg-layer,.lg-ink *,.lg-bent *{pointer-events:none!important}
+lg-layer,.lg-ink *,.lg-bent *,.lg-glint{pointer-events:none!important}
 .lg-pane,.lg-pane>*,.lg-drop>*{position:absolute;inset:0;border-radius:inherit}
 .lg-pane{z-index:-1}
 .lg-view{overflow:hidden}
+.lg-shaped{overflow:visible}
 .lg-tint::after,.lg-wash::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#fff;opacity:calc(var(--lg-more,0)*var(--lg-held,0))}
 .lg-light{border-style:solid;border-color:transparent;border-radius:0!important}
 .lg-bent{position:absolute;inset:0;transform:translate(0,0)}
 .lg-room{position:absolute;left:0;top:0;transform-origin:0 0}
 .lg-space{position:absolute;left:80px;top:80px}
 .lg-wash,.lg-ghost{position:absolute;left:0;top:0}
+.lg-flood{inset:-80px}
 .lg-ghost.lg-ghost{z-index:auto;box-shadow:none}
 
 .lg-drop,.lg-rest{position:absolute;left:0;top:0;transform-origin:50% 50%}
 .lg-drop{z-index:2;display:none}
+.lg-drop>.lg-glint{width:100%;height:100%}
 .lg-drop::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 1px 8px rgba(0,0,0,.15);opacity:var(--lg-up,0)}
 .lg-ink{position:absolute;inset:0;color:var(--lg-accent);border-radius:0}
 .lg-ink>*{scale:var(--lg-big,1)!important}
@@ -35,11 +38,12 @@ lg-layer,.lg-ink *,.lg-bent *{pointer-events:none!important}
 .lg-tabs[data-lg-live] [data-lg-item] *{transition:none!important}
 .lg-tabs[data-lg-live=done] [data-lg-on]{color:var(--lg-accent)!important}
 .lg-pill{background:var(--glass-pill,var(--lg-pill))}
+.lg-host[data-lg-coming]>.lg-pill{opacity:var(--lg-ink-o)}
 
 :where(.lg-switch,.lg-slider,.lg-scrubber){box-shadow:none;vertical-align:middle;-webkit-tap-highlight-color:transparent;--lg-on:var(--glass-accent,#34c759)}
-:where(.lg-switch){display:inline-block;width:64px;height:28px;border-radius:99px;cursor:pointer}
-:where(.lg-slider){display:block;height:28px;--lg-on:var(--glass-accent,#0a84ff)}
-:where(.lg-scrubber){display:block;height:28px;cursor:pointer;--lg-on:var(--glass-accent,currentColor)}
+:where(.lg-switch){display:inline-block;width:calc(64px*var(--glass-scale,1));height:calc(28px*var(--glass-scale,1));border-radius:99px;cursor:pointer}
+:where(.lg-slider){display:block;height:calc(28px*var(--glass-scale,1));--lg-on:var(--glass-accent,#0a84ff)}
+:where(.lg-scrubber){display:block;height:calc(28px*var(--glass-scale,1));cursor:pointer;--lg-on:var(--glass-accent,currentColor)}
 .lg-switch{touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .lg-scrubber{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .lg-scrubber input{pointer-events:none!important}
@@ -47,12 +51,12 @@ lg-layer,.lg-ink *,.lg-bent *{pointer-events:none!important}
 .lg-switch input{outline-color:transparent;transition:outline-color 1ms}
 .lg-switch input:checked{outline-color:#0001}
 .lg-slider input{touch-action:pan-y;cursor:pointer}
-.lg-slider input::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:28px}
-.lg-slider input::-moz-range-thumb{width:38px;height:28px;border:0}
+.lg-slider input::-webkit-slider-thumb{-webkit-appearance:none;width:calc(38px*var(--glass-scale,1));height:calc(28px*var(--glass-scale,1))}
+.lg-slider input::-moz-range-thumb{width:calc(38px*var(--glass-scale,1));height:calc(28px*var(--glass-scale,1));border:0}
 .lg-switch:has(:focus-visible),.lg-slider:has(:focus-visible),.lg-scrubber:not([data-lg-hand]):has(:focus-visible){outline:2px solid var(--lg-on);outline-offset:3px;border-radius:99px}
 .lg-track{position:absolute;border-radius:99px;background:var(--glass-track,rgba(120,120,128,.3))}
 .lg-switch .lg-track{inset:0}
-.lg-slider .lg-track{left:0;right:0;top:calc(50% - 3px);height:6px}
+.lg-slider .lg-track{left:0;right:0;top:calc(50% - 3px*var(--glass-scale,1));height:calc(6px*var(--glass-scale,1))}
 .lg-scrubber .lg-track{overflow:hidden;isolation:isolate;background:var(--glass-track,color-mix(in srgb,currentColor 24%,transparent))}
 .lg-fill{position:absolute;inset:0;border-radius:inherit;background:var(--lg-on)}
 .lg-knob{z-index:1;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.16),0 0 1px rgba(0,0,0,.2)}

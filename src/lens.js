@@ -2,6 +2,7 @@
 // One <filter> per pane of glass, all kept in a single invisible <svg>.
 
 import { config } from './base.js';
+import { MIDDLE, spanOf } from './paint.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 let store, count = 0;
@@ -39,18 +40,23 @@ export class Lens {
   size(w, h) { if (!this.boxed) { this.el.setAttribute('width', w); this.el.setAttribute('height', h); } }
 
   /**
-   * map: { url, scale, m }, box: w x h in CSS px, `pad` px of extra room on every side.
+   * map: { parts, scale, m }, box: w x h in CSS px, `pad` px of extra room on every side.
    * `turn`, a second map, says which way the rim runs; with it the colours part.
    * `blur` puts the frost inside the filter. Safari misplaces url() when it comes after
    * a blur() in the same list, so copies are blurred here and only live glass uses blur().
    * `melt` is a last blur that hides the single pixels; glass that magnifies needs a little more.
    */
   set(map, w, h, { turn = null, pad = 0, blur = null, melt = 0.4, on = null } = {}) {
-    this.map = map; this.turned = turn; this.pad = pad; this.pictures = [];
+    this.map = map; this.turned = turn; this.pad = pad; this.on = on; this.pictures = [];
     this.size(w + pad * 2, h + pad * 2);
     if (on) this.over(on, w, h);
     const kids = document.createDocumentFragment();
-    const picture = (m, result) => this.pictures.push([m, node('feImage', { href: m.url, x: pad - m.m - (on?.x || 0), y: pad - m.m - (on?.y || 0), width: w + m.m * 2, height: h + m.m * 2, preserveAspectRatio: 'none', result }, kids)]);
+    const picture = (m, result) => {
+      const names = m.parts.length > 1 ? m.parts.map((p, i) => result + i) : [result];
+      if (m.flat) { this.pictures.push([m, MIDDLE, node('feFlood', { 'flood-color': 'rgb(128,128,128)', result: result + '-' }, kids)]); names.unshift(result + '-'); }
+      m.parts.forEach((p, i) => this.pictures.push([m, p, node('feImage', { href: p.url, preserveAspectRatio: 'none', result: names[i + !!m.flat] }, kids)]));
+      if (names.length > 1) { const all = node('feMerge', { result }, kids); for (const n of names) node('feMergeNode', { in: n }, all); }
+    };
     const push = (from, by, result) => node('feDisplacementMap', { in: from, in2: by, xChannelSelector: 'R', yChannelSelector: 'G', ...(result && { result }) }, kids);
     picture(map, 'map');
     if (turn) picture(turn, 'turn');
@@ -64,8 +70,12 @@ export class Lens {
         if (i) node('feComposite', { in: i > 1 ? 's' + (i - 1) : 'c0', in2: 'c' + i, operator: 'arithmetic', k1: 0, k2: 1, k3: 1, k4: 0, result: 's' + i }, kids);
       });
     }
-    this.last = node('feGaussianBlur', { stdDeviation: melt }, kids);      // see the note on dithering in paint.js
-    this.el.replaceChildren(kids);
+    // See the note on dithering in paint.js. Across first, then down: for a small blur in both directions at once
+    // Chromium has a shader of its own, and the page stands still for a tenth of a second while that is built.
+    this.last = this.boxed ? [node('feGaussianBlur', { stdDeviation: melt }, kids)] : ['across', 'down'].map(() => node('feGaussianBlur', {}, kids));
+    this.melt(melt);
+    if (map.shaped) node('feComposite', { in2: 'map', operator: 'in' }, kids);      // the glass ends where its map does
+    this.lay(w, h); this.el.replaceChildren(kids);
     this.strength(1); this.part(0);
   }
 
@@ -75,11 +85,19 @@ export class Lens {
     for (const k in a) this.el.setAttribute(k, a[k]);
   }
 
+  /** Puts the maps, or the parts they are cut into, where they belong. */
+  lay(w, h) {
+    const { pad, on } = this;
+    for (const [m, p, el] of this.pictures) {
+      const [x, W] = spanOf(p.x, w, m.c, m.m), [y, H] = spanOf(p.y, h, m.c, m.m), a = { x: pad + x - (on?.x || 0), y: pad + y - (on?.y || 0), width: W, height: H };
+      for (const k in a) el.setAttribute(k, a[k]);
+    }
+  }
+
   /** Fits the maps it already has to another size. */
   stretch(w, h) {
     if (!this.pictures) return;
-    this.size(w + this.pad * 2, h + this.pad * 2);
-    for (const [m, el] of this.pictures) { el.setAttribute('width', w + m.m * 2); el.setAttribute('height', h + m.m * 2); }
+    this.size(w + this.pad * 2, h + this.pad * 2); this.lay(w, h);
   }
 
   /** 0 = flat window, 1 = the full bend. Cheap: no map is redrawn. */
@@ -89,6 +107,6 @@ export class Lens {
   part(px) { for (const [at, el] of this.taps) el.setAttribute('scale', (2 * px * at).toFixed(2)); }
 
   frost(blur) { this.fog?.setAttribute('stdDeviation', blur); }
-  melt(blur) { this.last.setAttribute('stdDeviation', blur); }
+  melt(blur) { this.last.forEach((e, i) => e.setAttribute('stdDeviation', this.boxed ? blur : i ? `0 ${blur}` : `${blur} 0`)); }
   destroy() { this.el.remove(); }
 }

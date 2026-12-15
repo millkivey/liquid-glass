@@ -10,7 +10,9 @@ function open(video) {
   const step = () => { all(); if (users.size && (frames || !video.paused)) next(); else running = false; };
   f.run = () => { if (!running && users.size && (frames || !video.paused)) { running = true; next(); } };
   for (const n of ['loadeddata', 'seeked', 'playing', 'resize', 'emptied']) video.addEventListener(n, () => { if (users.size) { all(); f.run(); } });
-  if (video.poster) { const p = new Image(); p.onload = () => { f.still = p; all(); }; p.src = video.poster; }
+  // before it starts there is its poster, which a page may also hang up later
+  const lend = () => { if (!video.poster) return; const p = new Image(); p.onload = () => { f.still = p; all(); }; p.src = video.poster; };
+  lend(); new MutationObserver(lend).observe(video, { attributes: true, attributeFilter: ['poster'] });
   films.set(video, f);
   return f;
 }
@@ -34,8 +36,11 @@ export function fitted(el, w, h, as = el) {
   return { x: at[0], y: at[1] ?? at[0], w: iw * kx, h: ih * ky };
 }
 
+/** What can be seen of a film right now: the film, or its poster. */
+export const shownOf = (video) => (video.readyState > 1 ? video : films.get(video)?.still);
+
 /** Draws the film into a canvas, where it would lie if its box were at x, y and w by h large (in canvas px). */
 export function shoot(video, pen, x, y, w, h) {
-  const what = video.readyState > 1 ? video : films.get(video)?.still, at = what && fitted(video, w, h, what);
+  const what = shownOf(video), at = what && fitted(video, w, h, what);
   if (at) pen.drawImage(what, x + at.x, y + at.y, at.w, at.h);
 }

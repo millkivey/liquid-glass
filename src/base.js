@@ -7,7 +7,7 @@ export function engineOf() {
 }
 export const config = { engine: engineOf(), source: null, speed: 1 };
 
-const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'bright', 'round', 'grow', 'wide', 'rush', 'speed', 'stretch', 'bar'];
+const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'scale', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'bright', 'round', 'grow', 'wide', 'rush', 'glint', 'speed', 'stretch', 'bar'];
 
 /** Options can also be written in CSS: --glass-blur: 6; --glass-depth: 40; ... `--glass-drop-*` are the drop's own. */
 export function cssOptions(el, prefix = '--glass-') {
@@ -40,6 +40,12 @@ export function rgba(colour) {
 }
 export const isDark = (colour) => { const [r, g, b] = rgba(colour); return (0.3 * r + 0.59 * g + 0.11 * b) / 255 < 0.55; };
 
+/**
+ * Under two thirds of a pixel nobody sees a blur. But Chromium has a shader of its own for such a small one, and
+ * building it holds up everything for a tenth of a second. So what grows out of nothing starts behind that.
+ */
+export const visible = (blur) => (blur * (window.devicePixelRatio || 1) < 0.7 ? 0 : blur);
+
 export function filterCss(o, url) {
   return `${o.blur > 0 ? `blur(${o.blur}px) ` : ''}${url ? url + ' ' : ''}saturate(${o.saturate})${(o.bright ?? 1) !== 1 ? ` brightness(${o.bright})` : ''}`;
 }
@@ -50,6 +56,7 @@ export function setBackdrop(el, value) {
 
 export function setLight(el, t) {
   el.style.inset = -t.out + 'px';
+  if (t.whole) { el.style.borderWidth = 0; el.style.background = `url(${t.url}) 0 0/100% 100% no-repeat`; return; }
   el.style.borderWidth = `${t.cy}px ${t.cx}px`;
   el.style.borderImage = `url(${t.url}) ${t.cy * t.dpr} ${t.cx * t.dpr} fill / ${t.cy}px ${t.cx}px / 0 stretch`;
 }
@@ -64,6 +71,10 @@ export function sourceOf(el, own) {
   }
   return s && document.querySelector(s) || null;
 }
+
+/** Every pane of glass by its element, and the one that an element lies on. */
+export const panes = new WeakMap();
+export function paneUnder(el) { for (let p = el.parentElement; p; p = p.parentElement) if (panes.has(p)) return panes.get(p); return null; }
 
 /** Where `item` lies inside `host`, in the host's own px even when the host is scaled. */
 export function rectIn(host, item) {

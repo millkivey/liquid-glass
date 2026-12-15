@@ -2,6 +2,7 @@ import { Rays } from './rays.js';
 import { paint, snippets } from './code.js';
 import { $, $$, ru, loose, copyButtons } from './ui.js';
 import { player } from './player.js';
+import { Hand, calm, quiet, soon, watch } from './alive.js';
 
 const { glass, config } = window.LiquidGlass;
 /* ---- the menu follows the page ---- */
@@ -17,13 +18,43 @@ addEventListener('scroll', () => requestAnimationFrame(spy), { passive: true });
 
 /* ---- things that can be picked up ---- */
 loose($('#lens'), $('.hero')); loose($('#slab'), $('#bench'));
-if (config.engine === 'live') $('#lens').style.zIndex = 1;        // glass over glass; a copy of the wallpaper would hide what is written there
+if (config.engine === 'live') {
+  $('#lens').style.zIndex = 1;                                    // glass over glass; a copy of the wallpaper would hide what is written there
+  // Chromium hands a bare film to a layer of the screen itself, only to take it back when glass comes over it. Each change is a stumble.
+  $$('video.wall').forEach((v) => { v.style.filter = 'brightness(1)'; });
+}
+
+/* ---- scenes: the glass forms when the reader arrives, and a hand shows what it can do until somebody takes over ---- */
+function scene(stage, names, show) {
+  if (calm.matches) return;
+  const list = () => names.flatMap((n) => $$(n, stage)).map((el) => glass.get(el)), hand = new Hand(stage);
+  stage.classList.add('dormant');
+  watch(stage, (here) => {
+    hand.stop();
+    if (!here) { list().forEach((g) => g.hide(true)); return; }
+    list().forEach((g) => g.hide(true)); stage.classList.remove('dormant'); list().forEach((g) => g.show());
+    if (show) hand.play(show);
+  });
+}
 
 /* ---- the letters ---- */
-// The page opens with the word still in drops; they run together into letters.
-const word = $('h1'); word.style.opacity = 0;
+// The page opens with the word still in drops; they run together into letters, and then something sweeps through them.
+const hero = $('.hero'), word = $('h1'), finger = new Hand(hero);
+const sweep = async (hand) => {
+  const two = word.offsetHeight > parseFloat(getComputedStyle(word).fontSize) * 1.9, off = () => hand.to([hero, 0, 1], 1, document.body);
+  hand.put([word, 1, 0.62]);
+  if (two) { await hand.to([word, 0.06, 0.5], 900, word); await hand.to([word, 0.95, 0.82], 900, word); } else await hand.to([word, 0.03, 0.56], 1150, word);
+  await off();
+};
+// Safari shows what a canvas got a picture later than everything else, so the word is let in only when its drops are there.
+const gather = (el) => { el.style.opacity = 0; glass.get(el)?.gather?.(); requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = ''; })); };
+word.style.opacity = 0;
 Promise.race([Promise.all([document.fonts.ready, $('#heroWall').decode().catch(() => {})]), new Promise((f) => setTimeout(f, 2500))])
-  .then(() => new Promise((f) => setTimeout(f, 120))).then(() => { glass.get(word)?.gather?.(); word.style.opacity = ''; });
+  .then(() => new Promise((f) => setTimeout(f, 120))).then(() => {
+    gather(word);
+    if (!calm.matches) { const bar = glass.get($('.walls')); bar.hide(true); setTimeout(() => bar.show(), 1250); }
+    if (!calm.matches) watch(hero, (here) => { if (here) finger.play(async (hand) => { await hand.wait(2300); if (!word.matches(':hover')) await sweep(hand); }); else finger.stop(); }, 0.6);
+  });
 
 /* ---- wallpaper ---- */
 const wall = $('#heroWall');
@@ -37,29 +68,79 @@ async function paper(img, name) {
   img.after(old); img.srcset = next.srcset; img.src = next.src;
   requestAnimationFrame(() => requestAnimationFrame(() => { old.style.opacity = 0; })); setTimeout(() => old.remove(), 560);
 }
-$('.walls').addEventListener('glass:change', (e) => paper(wall, e.detail.item.dataset.wall));
+$('.walls').addEventListener('glass:change', (e) => { hero.dataset.wall = e.detail.item.dataset.wall; paper(wall, hero.dataset.wall); });
 
-/* ---- one attribute ---- */
-const bar = $('#plain'), attr = $('#attr'), line = $('#line');
-attr.addEventListener('change', () => { line.classList.toggle('on', attr.checked); if (attr.checked) bar.setAttribute('data-glass', 'tabs'); else bar.removeAttribute('data-glass'); });
-bar.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) $$('a', bar).forEach((b) => b.classList.toggle('active', a === b)); });
+/* ---- the pond: the drop is carried along the bar ---- */
 document.addEventListener('click', (e) => { if (e.target.closest?.('.bar a')) e.preventDefault(); });
-new IntersectionObserver((l, o) => { if (!l[0].isIntersecting) return; o.disconnect(); setTimeout(() => { if (!attr.checked) attr.click(); }, 900); }, { threshold: 0.7 }).observe(bar.parentElement);
+soon(() => scene($('.pond'), ['.bar'], async (hand) => {
+  const tabs = $$('.bar a', $('.pond')), carry = async (from, over, to) => {
+    hand.down(tabs[from]); await hand.wait(280); await hand.to(tabs[over], 1250); await hand.wait(160); await hand.to(tabs[to], 850); await hand.wait(90); hand.up();
+  };
+  await hand.wait(1000);
+  if (!tabs[0].matches('.active')) { await hand.tap(tabs[0]); await hand.wait(1100); }
+  for (;;) { await carry(0, 3, 1); await hand.wait(3600); await carry(1, 3, 2); await hand.wait(3000); await hand.tap(tabs[0]); await hand.wait(3600); }
+}));
+
+/* ---- one attribute: it is typed, and the bar is glass ---- */
+const bar = $('#plain'), attr = $('#attr'), typed = $('#typed'), caret = $('#caret'), TEXT = ' data-glass="tabs"';
+let typing = 0;
+const pause = (ms) => new Promise((f) => setTimeout(f, ms));
+async function write(on) {
+  const id = ++typing, mine = () => id === typing, set = (n) => { typed.textContent = TEXT.slice(0, n); };
+  caret.classList.add('on');
+  if (!on) bar.removeAttribute('data-glass');
+  if (calm.matches) set(on ? TEXT.length : 0);
+  while (mine() && typed.textContent.length !== (on ? TEXT.length : 0)) {
+    const n = typed.textContent.length + (on ? 1 : -1); set(n);
+    await pause(on ? (' ="'.includes(TEXT[n - 1]) ? 75 : 50) : 16);
+  }
+  if (!mine()) return;
+  if (on) {
+    await pause(220); if (!mine()) return;
+    bar.style.setProperty('--glass-tint', 'rgb(250,251,253)'); bar.dataset.glass = 'tabs';      // first still white, then the white drains away
+    requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.removeProperty('--glass-tint'); glass.get(bar)?.refresh(); }));
+  }
+  caret.classList.remove('on');
+}
+attr.addEventListener('change', () => write(attr.checked));
+bar.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) $$('a', bar).forEach((b) => b.classList.toggle('active', a === b)); });
+watch(bar.parentElement, (here) => { if (here && !typing) { caret.classList.add('on'); setTimeout(() => { if (!typing) attr.click(); }, 800); } }, 0.75);
 
 /* ---- the film ---- */
-player($('#film'));
+soon(() => player($('#film')));
 
-/* ---- the room with everything in it ---- */
-const room = $('#room');
-const panes = () => $$('.card,.bar,.seg', room).map((el) => glass.get(el));
-$('#night').addEventListener('change', (e) => { room.classList.toggle('dark', e.target.checked); paper($('.wall', room), e.target.checked ? 'koi' : 'blossom'); panes().forEach((g) => g.refresh()); });
-$('#frost').addEventListener('change', (e) => { room.style.setProperty('--glass-blur', e.target.checked ? 7 : ''); panes().forEach((g) => g.refresh()); });
-$('#lamp').addEventListener('input', (e) => { $('.wall', room).style.filter = `brightness(${(+e.target.value).toFixed(3)})`; });
+/* ---- the room with everything in it, by day and by night ---- */
+const room = $('#room'), day = $('#day'), dusk = $('#dusk'), night = $('#night'), lamp = $('#lamp');
+const panes = () => $$('.card,.seg', room).map((el) => glass.get(el));
+let sunset = 0, toured = false;
+night.addEventListener('change', () => {
+  const on = night.checked; room.classList.toggle('dark', on); room.dataset.glassSource = on ? '#dusk' : '#day';
+  clearTimeout(sunset); (on ? dusk : day).want(true); sunset = setTimeout(() => (on ? day : dusk).want(false), 700);      // the other one rests once it cannot be seen
+  panes().forEach((g) => g.refresh());
+});
+$('#frost').addEventListener('change', (e) => { room.style.setProperty('--glass-blur', e.target.checked ? 9 : ''); panes().forEach((g) => g.refresh()); });
+lamp.addEventListener('input', () => { day.style.filter = dusk.style.filter = `brightness(${(+lamp.value).toFixed(3)})`; });
 $('#slow').addEventListener('change', (e) => { config.speed = e.target.checked ? 0.16 : 1; });
+soon(() => scene(room, ['.seg', '.card'], async (hand) => {
+  if (toured) return; toured = true;
+  await hand.wait(1100); await hand.tap($$('.seg button', room)[2]);
+  await hand.wait(1000); await hand.tap(night, night.parentElement);
+  await hand.wait(1100); hand.down(lamp); await hand.wait(180); await hand.slide(lamp, 0.5, 800); await hand.wait(60); await hand.slide(lamp, 1, 640); hand.up();
+}));
+
+/* ---- the end: the word comes together once more ---- */
+// Letters take a moment to make, and that moment is not to fall into somebody's scrolling. So they are made while the
+// first word lies still, or, for a reader in a hurry, shortly before they are needed.
+const last = $('#last'), ready = () => { if (!last.dataset.glass) { last.style.opacity = 0; last.dataset.glass = 'text'; } };
+new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); ready(); } }, { rootMargin: '60% 0px' }).observe(last);
+soon(() => setTimeout(() => quiet(ready), 3200));
+// The same goes for pictures: the browser gets them ready to be shown while nothing moves.
+if (!navigator.connection?.saveData) soon(() => setTimeout(() => quiet(() => $$('img[loading=lazy]').forEach((i) => { i.loading = 'eager'; })), 2400));
+watch($('#end'), (here) => { if (here) gather(last); else last.style.opacity = 0; }, 0.45);
 
 /* ---- settings ---- */
 const knobs = $('#knobs'), slab = $('#slab'), result = $('#result code');
-const start = { depth: 24, bezel: 21, ior: 1.5, profile: 'soft', blur: 0, rainbow: 0, zoom: 1, light: 0 };      // what the library begins with
+const start = { depth: 24, bezel: 21, ior: 1.5, profile: 'soft', blur: 1, rainbow: 0, zoom: 1, light: 0 };      // what the library begins with
 const state = { depth: 46, bezel: 44, ior: 1.5, profile: 'soft', blur: 0, rainbow: 1.5, zoom: 1, light: 340 };
 const units = { depth: 'px', bezel: 'px', blur: 'px', rainbow: 'px', light: '°' };
 glass(slab, { type: 'panel', gap: 22, shine: 0.9, glow: 0.3, side: 0.2, back: 0.8, saturate: 1.1, shade: 0.26, ...state });
@@ -72,7 +153,7 @@ function turn(name, value) {
 function tell() {
   for (const i of $$('input', knobs)) { const v = +i.value; i.closest('.knob').querySelector('output').textContent = i.name === 'zoom' ? `×${v.toFixed(2)}` : `${v} ${units[i.name]}`.replace(' °', '°'); }
   const css = Object.entries(state).filter(([k, v]) => start[k] !== v).map(([k, v]) => `--glass-${k}: ${v}`).join('; ');
-  result.innerHTML = paint(`<div data-glass style="${css}">…</div>`, 'html');
+  result.innerHTML = paint(`<div data-glass style="${css}">…</div>`, 'html').replace(/--glass-[^;"]+;?/g, '<span class="w">$&</span>');
 }
 knobs.addEventListener('input', (e) => { if (e.target.name) turn(e.target.name, +e.target.value); });
 knobs.addEventListener('glass:change', (e) => { const k = e.target.dataset.set, v = e.detail.item.value; turn(k, k === 'ior' ? +v : v); });

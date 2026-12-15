@@ -69,7 +69,6 @@ export class Mirror {
       draw(); return { end: watch(v, draw) };
     });
     next.style.cssText += ';position:absolute!important;right:auto!important;bottom:auto!important;margin:0!important;transform:none!important;pointer-events:none!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important';
-    if (this.look) next.style.filter = this.look;
     if (this.el) this.el.replaceWith(next); else this.frame.prepend(next);
     this.el = next; this.seen = null; this.sync();
   }
@@ -82,7 +81,7 @@ export class Mirror {
     const from = (a, size) => (size / 2 + (a - size / 2) * z) / k;                        // zoom: larger, around the middle of the frame
     const picture = /^(IMG|VIDEO|CANVAS)$/.test(this.source.tagName), q = picture ? z / k : 1;    // a picture is laid out at another size; a page would flow differently, so it is scaled
     const put = { width: (picture ? s.width : this.source.offsetWidth) * q, height: (picture ? s.height : this.source.offsetHeight) * q, left: from(s.left - f.left, f.width), top: from(s.top - f.top, f.height) };
-    if (!this.look) { const look = getComputedStyle(this.source).filter; if (look !== this.seen) this.el.style.filter = this.seen = look; }
+    const own = getComputedStyle(this.source).filter, look = `${own === 'none' ? '' : own} ${this.look}`.trim(); if (look !== this.seen) this.el.style.filter = this.seen = look;
     if (this.film) {                                          // only the part under the glass is drawn
       if (this.hidden) return;
       const c = this.el, d = Math.min(2, window.devicePixelRatio || 1), W = Math.round(this.frame.offsetWidth * d), H = Math.round(this.frame.offsetHeight * d);

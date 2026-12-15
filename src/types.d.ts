@@ -14,7 +14,7 @@ export interface GlassOptions {
   ior?: number;
   /** Shape of the edge. 'lip' is turned up like the rim of a saucer and looks outwards. Default 'soft'. */
   profile?: 'round' | 'soft' | 'drop' | 'lip';
-  /** Frost, px. Default 0. */
+  /** Frost, px. A little of it takes the crumbs out of a busy picture, 0 is perfectly clear. Default 1. */
   blur?: number;
   /** 1 leaves colours as they are. Default 1.5. */
   saturate?: number;
@@ -24,6 +24,8 @@ export interface GlassOptions {
   rainbow?: number;
   /** Above 1 the whole pane magnifies. Default 1. */
   zoom?: number;
+  /** Edge, thickness, frost, rainbow and light, all times this: for things that are drawn large. Default 1. */
+  scale?: number;
   /** Where the lamp is, degrees clockwise from the top. Default 0. */
   light?: number;
   /** The thin bright line on the edge, 0..1. */
@@ -58,6 +60,8 @@ export interface DropOptions extends Omit<GlassOptions, 'radius' | 'tint' | 'ton
   wide?: number;
   /** How much further the colours part at full speed. Default 2.4 times. */
   rush?: number;
+  /** 0..1, how bright the rainbow is that runs along the rim while it moves. Default 0, for the knobs of switches and sliders 1. */
+  glint?: number;
   /** How quickly it flies to another place: 10 slow, 30 snappy. Default 16.6. */
   speed?: number;
   /** How much it gives on the way: 0 is a stone, 1 is water. Default 1. */
@@ -65,7 +69,7 @@ export interface DropOptions extends Omit<GlassOptions, 'radius' | 'tint' | 'ton
 }
 
 export interface TextOptions extends GlassOptions {
-  /** How far corners are rounded off, px. */
+  /** How far corners are rounded off, px. By default about a fortieth of the height of the letters. */
   round?: number;
 }
 
@@ -109,6 +113,10 @@ export interface GlassTabs extends Glass<TabsOptions> {
   readonly on: number;
   /** Clicks an item, exactly as a user would. */
   select(index: number): this;
+  /** The bar forms out of the light and melts away, as a pane does. */
+  show(now?: boolean): this;
+  hide(now?: boolean): this;
+  readonly shown: boolean;
 }
 
 /**

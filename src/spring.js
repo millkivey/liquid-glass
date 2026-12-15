@@ -23,21 +23,22 @@ export class Spring {
   still(near = 0.05) { return Math.abs(this.x - this.to) < near && Math.abs(this.v) < near * 20; }
 }
 
-const running = new Set();
+const running = new Set(), asked = new Set();
 let frame = 0, last = 0;
 
 function tick(now) {
   const dt = (last ? Math.max(0.001, Math.min(0.05, (now - last) / 1000)) : 1 / 60) * config.speed;      // never zero: speeds are divided by it
   last = now; frame = 0;
-  running.forEach((task) => { if (!task.tick(dt)) running.delete(task); });
+  // it has come to rest, unless somebody asked for more while it was being drawn
+  running.forEach((task) => { asked.delete(task); if (!task.tick(dt) && !asked.has(task)) running.delete(task); });
   if (!running.size) last = 0; else if (!frame) frame = requestAnimationFrame(tick);      // a task may have asked for the next frame already
 }
 
 /** Calls task.tick(dt) every frame until it returns false. One loop for the whole page. */
 export function animate(task) {
-  running.add(task);
+  running.add(task); asked.add(task);
   if (!frame) frame = requestAnimationFrame(tick);
 }
-export const stop = (task) => running.delete(task);
+export const stop = (task) => { running.delete(task); asked.delete(task); };
 
 export const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

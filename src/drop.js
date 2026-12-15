@@ -5,6 +5,7 @@ import { boxBend, boxTurn, boxLight } from './paint.js';
 import { Lens } from './lens.js';
 import { Mirror } from './mirror.js';
 import { Spring, animate, stop, calm } from './spring.js';
+import { Glint } from './glint.js';
 import { Water } from './water.js';
 import { config, filterCss, make, setBackdrop, setLight } from './base.js';
 
@@ -16,11 +17,14 @@ export const dropDefaults = {
   blur: 0, saturate: 1,
   rainbow: 1.1,     // px the colours part along the rim while it is still
   rush: 2.4,        // times more than that at full speed
+  glint: 0,         // how bright the pieces of a rainbow are that run along the rim while it travels
   light: 0, shine: 0.26, glow: 0, rim: 1, shade: 0.27, back: 1, side: 0,
   grow: 0.16,       // how much it gains on every side when it lifts, as a part of its height
   wide: 1.33,       // and this many times more at its ends
   speed: 16.6,      // how quickly it flies to another place
   stretch: 1,       // how much it gives on the way: 0 for a stone, 1 for water
+  fine: 0, melt: 0, // px of map per px of glass, and the last blur in px of the screen: a rim that bends hard needs more of both
+  scale: 1,         // makes everything above that is in px larger
 };
 
 const STEP = 10, ROOM = 80, BLEED = 4;
@@ -44,7 +48,7 @@ export class Drop {
       this.ghost = make('lg-ghost');                          // the resting look again, for copies that cover it
       this.fit();
     }
-    this.shapes = new Map(); this.rush = 0;
+    this.shapes = new Map(); this.rush = this.gleam = 0;
     this.m = new Water(); this.w = new Spring(); this.h = new Spring(); this.up = new Spring();
     this.draw();
   }
@@ -82,18 +86,22 @@ export class Drop {
 
   tick(dt) {
     const { m, w, h, up, o } = this;
-    m.step(dt, o.speed, o.stretch);
+    m.step(dt, o.speed, o.stretch, o.scale);
     w.step(dt, o.speed, 1); h.step(dt, o.speed, 1);
     up.step(dt, 24, 1);
     // the faster it goes, the further its colours part
-    const v = Math.min(1, m.v / 700);
+    const v = Math.min(1, m.v / (700 * o.scale));
     this.rush += (v - this.rush) * (1 - Math.exp(-dt * (v > this.rush ? 22 : 7)));
-    const rest = m.still() && w.still() && h.still() && up.still(0.002) && (this.rush < 0.02 || !up.to);
-    if (rest) { m.jump(m.x.to, m.y.to); for (const s of [w, h, up]) s.jump(s.to); this.rush = 0; }
+    // the glints come with the movement, lifting off included, and stay a moment longer
+    const go = o.glint ? 1 - Math.exp(-(m.v + Math.abs(up.v) * 24 * o.scale) / (170 * o.scale)) : 0;
+    this.gleam += (go - this.gleam) * (1 - Math.exp(-dt * (go > this.gleam ? 20 : 5)));
+    const rest = m.still() && w.still() && h.still() && up.still(0.002) && ((this.rush < 0.02 && this.gleam < 0.01) || !up.to);
+    if (rest) { m.jump(m.x.to, m.y.to); for (const s of [w, h, up]) s.jump(s.to); this.rush = this.gleam = 0; }
     this.busy = !rest;
     this.draw();
-    if (rest) this.onrest?.();
-    return !rest;
+    if (rest && !up.still(0.002)) this.busy = true;           // while it was drawn it was told to lie down
+    else if (rest) this.onrest?.();
+    return this.busy;
   }
 
   /** What it gains on each side when it is up, px. */
@@ -109,13 +117,13 @@ export class Drop {
     const W = Math.ceil((w * z) / 2) * 2, H = Math.ceil((h * z) / 2) * 2, R = Math.min(radius * z, W / 2, H / 2), key = W + 'x' + H + 'x' + R.toFixed(1);
     let s = this.shapes.get(key);
     if (!s) {
-      const a = this.o, o = { ...a, bezel: Math.min(a.bezel * z, W / 2, H / 2), depth: a.depth * z, gap: a.gap * z }, lens = config.engine === 'none' ? null : new Lens(), k = Math.min(2, dpr());
+      const a = this.o, q = a.scale * z, o = { ...a, bezel: Math.min(a.bezel * q, W / 2, H / 2), depth: a.depth * q, gap: a.gap * q }, lens = config.engine === 'none' ? null : new Lens(), k = a.fine || Math.min(2, dpr());
       // a copy with see-through parts cannot be split into colours and put together again
-      const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, o.bezel * 0.5, k, BLEED) : null;
-      const map = boxBend(W, H, R, { ...o, zoom: 1 }, k, BLEED);
+      const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, o.bezel * 0.5, k, BLEED, !copy) : null;
+      const map = boxBend(W, H, R, { ...o, zoom: 1 }, k, BLEED, !copy);
       const pad = Math.ceil(map.out) + BLEED;                  // how far outside its outline the lens looks
-      lens?.set(map, W, H, { turn, pad, blur: copy && a.blur ? a.blur * z : null });
-      s = { W, H, R, lens, pad, light: boxLight(W / z, H / z, R / z, a, dpr()), z, key };
+      lens?.set(map, W, H, { turn, pad, blur: copy && a.blur ? a.blur * q : null, melt: Math.max(0.4, a.melt / dpr()) });
+      s = { W, H, R, lens, pad, shaped: map.shaped, light: boxLight(W / z, H / z, R / z, a, dpr(), true), z, key };
       this.shapes.set(key, s);
       if (this.shapes.size > 40) { const [old] = this.shapes.keys(); if (old !== this.now?.key) { this.shapes.get(old).lens?.destroy(); this.shapes.delete(old); } }
     }
@@ -141,14 +149,15 @@ export class Drop {
     if (this.now === s) return;
     this.now = s;
     Object.assign(this.el.style, { width: s.W + 'px', height: s.H + 'px', borderRadius: s.R + 'px' });
-    this.bent.style.inset = -s.pad + 'px';
+    this.bent.style.inset = -s.pad + 'px'; this.view.classList.toggle('lg-shaped', !!(s.lens && s.shaped));
     setLight(this.light, s.light);
     if (s.z !== 1) {                                          // the light is not filtered, so it keeps its own size
       const { out } = s.light;
       Object.assign(this.light.style, { right: 'auto', bottom: 'auto', left: -out * s.z + 'px', top: -out * s.z + 'px', width: s.W / s.z + out * 2 + 'px', height: s.H / s.z + out * 2 + 'px', transformOrigin: '0 0', transform: `scale(${s.z})` });
     }
+    if (this.o.glint) (this.glint ||= new Glint(this.el)).fit(s.W / s.z, s.H / s.z, s.R / s.z, this.o.scale, dpr());
     this.k = -1; this.hue = -1;
-    const f = filterCss(this.o, s.lens ? s.lens.url : '');
+    const f = filterCss({ ...this.o, blur: this.o.blur * this.o.scale }, s.lens ? s.lens.url : '');
     if (this.room) this.bent.style.filter = filterCss({ ...this.o, blur: 0 }, s.lens.url);
     else setBackdrop(this.bent, f);
   }
@@ -156,7 +165,7 @@ export class Drop {
   draw() {
     if (!this.placed) return;
     const { m, w, h, o } = this, up = Math.max(0, this.up.x), k = Math.min(1, up), g = this.gain;
-    const { x: cx, y: cy, w: ww, h: hh } = m.box(w.x + g.x * 2 * up, h.x + g.y * 2 * up);
+    const { x: cx, y: cy, w: ww, h: hh } = m.box(w.x + g.x * 2 * up, h.x + g.y * 2 * up, o.scale);
     this.use(this.lensFor(w.to, h.to, this.radius ?? 1e3, w.x));
     const s = this.now, sx = ww / s.W, sy = hh / s.H;
     const put = (e, W, H) => { e.style.transform = `translate(${(cx - W / 2).toFixed(2)}px,${(cy - H / 2).toFixed(2)}px) scale(${(ww / W).toFixed(4)},${(hh / H).toFixed(4)})`; };
@@ -171,8 +180,9 @@ export class Drop {
       this.light.style.opacity = k.toFixed(3);
       this.el.style.setProperty('--lg-up', k.toFixed(3));
       if (Math.abs(k - this.k) > 0.004 || (k === 1 && this.k !== 1)) { this.k = k; s.lens?.strength(k); }
-      const hue = o.rainbow * k * (1 + (o.rush - 1) * this.rush);
+      const hue = o.rainbow * o.scale * k * (1 + (o.rush - 1) * this.rush);
       if (Math.abs(hue - this.hue) > 0.04) { this.hue = hue; s.lens?.part(hue * s.z); }
+      this.glint?.draw(((m.x.x + m.y.x) * 0.4) / this.glint.rim + up * 0.12, o.glint * k * this.gleam);
       if (this.room) {                                        // undoes the drop's own move and stretch
         const r = this.room.style; r.left = (s.pad + s.W / 2 - (cx + ROOM) / sx).toFixed(3) + 'px'; r.top = (s.pad + s.H / 2 - (cy + ROOM) / sy).toFixed(3) + 'px';
         r.transform = `scale(${(1 / sx).toFixed(5)},${(1 / sy).toFixed(5)})`;
@@ -186,7 +196,7 @@ export class Drop {
   /** Safari and Firefox: a copy of the page under the drop, so it has something to bend. */
   reflect(source, look) {
     this.fit();
-    if (!this.space || (this.mirror?.source || null) === source) return;
+    if (!this.space || ((this.mirror?.source || null) === source && (!source || this.mirror.look === (look || '')))) return;
     this.mirror?.destroy(); this.mirror = source ? new Mirror(source, this.space, look) : null;
     this.ghost.style.display = source ? '' : 'none';
     this.forget(); this.draw(); this.mirror?.sync();

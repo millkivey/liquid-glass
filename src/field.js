@@ -16,63 +16,70 @@ export function boxField(x, y, w, h, r, out) {
   out.x = 0; out.y = sy; return r - qy;
 }
 
-const FAR = 1e12;
-
-/** Squared distance transform of one row (Felzenszwalb & Huttenlocher, 2012). */
-function edt1d(f, n, d, v, z) {
-  let k = 0; v[0] = 0; z[0] = -FAR; z[1] = FAR;
-  for (let q = 1; q < n; q++) {
-    let s;
-    do { const p = v[k]; s = (f[q] + q * q - f[p] - p * p) / (2 * (q - p)); } while (s <= z[k] && --k > -1);
-    k++; v[k] = q; z[k] = s; z[k + 1] = FAR;
-  }
-  k = 0;
-  for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const p = v[k]; d[q] = (q - p) * (q - p) + f[p]; }
-}
+const FAR = 1e12, HALF = 127.5;
 
 /**
- * Distance to the nearest empty pixel for a picture's alpha channel.
- * Partly covered pixels shift the answer by their coverage, so edges stay smooth.
+ * How far it is to the outline of a soft picture (0..255, the outline is where it crosses one half): above zero
+ * inside, below zero outside. First come the pixels along the outline, and the exact point where it runs past each
+ * of them. Then every pixel looks for the nearest of those points (Felzenszwalb & Huttenlocher, 2012). Counting in
+ * whole pixels would leave little steps in the light on the rim.
  */
-export function maskField(alpha, w, h) {
-  const n = Math.max(w, h), g = new Float64Array(w * h);
-  const f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n + 1), z = new Float64Array(n + 2);
-  for (let i = 0; i < g.length; i++) {
-    const a = alpha[i] / 255;
-    g[i] = a >= 1 ? FAR : a <= 0 ? 0 : Math.max(0, a - 0.5) ** 2;
+export function outlineField(a, w, h) {
+  const out = new Float32Array(w * h), near = new Int32Array(w * h).fill(-1), X = [], Y = [], nx = [], ny = [];
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    const v = a[i] - HALF, r = x < w - 1 ? a[i + 1] - HALF : v, l = x ? a[i - 1] - HALF : v, d = y < h - 1 ? a[i + w] - HALF : v, u = y ? a[i - w] - HALF : v, up = v > 0;
+    const R = r > 0 !== up, L = l > 0 !== up, D = d > 0 !== up, U = u > 0 !== up; if (!R && !L && !D && !U) continue;
+    const g = Math.hypot(r - l, d - u) || 1, gx = (r - l) / g, gy = (d - u) / g;
+    // between this pixel and its neighbour the picture crosses one half: that point is on the outline
+    const cross = (R || L) && (Math.abs(gx) >= Math.abs(gy) || !(D || U)) ? (R ? -v / (v - r) : v / (v - l)) * gx : (D ? -v / (v - d) : v / (v - u)) * gy;
+    near[i] = X.length; X.push(x - cross * gx); Y.push(y - cross * gy); nx.push(gx); ny.push(gy);
   }
-  for (let x = 0; x < w; x++) {
-    for (let y = 0; y < h; y++) f[y] = g[y * w + x];
-    edt1d(f, h, d, v, z);
-    for (let y = 0; y < h; y++) g[y * w + x] = d[y];
+  // down and up every column: the nearest of them in it
+  const pass = (i, from, y) => { const o = near[from], m = near[i]; if (o >= 0 && (m < 0 || Math.abs(Y[o] - y) < Math.abs(Y[m] - y))) near[i] = o; };
+  for (let y = 1, i = w; y < h; y++) for (let x = 0; x < w; x++, i++) pass(i, i - w, y);
+  for (let y = h - 2; y >= 0; y--) for (let x = 0, i = y * w; x < w; x++, i++) pass(i, i + w, y);
+  // and along every row: whose turn it is, and from where on
+  const f = new Float64Array(w), v = new Int32Array(w), z = new Float64Array(w + 1);
+  for (let y = 0, i = 0; y < h; y++) {
+    let k = -1;
+    for (let q = 0; q < w; q++) {
+      const o = near[y * w + q]; if (o < 0) continue;
+      const x = X[o], e = (Y[o] - y) ** 2; let s = -FAR, worse = false;
+      while (k >= 0) {
+        const p = X[v[k]], gap = x - p;
+        if (gap < 1e-3) { if (e >= f[k]) { worse = true; break; } k--; continue; }
+        s = (e + x * x - f[k] - p * p) / (2 * gap); if (s > z[k]) break; k--;
+      }
+      if (!worse) { v[++k] = o; f[k] = e; z[k] = k ? s : -FAR; z[k + 1] = FAR; }
+    }
+    for (let q = 0, j = 0; q < w; q++, i++) {
+      const up = a[i] > HALF ? 1 : -1; if (k < 0) { out[i] = up * (w + h); continue; }
+      while (z[j + 1] < q) j++;
+      // close by, the outline is a straight line; further away only its nearest point counts
+      const o = v[j], dx = q - X[o], dy = y - Y[o], far = Math.sqrt(dx * dx + dy * dy), t = Math.min(1, far / 2);
+      out[i] = (dx * nx[o] + dy * ny[o]) * (1 - t) + up * far * t;
+    }
   }
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) f[x] = g[y * w + x];
-    edt1d(f, w, d, v, z);
-    for (let x = 0; x < w; x++) g[y * w + x] = d[x];
-  }
-  const out = new Float32Array(w * h);
-  for (let i = 0; i < out.length; i++) out[i] = Math.sqrt(g[i]);
   return out;
 }
 
-/** Three box blurs, close enough to a gaussian. Rounds the ridge inside letters. */
+/** Three box blurs, close enough to a gaussian. The radius may be a fraction: a shape must not change with the size it is drawn at. */
 export function smooth(src, w, h, radius) {
   let a = Float32Array.from(src), b = new Float32Array(src.length);
-  const r = Math.max(1, Math.round(radius));
   for (let pass = 0; pass < 3; pass++) {
-    for (let y = 0; y < h; y++) run(a, b, y * w, 1, w, r);
-    for (let x = 0; x < w; x++) run(b, a, x, w, h, r);
+    for (let y = 0; y < h; y++) run(a, b, y * w, 1, w, radius);
+    for (let x = 0; x < w; x++) run(b, a, x, w, h, radius);
   }
   return a;
 }
 
-function run(src, dst, at, step, n, r) {
-  const k = 1 / (2 * r + 1);
+function run(src, dst, at, step, n, radius) {
+  const r = Math.floor(radius), part = radius - r, k = 1 / (2 * radius + 1), end = n - 1;
   let sum = 0;
-  for (let i = -r; i <= r; i++) sum += src[at + Math.min(n - 1, Math.max(0, i)) * step];
+  for (let i = -r; i <= r; i++) sum += src[at + Math.min(end, Math.max(0, i)) * step];
   for (let i = 0; i < n; i++) {
-    dst[at + i * step] = sum * k;
-    sum += src[at + Math.min(n - 1, i + r + 1) * step] - src[at + Math.max(0, i - r) * step];
+    const next = src[at + Math.min(end, i + r + 1) * step];
+    dst[at + i * step] = (sum + part * (next + src[at + Math.max(0, i - r - 1) * step])) * k;
+    sum += next - src[at + Math.max(0, i - r) * step];
   }
 }

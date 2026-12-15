@@ -14,9 +14,11 @@ export class Clear extends Button {
 
   thin([r, g, b, a]) { return `rgba(${r},${g},${b},${Math.min(a, 0.06)})`; }
   paint() { this.solid = false; Pane.prototype.paint.call(this); }
+  // Everything follows from its size, so `scale` has nothing left to do here.
+  get grows() { return []; }
   looks() {
     const s = Math.min(this.pane.offsetWidth, this.pane.offsetHeight) || 60;
-    return { profile: 'soft', bezel: s * 0.3, depth: s * 0.5, gap: s * 0.16, blur: s * 0.026, saturate: 1.3, rainbow: 0.7, shine: 0.46, side: 0.5, back: 1, light: 325, rim: 0.8, shade: 0.12, glow: 0 };
+    return { profile: 'soft', bezel: s * 0.24, depth: s * 0.3, gap: s * 0.08, blur: Math.max(1, s * 0.015), saturate: 1.1, bright: 1.25, rainbow: 0.7, shine: 0.42, side: 0.3, back: 1, light: 325, rim: 0.9, shade: 0.1, glow: 0 };
   }
   destroy() { this.el.classList.remove('lg-clear'); super.destroy(); }
 }

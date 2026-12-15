@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { profiles, slopeAt, bendAt, bendTable } from '../src/optics.js';
-import { boxField, maskField, smooth } from '../src/field.js';
+import { boxField, outlineField, smooth } from '../src/field.js';
 import { Spring } from '../src/spring.js';
 
 const o = { bezel: 20, depth: 26, gap: 14, ior: 1.5, profile: 'soft' };
@@ -50,13 +50,26 @@ test('distance to a rounded box', () => {
   assert.ok(n.x > 0 && n.y > 0 && Math.abs(Math.hypot(n.x, n.y) - 1) < 1e-9);
 });
 
-test('distance inside any mask matches the box formula', () => {
+test('distance to the outline of any picture: exact to a fraction of a pixel, inside and outside', () => {
+  const w = 160, h = 120, f = (x, y) => { const r = Math.hypot(x - 80.3, y - 60.7); return Math.min(r - 30, 57 - r); }, shape = (hard) => Float32Array.from({ length: w * h }, (_, i) => 255 * Math.max(0, Math.min(1, f(i % w, (i / w) | 0) * hard + 0.5)));
+  for (const [soft, mean, most] of [[1, 0.06, 0.4], [0.2, 0.06, 0.4], [1e3, 0.25, 0.8]]) {                // a crisp one, a blurred one, and one without any half tones
+    const g = outlineField(shape(soft), w, h); let sum = 0, n = 0;
+    for (let i = 0; i < g.length; i++) { const d = f(i % w, (i / w) | 0); if (d > -14) { const e = Math.abs(g[i] - d); assert.ok(e < most, `${soft}: ${d} px from the rim, off by ${e}`); sum += e; n++; } }
+    assert.ok(sum / n < mean, `${soft}: ${sum / n}`);
+  }
+  assert.ok([...outlineField(new Uint8ClampedArray(100), 10, 10)].every((v) => v < -10));                 // nothing there
+});
+
+test('distance inside a box matches the box formula, and a blur only moves height about', () => {
   const w = 60, h = 40, m = new Uint8ClampedArray(w * h);
   for (let y = 5; y < 35; y++) for (let x = 5; x < 55; x++) m[y * w + x] = 255;
-  const d = maskField(m, w, h);
-  assert.equal(d[20 * w + 5], 1); assert.equal(d[20 * w + 9], 5); assert.equal(d[20 * w + 30], 15); assert.equal(d[0], 0);
-  const s = smooth(d, w, h, 3); let a = 0, b = 0; for (let i = 0; i < d.length; i++) { a += d[i]; b += s[i]; }
-  assert.ok(Math.abs(a - b) / a < 0.01);                                          // a blur moves height, it does not lose it
+  const d = outlineField(m, w, h).map((v) => Math.max(0, v));
+  assert.equal(d[20 * w + 5], 0.5); assert.equal(d[20 * w + 9], 4.5); assert.equal(d[20 * w + 30], 14.5); assert.equal(d[0], 0);
+  const spread = (s) => { let a = 0, v = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { a += s[y * w + x]; v += s[y * w + x] * (x - 29.5) ** 2; } return [a, v / a]; }, [was, wide] = spread(d); let last = wide;
+  for (const r of [1, 1.5, 2, 2.4, 3]) {
+    const [now, v] = spread(smooth(d, w, h, r)); assert.ok(Math.abs(now - was) / was < 0.01);             // a blur moves height, it does not lose it
+    assert.ok(v > last + 0.3, `${r}`); last = v;                                                          // half a pixel more is half a pixel more
+  }
 });
 
 test('a spring does not care about the frame rate', () => {
