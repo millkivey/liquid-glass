@@ -327,7 +327,8 @@ knob('#m-scale', (v, i) => { const { lens } = glass(movePane, { amount: v }); sc
     copy.style.cssText = `position:absolute;max-width:none;object-fit:cover;width:${s.width}px;height:${s.height}px;left:${s.left - p.left + off}px;top:${s.top - p.top}px`;
   };
   const build = () => {
-    const w = pane.offsetWidth, h = pane.offsetHeight, m = makeMap(w, h, Math.min(82, h / 2 - 1), { edge: 48, thick: 56, gap: 24, index: 1.5 });
+    const w = pane.offsetWidth, h = pane.offsetHeight; if (!w) return;       // a window that is folded away has no size
+    const m = makeMap(w, h, Math.min(82, h / 2 - 1), { edge: 48, thick: 56, gap: 24, index: 1.5 });
     svg.innerHTML = `<filter id="carry-bend" x="0" y="0" width="1" height="1" filterUnits="objectBoundingBox" color-interpolation-filters="sRGB"><feImage href="${m.canvas.toDataURL()}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="${(2 * m.most).toFixed(1)}" xChannelSelector="R" yChannelSelector="G" result="moved"/><feGaussianBlur in="moved" stdDeviation="0.4"/></filter>`;
     bent.style.filter = 'url(#carry-bend)'; put();
   };
