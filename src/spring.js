@@ -27,10 +27,10 @@ const running = new Set();
 let frame = 0, last = 0;
 
 function tick(now) {
-  const dt = (last ? Math.min(0.05, (now - last) / 1000) : 1 / 60) * config.speed;
+  const dt = (last ? Math.max(0.001, Math.min(0.05, (now - last) / 1000)) : 1 / 60) * config.speed;      // never zero: speeds are divided by it
   last = now; frame = 0;
   running.forEach((task) => { if (!task.tick(dt)) running.delete(task); });
-  if (running.size) frame = requestAnimationFrame(tick); else last = 0;
+  if (!running.size) last = 0; else if (!frame) frame = requestAnimationFrame(tick);      // a task may have asked for the next frame already
 }
 
 /** Calls task.tick(dt) every frame until it returns false. One loop for the whole page. */

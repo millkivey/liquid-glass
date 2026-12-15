@@ -1025,14 +1025,14 @@ var running = /* @__PURE__ */ new Set();
 var frame = 0;
 var last = 0;
 function tick(now) {
-  const dt = (last ? Math.min(0.05, (now - last) / 1e3) : 1 / 60) * config.speed;
+  const dt = (last ? Math.max(1e-3, Math.min(0.05, (now - last) / 1e3)) : 1 / 60) * config.speed;
   last = now;
   frame = 0;
   running.forEach((task) => {
     if (!task.tick(dt)) running.delete(task);
   });
-  if (running.size) frame = requestAnimationFrame(tick);
-  else last = 0;
+  if (!running.size) last = 0;
+  else if (!frame) frame = requestAnimationFrame(tick);
 }
 function animate(task) {
   running.add(task);
@@ -1745,7 +1745,7 @@ var Tabs = class {
 
 // src/controls.js
 var clamp2 = (v, a, b) => Math.max(a, Math.min(b, v));
-var knob = { bezel: 14, depth: 17, gap: 7, zoom: 1, grow: 0.32, wide: 1.1, rainbow: 1.1 };
+var knob = { bezel: 14, depth: 17, gap: 7, zoom: 1, grow: 0.32, wide: 1.1, rainbow: 2.4 };
 var Control = class {
   constructor(el, options, drop, cls) {
     var _a;
@@ -1814,6 +1814,7 @@ var Control = class {
     return this.sync(true);
   }
   destroy() {
+    this.dead = true;
     this.off.forEach((f) => f());
     this.size.disconnect();
     this.drop.destroy();
@@ -2873,8 +2874,8 @@ function glass(target, options = {}) {
   if (typeof document === "undefined") return null;
   const list = typeof target === "string" ? [...document.querySelectorAll(target)] : target instanceof Element ? [target] : [...target || []];
   const out = list.map((el) => {
-    const { type = el.dataset.glass || "panel", ...o } = options, old = made.get(el);
-    if (old && !old.dead) return old.set(o);
+    const { type = el.dataset.glass || "panel", ...o } = options, old = glass.get(el);
+    if (old) return old.set(o);
     const Kind = kinds[type];
     if (!Kind) throw new Error(`liquid-glass: unknown type "${type}"`);
     const it = new Kind(el, o);
@@ -2883,16 +2884,19 @@ function glass(target, options = {}) {
   });
   return list.length === 1 ? out[0] : out;
 }
-glass.get = (el) => made.get(el) || null;
+glass.get = (el) => {
+  const it = made.get(el);
+  return it && !it.dead ? it : null;
+};
 glass.remove = (el) => {
   var _a;
-  (_a = made.get(el)) == null ? void 0 : _a.destroy();
+  (_a = glass.get(el)) == null ? void 0 : _a.destroy();
   made.delete(el);
 };
 var all = (n) => n.nodeType === 1 ? [n, ...n.querySelectorAll("[data-glass]")].filter((e) => !e.closest(".lg-space,.lg-bent")) : [];
 function auto(root = document) {
   const add = (e) => {
-    if (e.hasAttribute("data-glass") && !made.has(e)) glass(e);
+    if (e.hasAttribute("data-glass") && !glass.get(e)) glass(e);
   };
   const drop = (e) => {
     if (made.has(e) && !e.isConnected) glass.remove(e);

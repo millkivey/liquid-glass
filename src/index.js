@@ -19,8 +19,8 @@ export function glass(target, options = {}) {
   if (typeof document === 'undefined') return null;
   const list = typeof target === 'string' ? [...document.querySelectorAll(target)] : target instanceof Element ? [target] : [...(target || [])];
   const out = list.map((el) => {
-    const { type = el.dataset.glass || 'panel', ...o } = options, old = made.get(el);
-    if (old && !old.dead) return old.set(o);
+    const { type = el.dataset.glass || 'panel', ...o } = options, old = glass.get(el);
+    if (old) return old.set(o);
     const Kind = kinds[type];
     if (!Kind) throw new Error(`liquid-glass: unknown type "${type}"`);
     const it = new Kind(el, o);
@@ -31,16 +31,16 @@ export function glass(target, options = {}) {
 }
 
 /** The controller of an element, if it has one. */
-glass.get = (el) => made.get(el) || null;
+glass.get = (el) => { const it = made.get(el); return it && !it.dead ? it : null; };
 
 /** Takes the glass off and leaves the element as it was. */
-glass.remove = (el) => { made.get(el)?.destroy(); made.delete(el); };
+glass.remove = (el) => { glass.get(el)?.destroy(); made.delete(el); };
 
 const all = (n) => (n.nodeType === 1 ? [n, ...n.querySelectorAll('[data-glass]')].filter((e) => !e.closest('.lg-space,.lg-bent')) : []);
 
 /** Turns every [data-glass] on the page into glass, now and whenever the attribute comes, goes or changes. */
 export function auto(root = document) {
-  const add = (e) => { if (e.hasAttribute('data-glass') && !made.has(e)) glass(e); };
+  const add = (e) => { if (e.hasAttribute('data-glass') && !glass.get(e)) glass(e); };
   const drop = (e) => { if (made.has(e) && !e.isConnected) glass.remove(e); };
   const top = root === document ? document.documentElement : root;
   all(top).forEach(add);

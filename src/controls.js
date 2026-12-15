@@ -5,8 +5,9 @@ import { addStyle } from './style.js';
 import { cssOptions, make, sourceOf, clean } from './base.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-// a knob is small, so it has a narrower rim than the drop of a tab bar, and it grows more
-const knob = { bezel: 14, depth: 17, gap: 7, zoom: 1, grow: 0.32, wide: 1.1, rainbow: 1.1 };
+// A knob is small, so it has a narrower rim than the drop of a tab bar, and it grows more. Little
+// lies under it, only the track, so its colours part further: that is where the glints come from.
+const knob = { bezel: 14, depth: 17, gap: 7, zoom: 1, grow: 0.32, wide: 1.1, rainbow: 2.4 };
 
 class Control {
   constructor(el, options, drop, cls) {
@@ -49,7 +50,7 @@ class Control {
   }
   refresh() { return this.sync(); }
   set({ drop, ...o } = {}) { Object.assign(this.o, clean(o)); if (drop) this.drop.set(drop); return this.sync(true); }
-  destroy() { this.off.forEach((f) => f()); this.size.disconnect(); this.drop.destroy(); this.track.remove(); this.el.classList.remove('lg-host', 'lg-switch', 'lg-slider'); }
+  destroy() { this.dead = true; this.off.forEach((f) => f()); this.size.disconnect(); this.drop.destroy(); this.track.remove(); this.el.classList.remove('lg-host', 'lg-switch', 'lg-slider'); }
 }
 
 /** <label data-glass="switch"><input type="checkbox"></label> */
