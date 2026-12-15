@@ -54,6 +54,12 @@ test('the screen may be slow or fast, the drop does the same', () => {
   a.forEach((p, i) => { const q = b[i * 2 + 1]; close(p.w, q.w, 4, `width in frame ${i}`); close(p.h, q.h, 6, `height in frame ${i}`); });
 });
 
+test('a wide drop gives as many px as a small one', () => {
+  const w = new Water(); w.jump(0, 0); for (let i = 1; i <= 9; i++) { w.aim(i * 15, 0, true); w.step(1 / 60, SPEED); }
+  const small = w.box(130, 60).w - 130, wide = w.box(400, 60).w - 400;
+  assert.ok(small > 15); close(wide, small, 1e-9);
+});
+
 test('without stretch it is a stone', () => {
   for (const b of carry((t) => [Math.min(t, 0.3) * 900, 0], 0.6, 60, 0)) { close(b.w, 100, 1e-9); close(b.h, 100, 1e-9); }
 });

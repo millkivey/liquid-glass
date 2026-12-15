@@ -70,6 +70,7 @@ export class Drop {
     this.placed = true;
     this.m.jump(this.m.x.to, this.m.y.to); this.w.jump(this.w.to); this.h.jump(this.h.to);
     if (calm()) this.up.jump(0);
+    this.busy = false;
     this.draw();
   }
   lift(on) { this.up.to = on && !calm() ? 1 : 0; animate(this); }
@@ -89,6 +90,7 @@ export class Drop {
     this.rush += (v - this.rush) * (1 - Math.exp(-dt * (v > this.rush ? 22 : 7)));
     const rest = m.still() && w.still() && h.still() && up.still(0.002) && (this.rush < 0.02 || !up.to);
     if (rest) { m.jump(m.x.to, m.y.to); for (const s of [w, h, up]) s.jump(s.to); this.rush = 0; }
+    this.busy = !rest;
     this.draw();
     if (rest) this.onrest?.();
     return !rest;
@@ -160,7 +162,8 @@ export class Drop {
     const put = (e, W, H) => { e.style.transform = `translate(${(cx - W / 2).toFixed(2)}px,${(cy - H / 2).toFixed(2)}px) scale(${(ww / W).toFixed(4)},${(hh / H).toFixed(4)})`; };
     put(this.el, s.W, s.H); put(this.rest, w.to, h.to);
     if (this.lying !== s.key + this.radius) { this.lying = s.key + this.radius; Object.assign(this.rest.style, { width: w.to + 'px', height: h.to + 'px', borderRadius: (this.radius ?? 1e3) + 'px' }); }
-    const seen = k > 0.004;
+    // `holds`: the labels are printed inside the copy, so it stays until the drop has come to rest
+    const seen = k > 0.004 || !!(this.holds && this.busy);
     const woke = seen && !this.seen;
     if (seen !== this.seen) { this.seen = seen; this.el.style.display = seen ? 'block' : 'none'; }
     this.rest.style.opacity = (1 - k).toFixed(3);

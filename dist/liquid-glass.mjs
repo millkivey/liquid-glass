@@ -1362,8 +1362,10 @@ var water = {
   // its front stays with the hand and its tail trails: 1 for exactly that
   land: 0.875,
   // on its own it overshoots a little: 1 for not at all
-  keep: 0.5
+  keep: 0.5,
   // how much of the hand's speed it has when it is thrown
+  size: 130
+  // px; a larger drop gives no more than one of this size
 };
 var ease = (dt, time) => 1 - Math.exp(-dt / time);
 var Water = class {
@@ -1430,7 +1432,7 @@ var Water = class {
   }
   /** What it fills now if it is w x h at rest. x and y are its middle. */
   box(w, h) {
-    const W = w * (1 + this.ex.x), H = h * (1 + this.ey.x), d = water.tail / 2;
+    const W = w + this.ex.x * Math.min(w, water.size), H = h + this.ey.x * Math.min(h, water.size), d = water.tail / 2;
     return { x: this.x.x - this.wx * (W - w) * d, y: this.y.x - this.wy * (H - h) * d, w: W, h: H };
   }
   still() {
@@ -1526,6 +1528,7 @@ var Drop = class {
     this.w.jump(this.w.to);
     this.h.jump(this.h.to);
     if (calm()) this.up.jump(0);
+    this.busy = false;
     this.draw();
   }
   lift(on) {
@@ -1559,6 +1562,7 @@ var Drop = class {
       for (const s of [w, h, up]) s.jump(s.to);
       this.rush = 0;
     }
+    this.busy = !rest;
     this.draw();
     if (rest) (_a = this.onrest) == null ? void 0 : _a.call(this);
     return !rest;
@@ -1645,7 +1649,7 @@ var Drop = class {
       this.lying = s.key + this.radius;
       Object.assign(this.rest.style, { width: w.to + "px", height: h.to + "px", borderRadius: (this.radius ?? 1e3) + "px" });
     }
-    const seen = k > 4e-3;
+    const seen = k > 4e-3 || !!(this.holds && this.busy);
     const woke = seen && !this.seen;
     if (seen !== this.seen) {
       this.seen = seen;
@@ -1781,6 +1785,7 @@ var Tabs = class {
     this.drop = new Drop(el, { ...cssOptions(el, "--glass-drop-"), ...this.own }, (rect, k) => this.frame(rect, k));
     this.drop.rest.classList.add("lg-pill");
     (_a = this.drop.ghost) == null ? void 0 : _a.classList.add("lg-pill");
+    this.drop.holds = !!this.drop.space;
     this.drop.onrest = () => {
       var _a2;
       if (!((_a2 = this.p) == null ? void 0 : _a2.on) && !this.drop.lifted) this.settle();

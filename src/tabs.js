@@ -49,6 +49,7 @@ export class Tabs {
     this.give = this.bar ? new Give(this) : null;
     this.drop = new Drop(el, { ...cssOptions(el, '--glass-drop-'), ...this.own }, (rect, k) => this.frame(rect, k));
     this.drop.rest.classList.add('lg-pill'); this.drop.ghost?.classList.add('lg-pill');
+    this.drop.holds = !!this.drop.space;
     this.drop.onrest = () => { if (!this.p?.on && !this.drop.lifted) this.settle(); };
     this.wire();
     this.read(); this.go(this.marked(), true);

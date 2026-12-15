@@ -17,6 +17,7 @@ export const water = {
   tail: 1.2,                    // its front stays with the hand and its tail trails: 1 for exactly that
   land: 0.875,                  // on its own it overshoots a little: 1 for not at all
   keep: 0.5,                    // how much of the hand's speed it has when it is thrown
+  size: 130,                    // px; a larger drop gives no more than one of this size
 };
 
 const ease = (dt, time) => 1 - Math.exp(-dt / time);
@@ -60,7 +61,7 @@ export class Water {
 
   /** What it fills now if it is w x h at rest. x and y are its middle. */
   box(w, h) {
-    const W = w * (1 + this.ex.x), H = h * (1 + this.ey.x), d = water.tail / 2;
+    const W = w + this.ex.x * Math.min(w, water.size), H = h + this.ey.x * Math.min(h, water.size), d = water.tail / 2;
     return { x: this.x.x - this.wx * (W - w) * d, y: this.y.x - this.wy * (H - h) * d, w: W, h: H };
   }
 
