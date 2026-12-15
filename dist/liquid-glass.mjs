@@ -830,7 +830,7 @@ var Mirror = class {
   take(it) {
     const f = this.frame.getBoundingClientRect(), z = this.zoom;
     let c = this.over.get(it);
-    if (!f.width || !it.near(f)) {
+    if (!f.width || !it.covers(f)) {
       if (c) c.style.display = "none";
       return;
     }
@@ -3313,7 +3313,7 @@ var Liquid = class extends Letters {
     spill(this);
   }
   /** Is there any of this glass in that part of the window? */
-  near(f) {
+  covers(f) {
     const { where: p, b0: { w, size } } = this, k = p.width / w || 1;
     return this.beads.list.some((b) => {
       const r = (Math.max(b.reach, b.r * 1.6) + size * 0.12) * k, x = p.left + b.x * k, y = p.top + b.y * k;

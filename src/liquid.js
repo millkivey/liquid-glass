@@ -210,7 +210,7 @@ export class Liquid extends Letters {
   }
 
   /** Is there any of this glass in that part of the window? */
-  near(f) {
+  covers(f) {
     const { where: p, b0: { w, size } } = this, k = p.width / w || 1;
     return this.beads.list.some((b) => { const r = (Math.max(b.reach, b.r * 1.6) + size * 0.12) * k, x = p.left + b.x * k, y = p.top + b.y * k; return x + r > f.left && x - r < f.right && y + r > f.top && y - r < f.bottom; });
   }

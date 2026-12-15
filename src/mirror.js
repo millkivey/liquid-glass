@@ -19,7 +19,7 @@ function follow() { if (still()) { until = performance.now() + 900; (function ne
 /**
  * Liquid letters are a canvas that floats on the picture, and glass that passes over them has to show
  * them too. A shader's canvas can only be read right after it was drawn, so the letters hand
- * themselves round each time: it = { source, canvas, draw(), near(rect) }.
+ * themselves round each time: it = { source, canvas, draw(), covers(rect) }.
  */
 export const float = { add: (it) => afloat.add(it), delete: (it) => { afloat.delete(it); live.forEach((m) => m.forget(it)); } };
 export const spill = (it) => live.forEach((m) => { if (m.source === it.source) m.take(it); });
@@ -97,7 +97,7 @@ export class Mirror {
   /** The part of the letters that lies in this frame. Copying a shader's canvas is not free, so only if there is any. */
   take(it) {
     const f = this.frame.getBoundingClientRect(), z = this.zoom; let c = this.over.get(it);
-    if (!f.width || !it.near(f)) { if (c) c.style.display = 'none'; return; }
+    if (!f.width || !it.covers(f)) { if (c) c.style.display = 'none'; return; }
     if (!c) { this.over.set(it, (c = make('lg-float', null, 'canvas'))); if (this.look) c.style.filter = this.look; }
     if (c.previousSibling !== this.el) this.el.after(c);
     c.style.display = '';
