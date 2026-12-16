@@ -129,26 +129,26 @@ export class Tabs {
     const d = this.el.dataset, coming = d.lgComing;
     this.stale = false;
     delete d.lgComing; this.ink = inkOf(this.items); if (coming !== undefined) d.lgComing = coming;      // a bar that is just forming is printed as it is going to be
-    this.ink.style.display = 'none'; this.drop.print(this.ink, this.night);
+    this.drop.print(this.ink, this.night); this.drop.printed(false);
   }
 
   /** From here until settle() the print is seen under the drop, and follows it. */
   live() {
     if (this.el.dataset.lgLive === '') return;
     this.print();
-    if (this.drop.space) {
+    if (this.drop.space && !this.drop.deep) {
       const { saturate, bright } = this.drop.glass;
       this.drop.reflect(sourceOf(this.el, this.bar?.o.source), this.bar ? `saturate(${saturate}) brightness(${bright})` : '', this.bar?.o.source);
       this.drop.space.append(this.drop.ghost);
     }
-    this.ink.style.display = '';
+    this.drop.printed(true);
     this.el.dataset.lgLive = '';
   }
 
   settle() {
     if (this.el.dataset.lgLive !== '') return;
     this.items.forEach((t) => { cut(t.el, null); t.was = false; });
-    this.ink.style.display = 'none';
+    this.drop.printed(false);
     // one more frame under our colours: otherwise the page's own colour transition would replay
     this.el.dataset.lgLive = 'done';
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -160,7 +160,7 @@ export class Tabs {
 
   frame(rect, k) {
     if (this.el.dataset.lgLive !== '') return;
-    this.ink.style.setProperty('--lg-big', (1 + (this.drop.o.zoom - 1) * k).toFixed(3));
+    for (const e of this.drop.inks) e.style.setProperty('--lg-big', (1 + (this.drop.o.zoom - 1) * k).toFixed(3));
     for (const t of this.items) {
       const hit = t.x < rect.x + rect.w && t.x + t.w > rect.x && t.y < rect.y + rect.h && t.y + t.h > rect.y;
       if (hit) cut(t.el, rect, t.x, t.y, t.w, t.h); else if (t.was) cut(t.el, null);

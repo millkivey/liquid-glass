@@ -48,12 +48,14 @@ export interface GlassOptions {
   tone?: 'light' | 'dark' | null;
   /** What to bend in Safari and Firefox: an element or a selector. */
   source?: Element | string | null;
+  /** Safari and Firefox: may a shader draw the glass when the source is a photo or a film? false: they bend a copy with an SVG filter. Default true. */
+  canvas?: boolean;
   /** 0..1, fades the whole effect. Cheap to animate. Default 1. */
   amount?: number;
 }
 
 /** The moving lens inside tabs, switches and sliders. In CSS: --glass-drop-<name>. */
-export interface DropOptions extends Omit<GlassOptions, 'radius' | 'tint' | 'tone' | 'source' | 'amount'> {
+export interface DropOptions extends Omit<GlassOptions, 'radius' | 'tint' | 'tone' | 'source' | 'canvas' | 'amount'> {
   /** What it gains on every side when it lifts, as a part of its height. Default 0.16. */
   grow?: number;
   /** And this many times more at its ends. Default 1.33. */

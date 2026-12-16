@@ -1,6 +1,7 @@
 // A switch and a slider. Underneath they are the browser's own checkbox and range, so
 // forms, labels, keyboards and screen readers work without any help from here.
 import { Drop, cut, rehearse } from './drop.js';
+import { Groove, groovesAhead } from './groove.js';
 import { addStyle } from './style.js';
 import { play } from './sound.js';
 import { cssOptions, make, sourceOf, paneUnder, clean, listener, onSet } from './base.js';
@@ -22,6 +23,7 @@ class Control {
     this.track.setAttribute('aria-hidden', 'true');
     this.drop = new Drop(el, { ...drop, ...cssOptions(el, '--glass-drop-'), ...clean(this.o.drop) }, (rect, k) => this.frame(rect, k));
     this.drop.rest.classList.add('lg-knob'); this.drop.ghost?.classList.add('lg-knob');
+    if (this.drop.space) { this.groove = new Groove(this.drop, this.track, this.fill); this.look(); groovesAhead(); }
     this.off = []; this.listen = listener(this.off);
     this.size = new ResizeObserver(() => this.sync(true)); this.size.observe(el);
     this.wire(); this.sync(true); rehearse(this.drop);
@@ -33,19 +35,31 @@ class Control {
 
   frame(rect, k) {
     const { x0, x1, w } = this.g, f = clamp((this.drop.m.x.x - w / 2 - x0) / (x1 - x0 || 1), 0, 1);
-    if (this.drop.space) {                                     // Safari, Firefox: bend a copy, hide the original under it
-      const up = k > 0.004, ask = !this.copy || (up && !this.up), t = this.track; this.up = up;
-      if (ask) this.soak();
-      if (!this.copy) { this.copy = this.drop.space.appendChild(t.cloneNode(true)); this.drop.space.appendChild(this.drop.ghost); }
-      Object.assign(this.copy.style, { inset: 'auto', left: t.offsetLeft + 'px', top: t.offsetTop + 'px', width: t.offsetWidth + 'px', height: t.offsetHeight + 'px' });
-      cut(t, k > 0.004 ? rect : null, t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight);
+    if (this.groove) {                                         // Safari, Firefox: what lies under the glass is drawn there, and the track has a hole
+      const up = k > 0.004, t = this.track, { drop } = this; if (up && !this.up) { this.up = up; this.look(); } this.up = up;
+      let bent = up;
+      if (drop.lent) bent = this.groove.draw(rect, k, this.inked(f));
+      else if (up) {
+        if (!this.copy) { this.copy = drop.space.appendChild(t.cloneNode(true)); drop.space.appendChild(drop.ghost); }
+        Object.assign(this.copy.style, { inset: 'auto', clipPath: '', left: t.offsetLeft + 'px', top: t.offsetTop + 'px', width: t.offsetWidth + 'px', height: t.offsetHeight + 'px' });
+      }
+      cut(t, bent ? rect : null, t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight);
     }
     this.show(f); this.onshow?.(f);
     if (this.landing && this.drop.left < w * 0.12) { this.landing = false; if (!this.held) this.drop.lift(false); this.landed?.(); }
   }
-  /** Asked at every lift, because the page may have got another picture or another theme since. On a panel of glass the copy is tinted like the panel. */
-  soak() {
-    const source = sourceOf(this.el, this.o.source), p = source && paneUnder(this.el), { space } = this.drop;
+  /**
+   * What is there to bend? Asked at every lift, because the page may have got another picture or another theme since. On a
+   * plain page, and on a panel of glass, the track is all there is to see. But a picture is bent as well, and that takes a copy of it.
+   */
+  look() {
+    const source = sourceOf(this.el, this.o.source), p = source && paneUnder(this.el), { rainbow, blur } = this.drop.o, alone = (!source || !!p) && !rainbow && !blur && this.groove.able;
+    if (!alone) this.groove.rest();
+    this.drop.lend(alone); if (!alone) this.soak(source, p);
+  }
+  /** On a panel of glass the copy is tinted like the panel. */
+  soak(source, p) {
+    const { space } = this.drop;
     this.drop.reflect(source, p ? `saturate(${p.o.saturate})` : '', this.o.source);
     if (p && !this.wash) { this.wash = make('lg-wash lg-flood'); space.insertBefore(this.wash, this.copy || null); }
     if (this.wash) Object.assign(this.wash.style, { display: p ? '' : 'none', background: p ? getComputedStyle(p.tint).backgroundColor : '', opacity: p?.tint.style.opacity || '' });
@@ -62,7 +76,7 @@ class Control {
   }
   refresh() { return this.sync(); }
   set({ drop, ...o } = {}) { Object.assign(this.o, clean(o)); if (drop) this.drop.set(drop); return this.sync(true); }
-  destroy() { this.dead = true; this.off.forEach((f) => f()); this.size.disconnect(); this.drop.destroy(); this.track.remove(); this.el.classList.remove('lg-host', 'lg-switch', 'lg-slider'); }
+  destroy() { this.dead = true; this.off.forEach((f) => f()); this.size.disconnect(); this.groove?.rest(); this.drop.destroy(); this.track.remove(); this.el.classList.remove('lg-host', 'lg-switch', 'lg-slider'); }
 }
 
 /** <label data-glass="switch"><input type="checkbox"></label> */
@@ -71,6 +85,8 @@ export class Switch extends Control {
   measure(W, H) { const a = H / 14, h = H - a * 2, w = Math.round(h * 1.6); return { x0: a, x1: W - a - w, y: a, w, h }; }
   value() { const on = this.input.checked ? 1 : 0; return getComputedStyle(this.el).direction === 'rtl' ? 1 - on : on; }
   paint(fill, f) { fill.style.opacity = getComputedStyle(this.el).direction === 'rtl' ? 1 - f : f; }
+  /** The same, for the shader: how much there is of the second colour, where that ends, and on which side of it it lies. */
+  inked(f) { return { much: getComputedStyle(this.el).direction === 'rtl' ? 1 - f : f, end: 1e5, side: 1 }; }
   wire() {
     const { el, input } = this, at = (e) => { const r = el.getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * el.offsetWidth; };
     this.listen(el, 'pointerdown', (e) => {
@@ -116,6 +132,7 @@ export class Slider extends Control {
     return getComputedStyle(this.el).direction === 'rtl' ? 1 - f : f;
   }
   paint(fill, f) { const { w, x1 } = this.g, p = (w / 2 + f * x1).toFixed(2) + 'px', rtl = getComputedStyle(this.el).direction === 'rtl'; fill.style.clipPath = rtl ? `inset(0 0 0 ${p})` : `inset(0 calc(100% - ${p}) 0 0)`; }
+  inked(f) { const { w, x1 } = this.g; return { much: 1, end: this.track.offsetLeft + w / 2 + f * x1, side: getComputedStyle(this.el).direction === 'rtl' ? -1 : 1 }; }
   wire() {
     this.listen(this.input, 'pointerdown', (e) => { if (!e.button && !this.input.disabled) { this.held = { id: e.pointerId }; this.drop.lift(true); } });
     const let_go = (e) => { if (this.held?.id === e.pointerId) { this.held = null; this.landing = true; this.sync(); } };

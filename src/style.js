@@ -23,6 +23,10 @@ lg-layer,.lg-ink *,.lg-bent *,.lg-glint{pointer-events:none!important}
 .lg-flood{inset:-80px}
 .lg-ghost.lg-ghost{z-index:auto;box-shadow:none}
 
+.lg-bed,.lg-groove{position:absolute}
+.lg-groove{z-index:2}
+.lg-bed>canvas,.lg-groove>canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;opacity:1!important;transform:none!important;filter:none!important;background:none!important;transition:none!important}
+
 .lg-stage{position:fixed;left:0;top:0;width:200px;height:60px;z-index:2147483647;opacity:.004}
 .lg-drop,.lg-top,.lg-rest{position:absolute;left:0;top:0;transform-origin:50% 50%}
 .lg-drop,.lg-top,.lg-veil{z-index:2;display:none}

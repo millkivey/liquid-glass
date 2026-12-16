@@ -19,7 +19,7 @@ const stamp = (text, what) => text.replace(what, (_, a, file, b) => { n++; retur
 for (const f of all) {
   fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true });
   if (f.endsWith('.html')) fs.writeFileSync(path.join(out, f), stamp(fs.readFileSync('docs/' + f, 'utf8'), /(<(?:script|link)\b[^>]*?\b(?:src|href)=")([^":?]+\.(?:js|css))(")/g));
-  else if (f.endsWith('.js')) fs.writeFileSync(path.join(out, f), stamp(fs.readFileSync('docs/' + f, 'utf8'), /(^import [^\n]* from ')(\.{1,2}\/[^'?]+\.js)(')/gm));
+  else if (f.endsWith('.js')) fs.writeFileSync(path.join(out, f), stamp(fs.readFileSync('docs/' + f, 'utf8'), /((?:^import [^\n]* from |\bimport\()')(\.{1,2}\/[^'?]+\.js)(')/gm));
   else fs.copyFileSync('docs/' + f, path.join(out, f));
 }
 console.log(`${all.length} files in ${out}, ${n} addresses with ${v}`);

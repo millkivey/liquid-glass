@@ -1,4 +1,4 @@
-/*! liquid-glass 1.2.1 | MIT | github.com/millkivey/liquid-glass */
+/*! liquid-glass 1.3.0 | MIT | github.com/millkivey/liquid-glass */
 
 // src/optics.js
 var profiles = {
@@ -49,9 +49,9 @@ function lerpTable(table, x) {
 
 // src/field.js
 function boxField(x, y, w, h, r, out) {
-  const px = x - w / 2, py = y - h / 2;
-  const qx = Math.abs(px) - (w / 2 - r), qy = Math.abs(py) - (h / 2 - r);
-  const sx = px < 0 ? 1 : -1, sy = py < 0 ? 1 : -1;
+  const px2 = x - w / 2, py = y - h / 2;
+  const qx = Math.abs(px2) - (w / 2 - r), qy = Math.abs(py) - (h / 2 - r);
+  const sx = px2 < 0 ? 1 : -1, sy = py < 0 ? 1 : -1;
   if (qx > 0 && qy > 0) {
     const len = Math.hypot(qx, qy) || 1e-6;
     out.x = sx * qx / len;
@@ -262,22 +262,22 @@ function boxBend(w, h, r, o, dpr2 = 1, m = 0, light = false, aside = 0) {
   const pull = 1 - 1 / (o.zoom || 1), k = light && pull ? ZOOMED : fine(w, h, dpr2), cut2 = light && !pull ? cutOf(w, h, r, o.bezel, k) : null;
   return once(["bend", ...sizeOf(w, h, cut2), r, k, m, light, aside, o.bezel, o.depth, o.gap, o.ior, o.profile, o.most, o.near, pull], () => {
     const bend = bendTable(o), max = Math.hypot(bend.max, 2 * aside) + Math.abs(pull) * (Math.max(w, h) / 2 + m) || 1, band = bandOf(w, h, o);
-    const shaped = !!(light && m), cover = shaped ? (d) => Math.max(0, Math.min(1, d * k + 0.5)) : void 0, made2 = { m, shaped, out: bend.out };
+    const shaped = !!(light && m), cover = shaped ? (d) => Math.max(0, Math.min(1, d * k + 0.5)) : void 0, made3 = { m, shaped, out: bend.out };
     const near = o.near && ((d) => {
       const t = Math.max(0, Math.min(1, (1 - d / o.bezel) / 0.35));
       return t * t * (3 - 2 * t);
     });
-    if (!pull) return { ...made2, ...drawMap(cut2, w, h, r, o.bezel, k, m, max, (d, q, v) => {
+    if (!pull) return { ...made3, ...drawMap(cut2, w, h, r, o.bezel, k, m, max, (d, q, v) => {
       const s = bend.at(d), t = aside && aside * fade(d, band) * Math.max(-2, Math.min(2, 1 - s / q.round));
       v.x = q.x * s + q.y * t;
       v.y = q.y * s - q.x * t;
     }, cover, near || void 0) };
-    const W = Math.round((w + m * 2) * k), H = Math.round((h + m * 2) * k), px = (i) => w / 2 + m - (i % W + 0.5) / k, py = (i) => h / 2 + m - ((i / W | 0) + 0.5) / k;
-    return { ...made2, ...bendImage(W, H, max, (put) => {
-      for (let i = 0; i < W * H; i++) put(i, px(i) * pull, py(i) * pull);
+    const W = Math.round((w + m * 2) * k), H = Math.round((h + m * 2) * k), px2 = (i) => w / 2 + m - (i % W + 0.5) / k, py = (i) => h / 2 + m - ((i / W | 0) + 0.5) / k;
+    return { ...made3, ...bendImage(W, H, max, (put) => {
+      for (let i = 0; i < W * H; i++) put(i, px2(i) * pull, py(i) * pull);
       walkBox(w, h, r, o.bezel, [-m, w + m * 2, W], [-m, h + m * 2, H], (i, d, q) => {
         const s = bend.at(d);
-        put(i, q.x * s + px(i) * pull, q.y * s + py(i) * pull, cover == null ? void 0 : cover(d));
+        put(i, q.x * s + px2(i) * pull, q.y * s + py(i) * pull, cover == null ? void 0 : cover(d));
       });
     }) };
   });
@@ -432,7 +432,7 @@ function sourceOf(el, own) {
     const found = [...p.querySelectorAll(s)].find((e) => !isOurs(e));
     if (found) return found;
   }
-  return s && document.querySelector(s) || null;
+  return s && [...document.querySelectorAll(s)].find((e) => !isOurs(e)) || null;
 }
 var panes = /* @__PURE__ */ new WeakMap();
 function paneUnder(el) {
@@ -454,9 +454,9 @@ function onTheme(fn) {
   themed.add(fn);
   if (!watching) {
     watching = true;
-    const all2 = () => requestAnimationFrame(() => themed.forEach((f) => f()));
-    (_b = (_a = matchMedia("(prefers-color-scheme: dark)")).addEventListener) == null ? void 0 : _b.call(_a, "change", all2);
-    new MutationObserver(all2).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme", "data-mode", "data-color-scheme"] });
+    const all3 = () => requestAnimationFrame(() => themed.forEach((f) => f()));
+    (_b = (_a = matchMedia("(prefers-color-scheme: dark)")).addEventListener) == null ? void 0 : _b.call(_a, "change", all3);
+    new MutationObserver(all3).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme", "data-mode", "data-color-scheme"] });
   }
   return () => themed.delete(fn);
 }
@@ -529,8 +529,8 @@ function pictures(m, result, kids) {
   }
   m.parts.forEach((p, i) => list.push([m, p, node("feImage", { href: p.url, preserveAspectRatio: "none", result: names[i + !!m.flat] }, kids)]));
   if (names.length > 1) {
-    const all2 = node("feMerge", { result }, kids);
-    for (const n of names) node("feMergeNode", { in: n }, all2);
+    const all3 = node("feMerge", { result }, kids);
+    for (const n of names) node("feMergeNode", { in: n }, all3);
   }
   return list;
 }
@@ -668,8 +668,8 @@ var Lens = class {
     for (const e of this.bends) e.setAttribute("scale", (this.map.scale * k).toFixed(2));
   }
   /** How far the colours part along the rim, px to each side. Just as cheap. */
-  part(px) {
-    for (const [at, el] of this.taps) el.setAttribute("scale", (2 * px * at).toFixed(2));
+  part(px2) {
+    for (const [at, el] of this.taps) el.setAttribute("scale", (2 * px2 * at).toFixed(2));
   }
   frost(blur) {
     var _a;
@@ -694,21 +694,30 @@ var READINGS = [[-0.85, 0.6, 0, 0], [-0.3, 0.4, 0.5, 0], [0.3, 0, 0.5, 0.4], [0.
 var PLENTY = 0.6;
 var ONCE = [[0, 1, 1, 1]];
 var safari = () => typeof GestureEvent !== "undefined";
+var FINE = 2;
 var NEGATIVE = "-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0";
 var only = (blue) => `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${blue}`;
 var Print = class {
   /**
    * For a drop of W x H with round corners R. `night`: the bar is dark.
    * In Chromium the filter sits on the print, which stays where it is, and what moves over it are the maps. Elsewhere it
-   * sits on a window as large as the drop, which moves, and the print is kept in its place behind that.
+   * sits on a window as large as the drop, which moves, and the print is kept in its place behind that. That window is
+   * laid out smaller, `size` times, and drawn larger again: so it has fewer pixels.
    */
-  constructor({ W, H, R }, scale, night) {
+  constructor({ W, H, R, z = 1 }, scale, night) {
+    const dpr2 = window.devicePixelRatio || 1;
+    this.window = config.engine === "copy";
+    const k = this.small = this.window ? Math.min(1, FINE / dpr2 / z) : 1;
+    W *= k;
+    H *= k;
+    R *= k;
+    scale *= k;
     const inset = INSET * scale, size = this.size = { W: W - inset * 2, H: H - inset * 2, inset }, o = glass(scale, Math.min(size.W, size.H) / 2);
     const id = nextId(), kids = document.createDocumentFragment(), set = (tag, a) => node(tag, a, kids), matrix = (from, values, result) => set("feColorMatrix", { in: from, values, result });
     const mix2 = (a, operator, b, result) => set("feComposite", { in: a, in2: b, operator, result, ...operator === "arithmetic" && { k1: 0, k2: 1, k3: 1, k4: 0 } });
-    this.window = config.engine === "copy";
     this.url = `url(#${id})`;
     this.pictures = [];
+    this.rim = o.bezel + inset;
     const readings = this.window && safari() ? ONCE : READINGS, split = readings.length > 1;
     this.el = node("filter", { id, x: 0, y: 0, width: 1, height: 1, filterUnits: "objectBoundingBox", primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" }, shelf2());
     if (split) {
@@ -717,7 +726,7 @@ var Print = class {
       mix2(night ? "SourceGraphic" : "negative", "over", "black", "print");
     }
     this.bends = readings.map(([at, ...rgb], i) => {
-      const map = boxBend(size.W, size.H, Math.max(0, R - inset), o, 1, 2, true, at * ALONG * scale);
+      const map = boxBend(size.W, size.H, Math.max(0, R - inset), o, 1 / k, 2, true, at * ALONG * scale);
       this.pictures.push(...pictures(map, "map" + i, kids));
       const el = set("feDisplacementMap", { in: split ? "print" : "SourceGraphic", in2: "map" + i, xChannelSelector: "R", yChannelSelector: "G", result: "b" + i });
       if (split) {
@@ -733,15 +742,20 @@ var Print = class {
       }
       if (!night) matrix("q2", NEGATIVE, "q2");
     }
+    const melt = Math.max(SOFT * scale, 0.65 / dpr2).toFixed(3);
+    if (this.window) {
+      set("feGaussianBlur", { in: split ? "q2" : "b0", stdDeviation: melt });
+      this.lay(inset, inset, 1, 1);
+      this.el.replaceChildren(kids);
+      return;
+    }
     mix2(split ? "q2" : "b0", "in", "map0", "soft");
-    const melt = Math.max(SOFT * scale, 0.65 / (window.devicePixelRatio || 1)).toFixed(3);
     for (const by of [`${melt} 0`, `0 ${melt}`]) set("feGaussianBlur", { in: "soft", stdDeviation: by, result: "soft" });
     matrix("map0", only("1 0 0"), "rim");
     mix2("soft", "in", "rim", "outer");
     matrix("map0", only("-1 1 0"), "mid");
     mix2("SourceGraphic", "in", "mid", "inner");
     mix2("outer", "arithmetic", "inner", "all");
-    if (this.window) this.lay(inset, inset, 1, 1);
     this.el.replaceChildren(kids);
   }
   /** Puts the maps, or the parts they are cut into, where the drop is. */
@@ -841,7 +855,7 @@ function inkOf(items) {
   return layer;
 }
 function pageOf(source) {
-  const copy = source.cloneNode(true), from = family(source), to = family(copy), all2 = from.length <= 700, films2 = [];
+  const copy = source.cloneNode(true), from = family(source), to = family(copy), all3 = from.length <= 700, films2 = [];
   from.forEach((el, i) => {
     var _a;
     const c = to[i], tag = c.tagName;
@@ -858,7 +872,7 @@ function pageOf(source) {
       strip(c);
       return;
     }
-    if (all2 || !i) print(el, c);
+    if (all3 || !i) print(el, c);
     if (!i && getComputedStyle(el).visibility !== "visible") c.style.visibility = "hidden";
     if (!i && ((_a = el.getAnimations) == null ? void 0 : _a.call(el).length)) c.style.opacity = 1;
     strip(c);
@@ -869,9 +883,9 @@ function pageOf(source) {
       }
     }
     if (tag === "VIDEO") {
-      const still2 = make("lg-film", null, "canvas");
-      still2.style.cssText = c.style.cssText;
-      c.replaceWith(still2);
+      const still = make("lg-film", null, "canvas");
+      still.style.cssText = c.style.cssText;
+      c.replaceWith(still);
       films2.push(el);
     }
   });
@@ -883,12 +897,12 @@ function pageOf(source) {
 // src/film.js
 var films = /* @__PURE__ */ new WeakMap();
 function open(video) {
-  const users = /* @__PURE__ */ new Set(), all2 = () => users.forEach((draw) => draw());
+  const users = /* @__PURE__ */ new Set(), all3 = (shown) => users.forEach((draw) => draw(shown));
   const f = { users, still: null }, frames = "requestVideoFrameCallback" in video;
   let running2 = false;
   const next = () => frames ? video.requestVideoFrameCallback(step) : requestAnimationFrame(step);
   const step = () => {
-    all2();
+    all3(frames || video.readyState > 1);
     if (users.size && (frames || !video.paused)) next();
     else running2 = false;
   };
@@ -900,21 +914,21 @@ function open(video) {
   };
   for (const n of ["loadeddata", "seeked", "playing", "resize", "emptied"]) video.addEventListener(n, () => {
     if (users.size) {
-      all2();
+      all3();
       f.run();
     }
   });
-  const lend = () => {
+  const lend3 = () => {
     if (!video.poster) return;
     const p = new Image();
     p.onload = () => {
       f.still = p;
-      all2();
+      all3();
     };
     p.src = video.poster;
   };
-  lend();
-  new MutationObserver(lend).observe(video, { attributes: true, attributeFilter: ["poster"] });
+  lend3();
+  new MutationObserver(lend3).observe(video, { attributes: true, attributeFilter: ["poster"] });
   films.set(video, f);
   return f;
 }
@@ -949,32 +963,70 @@ function shoot(video, pen2, x, y, w, h) {
   if (at) pen2.drawImage(what, x + at.x, y + at.y, at.w, at.h);
 }
 
+// src/moves.js
+var lookers = /* @__PURE__ */ new Set();
+var queued = false;
+var wired = false;
+var until = 0;
+var rounds = 0;
+var LONG = 900;
+var AFTER = 250;
+function look() {
+  queued = false;
+  let moved = false;
+  lookers.forEach((fn) => {
+    if (fn()) moved = true;
+  });
+  if (moved) stay(AFTER);
+  if (performance.now() < until) lookSoon();
+}
+function lookSoon() {
+  if (!queued) {
+    queued = true;
+    requestAnimationFrame(look);
+  }
+}
+var stay = (ms) => {
+  until = Math.max(until, performance.now() + ms);
+};
+function lookOn() {
+  stay(LONG);
+  lookSoon();
+}
+function patrol() {
+  clearTimeout(rounds);
+  if (lookers.size && !document.hidden) {
+    lookSoon();
+    rounds = setTimeout(patrol, 280);
+  }
+}
+function onMove(fn) {
+  lookers.add(fn);
+  if (wired) return;
+  wired = true;
+  addEventListener("scroll", lookSoon, { capture: true, passive: true });
+  addEventListener("resize", lookSoon, { passive: true });
+  addEventListener("pointermove", (e) => {
+    if (e.buttons) lookSoon();
+  }, { capture: true, passive: true });
+  for (const n of ["transitionrun", "transitionstart", "animationstart"]) addEventListener(n, lookOn, { capture: true, passive: true });
+  for (const n of ["click", "keydown"]) addEventListener(n, lookSoon, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", patrol);
+  patrol();
+}
+
 // src/mirror.js
 var live = /* @__PURE__ */ new Set();
 var afloat = /* @__PURE__ */ new Set();
-var queued = false;
-var wired = false;
 function syncAll() {
-  queued = false;
-  live.forEach((m) => m.place());
-  afloat.forEach((it) => it.draw());
-}
-function syncSoon() {
-  if (!queued) {
-    queued = true;
-    requestAnimationFrame(syncAll);
-  }
-}
-var until = 0;
-var still = () => performance.now() > until;
-function follow2() {
-  if (still()) {
-    until = performance.now() + 900;
-    (function next() {
-      syncAll();
-      if (!still()) requestAnimationFrame(next);
-    })();
-  } else until = performance.now() + 900;
+  let moved = false;
+  live.forEach((m) => {
+    if (m.place(true)) moved = true;
+  });
+  afloat.forEach((it) => {
+    if (moved && [...live].some((m) => m.source === it.source && !m.hidden)) it.draw();
+  });
+  return moved;
 }
 var float = { add: (it) => afloat.add(it), delete: (it) => {
   afloat.delete(it);
@@ -993,7 +1045,7 @@ function original(source) {
         var _a, _b;
         return (_b = (_a = m.target).closest) == null ? void 0 : _b.call(_a, ".lg-host,[data-glass]");
       })) return;
-      syncSoon();
+      lookSoon();
       clearTimeout(o.later);
       o.later = setTimeout(() => {
         o.copy = null;
@@ -1009,21 +1061,13 @@ var Mirror = class {
    * find() names the source anew. A page that fades one picture into another often puts a new element in the old one's place.
    * `more`: what looks at the copy reaches this many px out of the frame. Only a film has to know that.
    */
-  constructor(source, frame2, look2 = "", find = null, more = 0) {
+  constructor(source, frame2, look3 = "", find = null, more = 0) {
     this.frame = frame2;
-    this.look = look2;
+    this.look = look3;
     this.more = more;
     this.over = /* @__PURE__ */ new Map();
     this.zoom = 1;
-    if (!wired) {
-      wired = true;
-      addEventListener("scroll", syncSoon, { capture: true, passive: true });
-      addEventListener("resize", syncSoon, { passive: true });
-      addEventListener("pointermove", (e) => {
-        if (e.buttons) syncSoon();
-      }, { capture: true, passive: true });
-      for (const n of ["transitionrun", "animationstart"]) addEventListener(n, follow2, { capture: true, passive: true });
-    }
+    onMove(syncAll);
     this.size = new ResizeObserver(() => this.sync());
     this.nest = new MutationObserver(() => {
       const s = find == null ? void 0 : find();
@@ -1077,7 +1121,7 @@ var Mirror = class {
     if (this.el) this.el.replaceWith(next);
     else this.frame.prepend(next);
     this.el = next;
-    this.seen = null;
+    this.seen = this.was = null;
     this.sync();
   }
   sync() {
@@ -1091,30 +1135,36 @@ var Mirror = class {
     const f = this.frame.getBoundingClientRect();
     return !f.width || f.bottom < -60 || f.top > innerHeight + 60 || !!this.frame.closest("[data-lg-away]");
   }
-  place() {
-    if (!this.source.isConnected) return;
+  /** `only`: only if something has moved. Returns whether it has. */
+  place(only2) {
+    if (!this.source.isConnected) return false;
     const s = this.source.getBoundingClientRect(), f = this.frame.getBoundingClientRect();
     const k = f.width / (this.frame.offsetWidth || f.width || 1) || 1, z = this.zoom;
     const from = (a, size) => (size / 2 + (a - size / 2) * z) / k;
     const picture = /^(IMG|VIDEO|CANVAS)$/.test(this.source.tagName), q = picture ? z / k : 1;
     const put = { width: (picture ? s.width : this.source.offsetWidth) * q, height: (picture ? s.height : this.source.offsetHeight) * q, left: from(s.left - f.left, f.width), top: from(s.top - f.top, f.height) };
-    const own = getComputedStyle(this.source).filter, look2 = `${own === "none" ? "" : own} ${this.look}`.trim();
-    if (look2 !== this.seen) this.el.style.filter = this.seen = look2;
+    const own = getComputedStyle(this.source).filter, look3 = `${own === "none" ? "" : own} ${this.look}`.trim();
+    if (look3 !== this.seen) this.el.style.filter = this.seen = look3;
+    const key = [put.left, put.top, put.width, put.height, f.width, f.height, f.top > innerHeight + 60 || f.bottom < -60].map((v) => Math.round(v * 20)).join(), moved = key !== this.was;
+    this.was = key;
+    if (only2 && !moved) return false;
     if (this.film) {
-      if (this.hidden) return;
+      if (this.hidden) return moved;
       const c = this.el, m = this.more, d = Math.min(2, window.devicePixelRatio || 1), w = this.frame.offsetWidth + m * 2, h = this.frame.offsetHeight + m * 2, W = Math.round(w * d), H = Math.round(h * d);
       for (const [p, v] of [["left", -m], ["top", -m], ["width", w], ["height", h]]) c.style.setProperty(p, v + "px", "important");
       if (c.width !== W || c.height !== H) {
         c.width = W;
         c.height = H;
       }
-      return shoot(this.source, c.getContext("2d"), (put.left + m) * d, (put.top + m) * d, put.width * d, put.height * d);
+      shoot(this.source, c.getContext("2d"), (put.left + m) * d, (put.top + m) * d, put.width * d, put.height * d);
+      return moved;
     }
     if (!picture) {
       this.el.style.transformOrigin = "0 0";
       this.el.style.scale = Math.abs(k - 1) < 1e-4 ? "" : 1 / k;
     }
     for (const p in put) this.el.style.setProperty(p, put[p].toFixed(2) + "px", "important");
+    return moved;
   }
   /** The part of the letters that lies in this frame. Copying a shader's canvas is not free, so only if there is any. */
   take(it) {
@@ -1152,6 +1202,823 @@ var Mirror = class {
   }
 };
 
+// src/shader.js
+var HEAD = `#version 300 es
+precision highp float;precision highp sampler2D;
+`;
+var QUAD = `${HEAD}uniform vec4 view,box;out vec2 p;
+void main(){p=mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_VertexID>>1));gl_Position=vec4(p.x/view.x*2.-1.,1.-p.y/view.y*2.,0,1);}`;
+var LENS = `struct Glass{vec4 spot,form,lens;vec2 part;};
+uniform sampler2D T;       // how far glass bends, from the rim to where the flat top begins. Every kind has a row
+float rim(vec2 q,vec2 h,float r,out vec2 n){
+  vec2 e=abs(q)-h+r,s=vec2(q.x<0.?1.:-1.,q.y<0.?1.:-1.);
+  if(min(e.x,e.y)>0.){float l=length(e);n=s*e/l;return r-l;}
+  if(e.x>e.y){n=vec2(s.x,0);return r-e.x;}
+  n=vec2(0,s.y);return r-e.y;
+}
+// How deep p is inside the glass, in px of the page. to: what is seen there, aside: how far from that blue looks; red looks as far the other way
+float through(Glass g,vec2 p,out vec2 to,out vec2 aside){
+  vec2 q=(p-g.spot.xy)/g.spot.zw,n,m;float e=rim(q,g.form.xy,g.form.w,n),d=e;m=n;if(g.form.w>g.form.z)d=rim(q,g.form.xy,g.form.z,m);
+  float s=d<g.lens.x?textureLod(T,vec2((clamp(d/g.lens.x,0.,1.)*255.+.5)/256.,g.lens.w),0.).x:0.,t=clamp((d/g.part.y-.68)/.32,0.,1.);
+  to=p+(n*s-q*g.lens.z)*g.lens.y*g.spot.zw;aside=vec2(n.y,-n.x)*g.part.x*(1.-t*t*(3.-2.*t))*g.spot.zw;
+  return d*length(m*g.spot.zw);
+}
+`;
+var ROWS = 32;
+var Shader = class {
+  constructor(canvas2) {
+    this.gl = canvas2.getContext("webgl2", { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true });
+    if (!this.gl) throw new Error("liquid-glass: no WebGL 2");
+    this.canvas = canvas2;
+  }
+  /** At the beginning, and again when the graphics card comes back after it had been taken away. */
+  start() {
+    const { gl } = this;
+    this.tex = {};
+    this.units = 0;
+    this.all = [];
+    this.rows = null;
+    this.most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    this.side = gl.getExtension("KHR_parallel_shader_compile");
+    this.able = false;
+  }
+  program(text, textures) {
+    const { gl } = this, p = gl.createProgram();
+    [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach((type, i) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, text[i]);
+      gl.compileShader(s);
+      gl.attachShader(p, s);
+    });
+    gl.linkProgram(p);
+    for (const n of textures) this.blank(this.tex[n] = { unit: this.units++ });
+    const it = { p, textures, at: {} };
+    this.all.push(it);
+    return it;
+  }
+  /** An empty texture, in the place of the one that was there. */
+  blank(t) {
+    const { gl } = this;
+    if (t.id) gl.deleteTexture(t.id);
+    t.id = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + t.unit);
+    gl.bindTexture(gl.TEXTURE_2D, t.id);
+    for (const [k, w] of [["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"], ["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"]]) gl.texParameteri(gl.TEXTURE_2D, gl["TEXTURE_" + k], gl[w]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+  /** Shaders are compiled beside the page, and whoever asks how it went has to wait for them. So the first question is only whether they are done. */
+  get ready() {
+    const { gl, side, all: all3 } = this;
+    if (this.able) return true;
+    if (gl.isContextLost() || side && all3.some(({ p }) => !gl.getProgramParameter(p, side.COMPLETION_STATUS_KHR))) return false;
+    for (const { p, textures, at } of all3) {
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)).join("") || gl.getProgramInfoLog(p) || "link");
+      gl.useProgram(p);
+      for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--; ) {
+        const { name } = gl.getActiveUniform(p, i);
+        at[name] = gl.getUniformLocation(p, name);
+      }
+      for (const n of textures) gl.uniform1i(at[n], this.tex[n].unit);
+    }
+    return this.able = true;
+  }
+  /** Numbers, as half floats: those can be smoothed by any WebGL 2. */
+  floats(name, w, h, data) {
+    const { gl } = this, t = this.tex[name];
+    gl.activeTexture(gl.TEXTURE0 + t.unit);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data);
+  }
+  /** The row of this kind of glass in T, as the shader wants it. It is worked out when somebody asks for it the first time. */
+  row(o) {
+    const { gl } = this, key = [o.bezel, o.depth, o.gap, o.ior, o.profile].join(), rows = this.rows ||= /* @__PURE__ */ new Map();
+    let at = rows.get(key);
+    if (at === void 0) {
+      if (!rows.size) this.floats("T", 256, ROWS, new Float32Array(1024 * ROWS));
+      at = rows.size < ROWS ? rows.size : rows.get(rows.keys().next().value);
+      if (rows.size === ROWS) rows.delete(rows.keys().next().value);
+      const bend = bendTable(o), row = new Float32Array(1024);
+      for (let i = 0; i < 256; i++) row[i * 4] = bend.at(o.bezel * i / 255);
+      gl.activeTexture(gl.TEXTURE0 + this.tex.T.unit);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, at, 256, 1, gl.RGBA, gl.FLOAT, row);
+    } else rows.delete(key);
+    rows.set(key, at);
+    return (at + 0.5) / ROWS;
+  }
+  /**
+   * Says where a piece of glass is: name is that of a Glass in the shader.
+   * g: { x, y: its middle, sx, sy, w, h, r, k, pull, hue, band, o: { bezel, depth, gap, ior, profile } }, see bed.js.
+   */
+  glass(program, name, g) {
+    const { o } = g, wide = Math.min(Math.max(g.r, o.bezel), g.w / 2, g.h / 2);
+    this.set(program, { [name + ".spot"]: [g.x, g.y, g.sx, g.sy], [name + ".form"]: [g.w / 2, g.h / 2, g.r, wide], [name + ".lens"]: [Math.max(0.01, o.bezel), g.k, g.pull, this.row(o)], [name + ".part"]: [g.hue, Math.max(0.01, g.band)] });
+  }
+  /** Takes a picture in. False: the browser does not hand it over, not yet or not at all. `small`: with smaller copies of it, for where it is seen from afar or blurred. */
+  picture(el, moving2, t = this.tex.A, small = !moving2) {
+    const { gl } = this, ask = !moving2 && config.engine !== "live";
+    if (ask) gl.getError();
+    gl.activeTexture(gl.TEXTURE0 + t.unit);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
+    if (ask && gl.getError()) return false;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, small ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    if (small) gl.generateMipmap(gl.TEXTURE_2D);
+    return true;
+  }
+  set({ at }, values) {
+    const { gl } = this;
+    for (const n in values) {
+      const v = [].concat(values[n]);
+      if (!at[n]) continue;
+      if (v.length === 16) gl.uniformMatrix4fv(at[n], false, v);
+      else gl[`uniform${v.length}fv`](at[n], v);
+    }
+  }
+};
+function grid(el) {
+  const d = window.devicePixelRatio || 1, on = (v, scrolled) => Math.round((v + scrolled) * d) / d - scrolled;
+  let left = -scrollX, top = -scrollY;
+  for (let e = el; e && e !== document.body; e = e.parentElement) {
+    const cs = getComputedStyle(e);
+    if (cs.overflow === "visible" && cs.transform === "none") continue;
+    const r = e.getBoundingClientRect();
+    left = on(r.left + e.clientLeft - e.scrollLeft, scrollX);
+    top = on(r.top + e.clientTop - e.scrollTop, scrollY);
+    break;
+  }
+  return { fine: d % 1 ? d : 1, left, top };
+}
+var px = (v) => (v + 4e-3).toFixed(4) + "px";
+var smaller = (el, w, h) => {
+  const k = Math.min(1, 4096 / Math.max(w, h)), c = make("", null, "canvas");
+  c.width = Math.ceil(w * k);
+  c.height = Math.ceil(h * k);
+  c.getContext("2d").drawImage(el, 0, 0, c.width, c.height);
+  return c;
+};
+
+// src/dye.js
+var weigh = (r, g, b, k) => [r + (1 - r) * k, g - g * k, b - b * k, r - r * k, g + (1 - g) * k, b - b * k, r - r * k, g - g * k, b + (1 - b) * k];
+var even = (k, add = 0) => [[k, 0, 0, 0, k, 0, 0, 0, k], add];
+var KINDS = {
+  brightness: (v) => even(v),
+  contrast: (v) => even(v, (1 - v) / 2),
+  invert: (v) => even(1 - 2 * v, v),
+  saturate: (v) => [weigh(0.213, 0.715, 0.072, v), 0],
+  grayscale: (v) => [weigh(0.2126, 0.7152, 0.0722, 1 - v), 0],
+  sepia: (v) => [[0.393, 0.769, 0.189, 0.349, 0.686, 0.168, 0.272, 0.534, 0.131].map((m, i) => m * v + (i % 4 ? 0 : 1 - v)), 0],
+  "hue-rotate": (v) => {
+    const c = Math.cos(v), s = Math.sin(v);
+    return [[0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.14, 0.072 - c * 0.072 - s * 0.283, 0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072], 0];
+  }
+};
+var UNITS = { "%": 0.01, deg: Math.PI / 180, turn: Math.PI * 2, grad: Math.PI / 200 };
+var PLAIN = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+function dyeOf(css2) {
+  var _a;
+  let m = PLAIN, blur = 0;
+  for (const [, name, value] of (css2 || "").matchAll(/([a-z-]+)\(([^()]*)\)/g)) {
+    const n = parseFloat(value);
+    if (Number.isNaN(n)) continue;
+    if (name === "blur") {
+      blur = Math.hypot(blur, n);
+      continue;
+    }
+    if (!KINDS[name]) continue;
+    const [k, add] = KINDS[name](n * (UNITS[(_a = /[a-z%]+$/.exec(value.trim())) == null ? void 0 : _a[0]] || 1)), was = m;
+    m = PLAIN.slice();
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) m[c * 4 + r] = k[r * 3] * was[c * 4] + k[r * 3 + 1] * was[c * 4 + 1] + k[r * 3 + 2] * was[c * 4 + 2] + (c === 3 ? add : 0);
+  }
+  return { matrix: m, blur };
+}
+
+// src/spring.js
+var Spring = class {
+  constructor(x = 0) {
+    this.x = x;
+    this.to = x;
+    this.v = 0;
+  }
+  /**
+   * The exact answer for a damped spring after `dt` seconds, so the result does not
+   * depend on the frame rate. `speed` is in radians per second (12 slow, 30 snappy),
+   * `damp` is 1 for a spring that never overshoots and less for a bouncy one.
+   */
+  step(dt, speed, damp) {
+    const z = Math.min(damp, 0.9999), k = z * speed, w = speed * Math.sqrt(1 - z * z);
+    const a = this.x - this.to, b = (this.v + k * a) / w;
+    const e = Math.exp(-k * dt), c = Math.cos(w * dt), s = Math.sin(w * dt);
+    this.x = this.to + e * (a * c + b * s);
+    this.v = e * ((b * w - a * k) * c - (a * w + b * k) * s);
+    return this.x;
+  }
+  jump(x) {
+    this.x = this.to = x;
+    this.v = 0;
+  }
+  still(near = 0.05) {
+    return Math.abs(this.x - this.to) < near && Math.abs(this.v) < near * 20;
+  }
+};
+var running = /* @__PURE__ */ new Set();
+var asked = /* @__PURE__ */ new Set();
+var frame = 0;
+var last = 0;
+function tick(now) {
+  const dt = (last ? Math.max(1e-3, Math.min(0.05, (now - last) / 1e3)) : 1 / 60) * config.speed;
+  last = now;
+  frame = 0;
+  running.forEach((task) => {
+    asked.delete(task);
+    if (!task.tick(dt) && !asked.has(task)) running.delete(task);
+  });
+  if (!running.size) last = 0;
+  else if (!frame) frame = requestAnimationFrame(tick);
+}
+function animate(task) {
+  running.add(task);
+  asked.add(task);
+  if (!frame) frame = requestAnimationFrame(tick);
+}
+var stop = (task) => {
+  running.delete(task);
+  asked.delete(task);
+};
+var moving = () => running.size > 0;
+var calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// src/rest.js
+var SIGNS = ["pointerdown", "wheel", "scroll", "touchmove", "keydown", "visibilitychange"];
+var how = { capture: true, passive: true };
+var jobs = [];
+var timer = 0;
+var wait = (ms) => {
+  clearTimeout(timer);
+  timer = setTimeout(look2, ms);
+};
+var again = () => wait(500);
+function look2() {
+  if (document.hidden) return;
+  if (moving()) {
+    wait(120);
+    return;
+  }
+  SIGNS.forEach((n) => removeEventListener(n, again, how));
+  jobs.splice(0).forEach((fn) => setTimeout(fn));
+}
+function atRest(fn) {
+  if (jobs.push(fn) > 1) return;
+  SIGNS.forEach((n) => addEventListener(n, again, how));
+  again();
+}
+
+// src/bed.js
+var TAPS = 16;
+var GLASS = [QUAD, `${HEAD}${LENS}uniform Glass g;
+uniform sampler2D A;       // the picture
+uniform vec4 view,at,area; // the size of the canvas and how fine it is; where the picture lies; the middle and half the size of the box it is seen in
+uniform vec2 edge;         // how round that box is, and whether the picture ends before the box does
+uniform mat4 dye;          // what CSS does to its colours
+uniform vec4 look;         // frost, colour, brightness, and how much of the glass is there
+in vec2 p;out vec4 o;
+vec4 pic(vec2 q,float far){vec2 u=(q-at.xy)/at.zw,i=step(0.,u)*step(u,vec2(1));return texture(A,u,far)*mix(1.,i.x*i.y,edge.y);}
+void main(){
+  vec2 to,aside,n;float d=through(g,p,to,aside);vec4 c;
+  if(look.x*view.z<.35){c=pic(to,0.);if(g.part.x>0.)c.rb=vec2(pic(to-aside,0.).r,pic(to+aside,0.).b);}
+  else{
+    // Frost: a round handful of places all about, and the near ones count more. Each is looked up in a smaller copy of the picture, as coarse as the places are far apart
+    c=vec4(0);float all=0.,far=log2(max(1.,look.x*view.z));vec2 s=vec2(2.2*look.x,0);
+    for(int i=0;i<${TAPS};i++){
+      float t=(float(i)+.5)/${TAPS}.,w=exp(-2.42*t);vec2 q=to+s*sqrt(t);s=mat2(-.7374,.6755,-.6755,-.7374)*s;
+      vec4 b=pic(q,far);if(g.part.x>0.)b.rb=vec2(pic(q-aside,far).r,pic(q+aside,far).b);
+      c+=b*w;all+=w;
+    }
+    c/=all;
+  }
+  c.rgb=clamp((dye*vec4(c.rgb,1)).rgb,0.,1.);
+  c.rgb=clamp(mix(vec3(dot(c.rgb,vec3(.213,.715,.072))),c.rgb,look.y),0.,1.)*look.z;
+  float cover=clamp(d*view.z+.5,0.,1.)*clamp(rim(p-area.xy,area.zw,edge.x,n)*view.z+.5,0.,1.)*look.w*c.a;
+  o=vec4(min(c.rgb,1.)*cover,cover);
+}`];
+var Sheet = class extends Shader {
+  constructor() {
+    const el = make("lg-bed"), c = make("", el, "canvas");
+    super(c);
+    this.el = el;
+    el.setAttribute("aria-hidden", "true");
+    c.addEventListener("webglcontextlost", (e) => e.preventDefault());
+    c.addEventListener("webglcontextrestored", () => {
+      this.start();
+      if (el.bed) {
+        el.bed.have = el.bed.was = null;
+        el.bed.soon();
+      }
+    });
+    this.start();
+  }
+  start() {
+    super.start();
+    this.pane = this.program(GLASS, ["A", "T"]);
+    this.empty();
+  }
+  /** Nobody sees it any more, so it shall not take up any room. Making a canvas smaller can hold up the page: that is done when nothing moves. */
+  hide() {
+    const { el, canvas: c } = this;
+    el.style.display = "none";
+    atRest(() => {
+      var _a;
+      if (!((_a = el.bed) == null ? void 0 : _a.area)) c.width = c.height = 1;
+    });
+  }
+  /** Looked at from its edge, a picture goes on as in a mirror. */
+  empty() {
+    const { gl, tex: { A } } = this;
+    this.blank(A);
+    for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.MIRRORED_REPEAT);
+  }
+  /** list: all the glass, from below. */
+  draw(list, values) {
+    const { gl, canvas: c, pane } = this;
+    gl.viewport(0, 0, c.width, c.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(pane.p);
+    this.set(pane, values);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (const g of list) {
+      const x = g.w / 2 * g.sx + 1, y = g.h / 2 * g.sy + 1;
+      this.glass(pane, "g", g);
+      this.set(pane, { box: [g.x - x, g.y - y, g.x + x, g.y + y], look: [g.blur, g.saturate, g.bright, g.seen] });
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+  }
+};
+var MOST = 8;
+var FINE2 = 32e5;
+var LINGER = 800;
+var beds = /* @__PURE__ */ new WeakMap();
+var barred = /* @__PURE__ */ new WeakSet();
+var all = /* @__PURE__ */ new Set();
+var awake = /* @__PURE__ */ new Set();
+var idle = [];
+var able = true;
+var warming = false;
+function lend(bed) {
+  let s = idle.pop();
+  if (!s && awake.size < MOST) s = new Sheet();
+  if (!s) {
+    const far = [...awake].find((b) => !b.near);
+    if (far) {
+      far.give();
+      s = idle.pop();
+    }
+  }
+  if (s) {
+    s.el.bed = bed;
+    awake.add(bed);
+  }
+  return s;
+}
+var common = (a, b) => {
+  let top = b.parentElement;
+  while (top && !top.contains(a)) top = top.parentElement;
+  return top;
+};
+function above(a, b, top = common(a, b)) {
+  const level2 = (e) => {
+    let z = 0;
+    for (; e && e !== top; e = e.parentElement) {
+      const v = getComputedStyle(e).zIndex;
+      if (v !== "auto") z = +v;
+    }
+    return z;
+  }, x = level2(a), y = level2(b);
+  return x > y || x === y && !!(b.compareDocumentPosition(a) & 4);
+}
+function wayUp(el, source) {
+  const top = common(el, source), path = [], apart = /fixed|sticky/;
+  if (!top || el.contains(source)) return null;
+  for (let e = el; e !== top; e = e.parentElement) {
+    const cs = getComputedStyle(e);
+    path.push(e);
+    if (apart.test(cs.position) || e !== el && (cs.overflow.split(" ").some((v) => v !== "visible") || (cs.clipPath || "none") !== "none")) return null;
+  }
+  for (let e = source; e !== top; e = e.parentElement) {
+    const cs = getComputedStyle(e);
+    if (apart.test(cs.position) || e !== source && /auto|scroll/.test(cs.overflow)) return null;
+  }
+  return above(el, source, top) ? path : null;
+}
+function bedFor(pane, source) {
+  if (!able || !PICTURES[source == null ? void 0 : source.tagName] || barred.has(source)) return null;
+  const path = wayUp(pane.el, source);
+  if (!path) return null;
+  let bed = beds.get(source);
+  if (!bed) beds.set(source, bed = new Bed(source));
+  pane.path = path;
+  return bed;
+}
+async function bedAhead(pic, someDay) {
+  if (!able || !all.size || barred.has(pic)) return;
+  let bed = beds.get(pic), i = 0;
+  if (!bed) beds.set(pic, bed = new Bed(pic));
+  if (pic.tagName === "VIDEO") follow(pic, () => {
+  })();
+  while (!bed.prepare(true) && i++ < 40) await new Promise((f) => requestAnimationFrame(f));
+  clearTimeout(bed.spare);
+  if (!someDay) bed.spare = setTimeout(() => {
+    if (!bed.panes.size) bed.close();
+  }, 4e3);
+}
+function warm() {
+  if (warming || awake.size >= MOST) return;
+  warming = true;
+  atRest(() => {
+    var _a;
+    warming = false;
+    const bed = [...all].find((b) => !b.sheet && b.wanted && b.source.getBoundingClientRect().width);
+    if (bed) {
+      bed.ahead = true;
+      bed.look();
+      warm();
+      return;
+    }
+    for (const { source: s } of all) for (const n of ((_a = s.parentNode) == null ? void 0 : _a.children) || []) if (PICTURES[n.tagName] && !beds.has(n) && !barred.has(n)) {
+      const a = s.getBoundingClientRect(), b = n.getBoundingClientRect();
+      if (a.width && Math.abs(a.left - b.left) + Math.abs(a.top - b.top) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height) < 2) {
+        bedAhead(n, true);
+        warm();
+        return;
+      }
+    }
+  });
+}
+var lookAll = () => {
+  let moved = false;
+  for (const b of all) if (b.look()) moved = true;
+  return moved;
+};
+var ease = (t) => t * t * (3 - 2 * t);
+var round = (v, k) => Math.round(v * k);
+var Bed = class {
+  constructor(source) {
+    this.source = source;
+    this.panes = /* @__PURE__ */ new Set();
+    this.going = /* @__PURE__ */ new Map();
+    this.in = 0;
+    this.tries = 0;
+  }
+  /** `at once`: the pane comes from another picture, where its glass was already seen. */
+  join(pane, atOnce) {
+    if (!all.has(this)) this.open();
+    this.panes.add(pane);
+    this.going.delete(pane);
+    this.order = null;
+    if (atOnce) this.in = 1;
+    if (this.source.tagName === "CANVAS") this.fresh = true;
+    this.soon();
+  }
+  /** `slowly`: it has gone over to another picture, which may still be fading in. Until then its glass is seen here as well. */
+  leave(pane, slowly) {
+    this.panes.delete(pane);
+    this.going.delete(pane);
+    this.order = null;
+    if (slowly && this.was) {
+      this.going.set(pane, {});
+      lookOn();
+    }
+    this.soon();
+  }
+  /** Is there any glass that shows something of the picture? */
+  get wanted() {
+    return [...this.panes].some((p) => p.now);
+  }
+  open() {
+    const { source: s } = this;
+    all.add(this);
+    onMove(lookAll);
+    clearTimeout(this.spare);
+    this.off = [];
+    const on = (o, ...a) => {
+      o.observe(...a);
+      this.off.push(() => o.disconnect());
+    }, hear = (n, fn) => {
+      s.addEventListener(n, fn);
+      this.off.push(() => s.removeEventListener(n, fn));
+    };
+    on(new ResizeObserver(() => this.soon()), s);
+    on(new MutationObserver(() => this.soon()), s, { attributes: true, attributeFilter: ["class", "style", "src", "srcset", "hidden"] });
+    hear("load", () => this.soon());
+    this.nest = new MutationObserver(() => {
+      for (const p of [...this.panes]) {
+        const now = sourceOf(p.el, p.o.source);
+        if (now && now !== s) p.refresh();
+      }
+    });
+    this.off.push(() => this.nest.disconnect());
+    this.home = null;
+    if (s.tagName === "VIDEO") this.off.push(follow(s, () => {
+      this.fresh = true;
+      this.later ||= requestAnimationFrame(() => {
+        this.later = 0;
+        this.look();
+      });
+    }));
+  }
+  close() {
+    var _a;
+    stop(this);
+    cancelAnimationFrame(this.later);
+    clearTimeout(this.echo);
+    this.later = 0;
+    (_a = this.off) == null ? void 0 : _a.forEach((f) => f());
+    this.off = null;
+    this.give();
+    all.delete(this);
+    beds.delete(this.source);
+    this.going.clear();
+  }
+  /** No graphics card, none to spare, or a picture from another site, which no shader may look at. Then the glass has to do with a copy. */
+  fail() {
+    barred.add(this.source);
+    const list = [...this.panes];
+    this.panes.clear();
+    this.close();
+    list.forEach((p) => p.refresh(true));
+  }
+  /** Somebody has moved or changed. Everything that happens now is drawn together, and still in this frame. */
+  soon() {
+    if (!this.due) {
+      this.due = true;
+      queueMicrotask(() => {
+        this.due = false;
+        if (all.has(this)) this.look();
+      });
+    }
+  }
+  /** Where is everything? Draws it, if it is not where it was. Returns whether something has moved. */
+  look() {
+    const { source, panes: panes2, going } = this, now = performance.now();
+    if (!panes2.size && !going.size) {
+      this.close();
+      return false;
+    }
+    if (!source.isConnected) {
+      if (this.sheet) this.give();
+      going.clear();
+      return false;
+    }
+    if (this.home !== source.parentNode) {
+      this.nest.disconnect();
+      this.nest.observe(this.home = source.parentNode, { childList: true });
+    }
+    const s = source.getBoundingClientRect(), high = innerHeight, far = s.width ? Math.max(s.top - high, -s.bottom) : Infinity;
+    this.near = far < high * (this.area ? 1.5 : 1);
+    if (far === Infinity || !this.wanted && !going.size) {
+      this.sleep();
+      return false;
+    }
+    if (!this.sheet && far > high * 0.35 && !this.ahead) {
+      warm();
+      return false;
+    }
+    if (!this.near && !this.ahead) {
+      this.sleep();
+      return false;
+    }
+    const cs = getComputedStyle(source), shown = cs.visibility === "visible" ? +cs.opacity : 0, fades = this.dim != null && this.dim !== shown;
+    for (const [p, it] of going) {
+      const now2 = shown + "/" + (p.bed ? getComputedStyle(p.bed.source).opacity : "");
+      if (now2 !== it.seen) {
+        it.seen = now2;
+        it.until = now + LINGER;
+      }
+      if (now > it.until || shown < 0.01) {
+        going.delete(p);
+        this.order = null;
+      }
+    }
+    const list = this.places(s), q = Math.min(3, window.devicePixelRatio || 1);
+    this.small = list.some((g) => g.blur * q > 1.2) || (this.texels || 0) / (s.width * q) > 1.5;
+    if (!this.prepare()) return false;
+    this.ahead = false;
+    if (!this.near) {
+      this.sleep();
+      return false;
+    }
+    const { sheet } = this, { el } = sheet;
+    if (el.parentNode !== source.parentNode) this.attach();
+    if (this.dim !== shown) el.style.opacity = this.dim = shown;
+    if (this.level !== cs.zIndex) el.style.zIndex = this.level = cs.zIndex;
+    const laid = this.lay(s, list, q), seen = list.filter((g) => g.seen > 0.01 && (g.k > 3e-3 || g.blur || g.saturate !== 1 || g.bright !== 1));
+    const key = seen.map((g) => [round(g.x, 50), round(g.y, 50), round(g.sx, 4e3), round(g.sy, 4e3), g.w, g.h, round(g.r, 20), round(g.k, 1e3), round(g.hue, 100), round(g.blur, 50), round(g.saturate, 500), round(g.bright, 500), round(g.seen, 250), g.pull, g.o.bezel, g.o.depth, g.o.gap, g.o.ior, g.o.profile].join()).join(";") + cs.filter + cs.objectPosition + cs.objectFit;
+    for (const it of afloat) if (it.source === source) it.under(seen, s.left, s.top);
+    const moved = key !== this.was, first = this.was == null;
+    if (!moved && !laid && !this.again && !this.drawn) return fades;
+    if (far > 60 && !first) return false;
+    if (first) {
+      warm();
+      if (far > 0) this.in = 1;
+      else if (this.in < 1) animate(this);
+    }
+    this.was = key;
+    this.drawn = false;
+    this.paint(s, seen, cs);
+    if (this.again) {
+      this.again--;
+      this.later ||= requestAnimationFrame(() => {
+        this.later = 0;
+        this.look();
+      });
+    } else {
+      clearTimeout(this.echo);
+      this.echo = setTimeout(() => {
+        if (this.was) {
+          this.again = 2;
+          this.look();
+        }
+      }, 120);
+    }
+    return fades || moved && !first;
+  }
+  /** The bend comes in quickly, but not in a flash, when somebody is already looking. */
+  tick(dt) {
+    this.in = Math.min(1, this.in + dt / 0.28);
+    this.was = "";
+    this.soon();
+    return this.in < 1;
+  }
+  /** All the glass on this picture, from below, in px of the window counted from the corner of the picture. */
+  places(s) {
+    const out = [];
+    this.order ||= [...this.panes, ...this.going.keys()].sort((a, b) => a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1);
+    for (const p of this.order) {
+      const { now, b, o, drop } = p, r = p.pane.getBoundingClientRect();
+      if (!now || !b || r.width < 1 || r.height < 1) continue;
+      let seen = getComputedStyle(p.el).visibility === "visible" ? 1 : 0;
+      for (const e of p.path) seen *= +getComputedStyle(e).opacity;
+      const w = p.pane.offsetWidth, h = p.pane.offsetHeight, sx = r.width / w, sy = r.height / h, x = r.left - s.left, y = r.top - s.top, half = Math.min(w, h) / 2;
+      const bezel = Math.min(o.bezel, half), gain = drop == null ? void 0 : drop.gain, more = { x: Math.max(12, w * 0.09) + (gain ? gain.x * 1.6 : 0), y: Math.max(12, h * 0.09) + (gain ? gain.y * 1.6 : 0) };
+      out.push({ x: x + r.width / 2, y: y + r.height / 2, sx, sy, w, h, r: b.r > Math.min(b.w, b.h) / 2 - 0.5 ? half : Math.min(b.r, half), k: now.k, pull: 1 - 1 / o.zoom, hue: now.hue, band: bezel / 2, blur: now.blur * sx, saturate: now.saturate, bright: now.bright, seen, o: { ...o, bezel }, more, el: p.el });
+      const d = drop == null ? void 0 : drop.spot;
+      if (!d) continue;
+      const { box, shape: f } = d;
+      out.push({ x: x + (box.x + box.w / 2) * sx, y: y + (box.y + box.h / 2) * sy, sx: box.w / f.W * sx, sy: box.h / f.H * sy, w: f.W, h: f.H, r: f.R, k: d.k, pull: 0, hue: d.hue, band: f.band, blur: d.blur * sx, saturate: d.saturate, bright: d.bright, seen: seen * d.there, o: f.o });
+    }
+    return out;
+  }
+  /** The program is compiled and the picture is here. */
+  prepare(small) {
+    if (small) this.small = true;
+    if (!this.sheet) {
+      try {
+        this.sheet = lend(this);
+      } catch {
+        able = false;
+      }
+      if (!this.sheet) {
+        this.fail();
+        return false;
+      }
+      this.have = null;
+    }
+    let ok;
+    try {
+      ok = this.sheet.ready;
+    } catch {
+      able = false;
+      this.fail();
+      return false;
+    }
+    if (!ok) {
+      if (all.has(this)) this.later ||= requestAnimationFrame(() => {
+        this.later = 0;
+        this.look();
+      });
+      return false;
+    }
+    return this.take();
+  }
+  /** Takes the picture in, if it is another one. Returns whether there is any. */
+  take() {
+    const { source, sheet, small } = this, pic = source.tagName === "VIDEO" ? shownOf(source) : source, [w, h] = pic ? PICTURES[pic.tagName](pic) : [];
+    if (!w || !h || pic.complete === false) return !!this.have;
+    const film = pic.tagName === "VIDEO", alive = film || pic.tagName === "CANVAS", key = alive ? pic.tagName : pic.currentSrc || pic.src, { A } = sheet.tex;
+    if (key === this.have && !(alive && (this.fresh || small && !this.mips))) return true;
+    let ok;
+    try {
+      ok = Math.max(w, h) <= sheet.most && sheet.picture(pic, film, A, !film || small);
+      if (!ok && pic.decode && this.tries++ < 7) {
+        pic.decode().catch(() => {
+        }).then(() => setTimeout(() => this.soon(), 40 * this.tries));
+        return !!this.have;
+      }
+      ok ||= sheet.picture(smaller(pic, w, h), film, A);
+    } catch {
+    }
+    if (!ok) {
+      this.fail();
+      return false;
+    }
+    this.have = key;
+    this.pic = pic;
+    this.texels = w;
+    this.mips = !film || small;
+    this.fresh = false;
+    this.tries = 0;
+    this.drawn = true;
+    return true;
+  }
+  /**
+   * Right on the picture, and on all the other pictures that follow it: one that fades in there must not cover the glass.
+   * The canvases lie in the order of their pictures.
+   */
+  attach() {
+    const { source, sheet: { el } } = this;
+    let at = source;
+    for (let n = at.nextElementSibling; n && (PICTURES[n.tagName] || n.bed); n = n.nextElementSibling) {
+      if (n.bed && source.compareDocumentPosition(n.bed.source) & 4) break;
+      at = n;
+    }
+    at.after(el);
+    this.dim = this.level = null;
+  }
+  /** The canvas is as large as the glass needs, with some room to move, and no larger than the picture. Returns whether it has become another. */
+  lay(s, list, dpr2) {
+    const { sheet: { el, canvas: c } } = this, out = (g, m) => {
+      const x = g.w / 2 * g.sx, y = g.h / 2 * g.sy;
+      return [Math.max(0, g.x - x - m.x), Math.max(0, g.y - y - m.y), Math.min(s.width, g.x + x + m.x), Math.min(s.height, g.y + y + m.y)];
+    };
+    let a = this.area, fits = a && Math.abs(a.W - s.width) < 0.02 && Math.abs(a.H - s.height) < 0.02 && a.dpr === dpr2;
+    const none = { x: 0, y: 0 };
+    if (fits && !a.whole && !list.every((g) => {
+      const [l, t, r2, d] = out(g, none);
+      return l >= r2 || t >= d || l > a.x - 0.5 && t > a.y - 0.5 && r2 < a.x + a.w + 0.5 && d < a.y + a.h + 0.5;
+    })) {
+      fits = false;
+      this.roams = true;
+    }
+    if (!fits) {
+      const whole = this.roams || !list.length, box = whole ? [0, 0, s.width, s.height] : list.filter((g) => g.more).map((g) => out(g, g.more)).filter(([l, t, r2, d]) => l < r2 && t < d).reduce((p, n2) => [Math.min(p[0], n2[0]), Math.min(p[1], n2[1]), Math.max(p[2], n2[2]), Math.max(p[3], n2[3])], [1e9, 1e9, 0, 0]);
+      if (box[0] >= box[2]) return false;
+      const { fine: n, left, top } = grid(this.source.parentElement), X = s.left - left, Y = s.top - top, low = (v, from) => Math.floor((v + from) * n + 0.02) / n - from, up = (v, from) => Math.ceil((v + from) * n - 0.02) / n - from, x = low(box[0], X), y = low(box[1], Y), w = up(box[2], X) - x, h = up(box[3], Y) - y;
+      const q = Math.min(dpr2, Math.sqrt(FINE2 / (w * h)));
+      a = this.area = { x, y, w, h, W: s.width, H: s.height, dpr: dpr2, whole };
+      const cw = Math.round(w * q), ch = Math.round(h * q);
+      if (c.width !== cw || c.height !== ch) {
+        c.width = cw;
+        c.height = ch;
+      }
+      Object.assign(el.style, { display: "", left: "0px", top: "0px", width: px(w), height: px(h) });
+      const k = el.getBoundingClientRect().width / w || 1;
+      this.k = k;
+      this.at = { x: 0, y: 0 };
+      if (Math.abs(k - 1) > 1e-4) Object.assign(el.style, { width: px(w / k), height: px(h / k) });
+    }
+    const r = el.getBoundingClientRect(), dx = s.left + a.x - r.left, dy = s.top + a.y - r.top;
+    if (Math.abs(dx) > 0.02 || Math.abs(dy) > 0.02) {
+      this.at.x += dx / this.k;
+      this.at.y += dy / this.k;
+      el.style.left = px(this.at.x);
+      el.style.top = px(this.at.y);
+    }
+    return !fits;
+  }
+  paint(s, list, cs) {
+    const { source, sheet, area: a } = this, w = source.offsetWidth || s.width, h = source.offsetHeight || s.height, kx = s.width / w, ky = s.height / h, f = fitted(source, w, h, this.pic);
+    if (!f) return;
+    const { matrix, blur } = dyeOf(cs.filter), i = ease(this.in), part2 = (v) => 1 + (v - 1) * i;
+    sheet.draw(list.map((g) => ({ ...g, x: g.x - a.x, y: g.y - a.y, k: g.k * i, hue: g.hue * i, blur: Math.hypot(g.blur * i, blur), saturate: part2(g.saturate), bright: part2(g.bright) })), {
+      view: [a.w, a.h, sheet.canvas.width / a.w, 0],
+      at: [f.x * kx - a.x, f.y * ky - a.y, f.w * kx, f.h * ky],
+      area: [s.width / 2 - a.x, s.height / 2 - a.y, s.width / 2, s.height / 2],
+      edge: [radiusOf(source, w, h) * kx, /cover|fill/.test(cs.objectFit) ? 0 : 1],
+      dye: matrix
+    });
+  }
+  /** Far away it needs no canvas, only what is in it. */
+  sleep() {
+    if (!this.area) return;
+    this.sheet.hide();
+    this.area = this.was = null;
+    this.roams = false;
+  }
+  /** Somebody else needs it more. */
+  give() {
+    var _a;
+    const { sheet } = this;
+    this.sleep();
+    this.sheet = this.have = this.was = null;
+    awake.delete(this);
+    if (!sheet) return;
+    sheet.el.remove();
+    sheet.el.bed = null;
+    if (idle.length < 2) {
+      sheet.empty();
+      idle.push(sheet);
+    } else (_a = sheet.gl.getExtension("WEBGL_lose_context")) == null ? void 0 : _a.loseContext();
+  }
+};
+
 // src/style.js
 var css = `
 :where(.lg-host){position:relative;box-shadow:0 6px 24px rgba(0,0,0,.08)}
@@ -1175,6 +2042,10 @@ lg-layer,.lg-ink *,.lg-bent *,.lg-glint{pointer-events:none!important}
 .lg-wash,.lg-ghost{position:absolute;left:0;top:0}
 .lg-flood{inset:-80px}
 .lg-ghost.lg-ghost{z-index:auto;box-shadow:none}
+
+.lg-bed,.lg-groove{position:absolute}
+.lg-groove{z-index:2}
+.lg-bed>canvas,.lg-groove>canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;opacity:1!important;transform:none!important;filter:none!important;background:none!important;transition:none!important}
 
 .lg-stage{position:fixed;left:0;top:0;width:200px;height:60px;z-index:2147483647;opacity:.004}
 .lg-drop,.lg-top,.lg-rest{position:absolute;left:0;top:0;transform-origin:50% 50%}
@@ -1247,64 +2118,10 @@ function addStyle() {
   document.head.prepend(s);
 }
 
-// src/spring.js
-var Spring = class {
-  constructor(x = 0) {
-    this.x = x;
-    this.to = x;
-    this.v = 0;
-  }
-  /**
-   * The exact answer for a damped spring after `dt` seconds, so the result does not
-   * depend on the frame rate. `speed` is in radians per second (12 slow, 30 snappy),
-   * `damp` is 1 for a spring that never overshoots and less for a bouncy one.
-   */
-  step(dt, speed, damp) {
-    const z = Math.min(damp, 0.9999), k = z * speed, w = speed * Math.sqrt(1 - z * z);
-    const a = this.x - this.to, b = (this.v + k * a) / w;
-    const e = Math.exp(-k * dt), c = Math.cos(w * dt), s = Math.sin(w * dt);
-    this.x = this.to + e * (a * c + b * s);
-    this.v = e * ((b * w - a * k) * c - (a * w + b * k) * s);
-    return this.x;
-  }
-  jump(x) {
-    this.x = this.to = x;
-    this.v = 0;
-  }
-  still(near = 0.05) {
-    return Math.abs(this.x - this.to) < near && Math.abs(this.v) < near * 20;
-  }
-};
-var running = /* @__PURE__ */ new Set();
-var asked = /* @__PURE__ */ new Set();
-var frame = 0;
-var last = 0;
-function tick(now) {
-  const dt = (last ? Math.max(1e-3, Math.min(0.05, (now - last) / 1e3)) : 1 / 60) * config.speed;
-  last = now;
-  frame = 0;
-  running.forEach((task) => {
-    asked.delete(task);
-    if (!task.tick(dt) && !asked.has(task)) running.delete(task);
-  });
-  if (!running.size) last = 0;
-  else if (!frame) frame = requestAnimationFrame(tick);
-}
-function animate(task) {
-  running.add(task);
-  asked.add(task);
-  if (!frame) frame = requestAnimationFrame(tick);
-}
-var stop = (task) => {
-  running.delete(task);
-  asked.delete(task);
-};
-var moving = () => running.size > 0;
-var calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 // src/appear.js
 var part = (v) => Math.max(0, Math.min(1, v));
 var LARGER = 0.16;
+var NEAR = 1.75;
 var Appear = class {
   constructor(pane) {
     this.pane = pane;
@@ -1315,13 +2132,13 @@ var Appear = class {
     this.ink = new Spring(1);
   }
   go(to, now) {
-    const { el } = this.pane, all2 = [this.glass, this.size, this.ink];
+    const { el } = this.pane, all3 = [this.glass, this.size, this.ink];
     if (to === this.to && !now) return;
     this.to = to;
     el.inert = !to;
     delete el.dataset.lgAway;
     if (now || calm()) {
-      all2.forEach((s) => s.jump(to));
+      all3.forEach((s) => s.jump(to));
       this.draw();
       if (now && !to) (window.requestIdleCallback || setTimeout)(() => this.pane.dead || this.grind());
       return this.end();
@@ -1333,10 +2150,14 @@ var Appear = class {
     this.draw();
     animate(this);
   }
-  /** One thing alone in the middle, like the sign on a button, goes through a lens of the same shape as the glass. */
+  /**
+   * One thing alone in the middle, like the sign on a button, goes through a lens of the same shape as the glass. Safari
+   * and Firefox work such a lens out on the processor: there it only comes closer and gets sharp, as CSS can do it.
+   */
   grind() {
     var _a;
-    const { el } = this.pane, kids = [...el.children].filter((e) => e.localName !== "lg-layer" && getComputedStyle(e).position !== "absolute"), one = kids.length === 1 && !kids[0].querySelector("input") && kids[0];
+    const { el } = this.pane, kids = [...el.children].filter((e) => e.localName !== "lg-layer" && getComputedStyle(e).position !== "absolute"), one = this.one = kids.length === 1 && !kids[0].querySelector("input") && kids[0];
+    if (config.engine !== "live") return;
     const b = one && this.pane.box(), at = one && rectIn(el, one), key = one && [b.w, b.h, at.x, at.y, at.w, at.h].map(Math.round).join();
     if (!one || b.w < 4) {
       (_a = this.lens) == null ? void 0 : _a.destroy();
@@ -1344,23 +2165,16 @@ var Appear = class {
       return;
     }
     if (this.key !== key) {
-      const side = Math.min(b.w, b.h) / 2, map = boxBend(b.w, b.h, b.r, { bezel: side, depth: side * 0.9, gap: side * 0.1, ior: 1.5, profile: "drop", zoom: 1.75 }, Math.min(2, window.devicePixelRatio || 1));
+      const side = Math.min(b.w, b.h) / 2, map = boxBend(b.w, b.h, b.r, { bezel: side, depth: side * 0.9, gap: side * 0.1, ior: 1.5, profile: "drop", zoom: NEAR }, Math.min(2, window.devicePixelRatio || 1));
       this.key = key;
       this.lens ||= new Lens();
-      this.lens.set(map, b.w, b.h, { melt: 0, on: this.lens.boxed ? null : at });
+      this.lens.set(map, b.w, b.h, { melt: 0, on: at });
     }
-    return { el: one, ...at };
   }
   look() {
-    var _a;
-    const { el } = this.pane, one = this.grind(), c = getComputedStyle(el).color;
-    this.text = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && rgba(c);
-    if (((_a = this.lens) == null ? void 0 : _a.boxed) && !this.double) {
-      this.double = inkOf([one]);
-      this.double.classList.add("lg-bent");
-      this.double.style.color = c;
-      el.appendChild(this.double);
-    }
+    const { el } = this.pane;
+    this.grind();
+    this.text = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && rgba(getComputedStyle(el).color);
     el.dataset.lgComing = this.text ? "text" : "";
   }
   tick(dt) {
@@ -1383,7 +2197,7 @@ var Appear = class {
   }
   draw() {
     var _a, _b;
-    const { pane, lens, double } = this, i = part(this.ink.x), away = (1 - i) * this.far, s = pane.el.style, soft2 = Math.min(((_a = pane.b) == null ? void 0 : _a.w) || 60, ((_b = pane.b) == null ? void 0 : _b.h) || 60) * 0.1;
+    const { pane, lens, one } = this, i = part(this.ink.x), away = (1 - i) * this.far, s = pane.el.style, soft2 = Math.min(((_a = pane.b) == null ? void 0 : _a.w) || 60, ((_b = pane.b) == null ? void 0 : _b.h) || 60) * 0.1;
     pane.seen = part(this.glass.x);
     pane.larger = 1 + LARGER * (1 - this.size.x);
     pane.apply(pane.o);
@@ -1393,38 +2207,30 @@ var Appear = class {
       lens.strength(away);
       lens.melt(blur);
     }
-    if (double) {
-      double.style.filter = lens.url;
-      double.style.opacity = clear.toFixed(3);
-    }
-    s.setProperty("--lg-ink-o", double ? 0 : clear.toFixed(3));
-    s.setProperty("--lg-ink-f", double ? "none" : lens ? lens.url : `blur(${blur}px)`);
-    s.setProperty("--lg-ink-s", lens ? 1 : (1 + 0.1 * away).toFixed(4));
+    s.setProperty("--lg-ink-o", clear.toFixed(3));
+    s.setProperty("--lg-ink-f", lens ? lens.url : +blur || config.engine === "live" ? `blur(${blur}px)` : "none");
+    s.setProperty("--lg-ink-s", lens ? 1 : (one ? 1 / (1 - (1 - 1 / NEAR) * away) : 1 + 0.1 * away).toFixed(4));
     if (this.text) {
       const [r, g, b, a] = this.text;
       s.setProperty("--lg-ink-c", `rgba(${r},${g},${b},${(a * clear).toFixed(3)})`);
     }
   }
   end() {
-    var _a;
     const { el } = this.pane;
-    (_a = this.double) == null ? void 0 : _a.remove();
-    this.double = null;
     delete el.dataset.lgComing;
     for (const n of ["o", "f", "s", "c"]) el.style.removeProperty("--lg-ink-" + n);
     if (!this.to) el.dataset.lgAway = "";
     el.dispatchEvent(new CustomEvent(this.to ? "glass:shown" : "glass:hidden", { bubbles: true }));
   }
   destroy() {
-    var _a, _b;
+    var _a;
     stop(this);
     this.to = 1;
-    (_a = this.double) == null ? void 0 : _a.remove();
     const { el } = this.pane;
     delete el.dataset.lgComing;
     delete el.dataset.lgAway;
     el.inert = false;
-    (_b = this.lens) == null ? void 0 : _b.destroy();
+    (_a = this.lens) == null ? void 0 : _a.destroy();
   }
 };
 
@@ -1520,7 +2326,7 @@ var Pane = class {
     this.view = make("lg-view", this.pane);
     this.tint = make("lg-tint", this.pane);
     this.light = make("lg-light", this.pane);
-    this.lens = config.engine === "none" ? null : new Lens();
+    this.lens = config.engine === "live" ? new Lens() : null;
   }
   // An opaque background would hide the page from the glass, so the element's own
   // background is taken off and laid over the glass as a thin tint of the same colour.
@@ -1533,7 +2339,8 @@ var Pane = class {
     this.tone = this.own.tone || cs.getPropertyValue("--glass-tone").trim() || (isDark(cs.color) ? "light" : "dark");
     this.tint.style.background = own || (bg[3] > 0 ? this.thin(bg) : "");
     if (bg[3] > 0) el.dataset.lgBare = "";
-    this.look = this.looks(this.tone, rgba(getComputedStyle(this.tint).backgroundColor)[3]);
+    this.full = rgba(getComputedStyle(this.tint).backgroundColor)[3];
+    this.look = this.looks(this.tone, this.full);
     void cs.backgroundColor;
     el.style.transition = was;
   }
@@ -1553,11 +2360,12 @@ var Pane = class {
   // While a box is being resized the old pictures are stretched; new ones are drawn
   // when it stops. Drawing on every step would be the only slow thing in here.
   resized() {
-    var _a;
+    var _a, _b;
     const b = this.box();
     if (!this.b) return this.refresh();
     if (b.w === this.b.w && b.h === this.b.h) return;
     (_a = this.lens) == null ? void 0 : _a.stretch(b.w, b.h);
+    (_b = this.bed) == null ? void 0 : _b.soon();
     clearTimeout(this.later);
     this.later = setTimeout(() => this.refresh(), 90);
   }
@@ -1568,7 +2376,8 @@ var Pane = class {
     const was = this.o, o = this.o = this.resolve(), b = this.box();
     if (b.w < 4 || b.h < 4) return this;
     const opt = { ...o, bezel: Math.min(o.bezel, b.w / 2, b.h / 2) }, dpr2 = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-    const fresh = force || !this.b || this.b.w !== b.w || this.b.h !== b.h || this.b.r !== b.r || dpr2 !== this.dpr;
+    const back = this.lie();
+    const fresh = force || back || !this.b || this.b.w !== b.w || this.b.h !== b.h || this.b.r !== b.r || dpr2 !== this.dpr;
     const changed = (list) => fresh || list.some((k) => was[k] !== o[k]);
     if (changed(needsMap) || kind(was) !== kind(o)) this.bend(b, opt, dpr2);
     if (changed(needsLight)) this.shine(b, opt, dpr2);
@@ -1577,8 +2386,36 @@ var Pane = class {
     this.apply(o);
     return this;
   }
+  /** Is it a box? For a box a shader has a formula, for anything else it has none. */
+  get simple() {
+    return true;
+  }
+  /** Does its colour hide everything behind it? */
+  get covers() {
+    return false;
+  }
+  /**
+   * Safari and Firefox. Where there is a picture under it, the glass is drawn on that, see bed.js: then no maps are
+   * needed, no filter and no copy. Returns true if it has to go back to those. `canvas: false` keeps it there.
+   */
+  lie() {
+    var _a, _b, _c;
+    const was = this.bed, bed = this.bed = config.engine === "copy" && this.simple && !this.covers && this.o.canvas !== false ? bedFor(this, sourceOf(this.el, this.o.source)) : null;
+    if (was === bed || !was && !bed) return false;
+    was == null ? void 0 : was.leave(this, !!bed);
+    if (bed) {
+      (_a = this.mirror) == null ? void 0 : _a.destroy();
+      (_b = this.bent) == null ? void 0 : _b.remove();
+      this.mirror = this.bent = null;
+      setBackdrop(this.view, "");
+      bed.join(this, !!was);
+    } else this.now = null;
+    (_c = this.drop) == null ? void 0 : _c.arrange();
+    return !bed;
+  }
   bend(b, o, dpr2) {
-    if (!this.lens) return;
+    if (this.bed || config.engine === "none") return;
+    this.lens ||= new Lens();
     const copy = config.engine === "copy", k = !copy && frosted(o) ? 1 : Math.min(2, dpr2), s = copy && o.zoom !== 1 && sourceOf(this.el, o.source);
     this.pad = copy ? Math.ceil(o.blur * 3) : 0;
     this.near = s && /^(IMG|VIDEO|CANVAS)$/.test(s.tagName) && /cover|contain|fill/.test(getComputedStyle(s).objectFit) ? o.zoom : 1;
@@ -1591,12 +2428,23 @@ var Pane = class {
     setLight(this.light, t);
   }
   apply(o) {
-    var _a, _b;
+    var _a, _b, _c, _d;
+    if (!this.b) return;
     const k = Math.max(0, Math.min(1, o.amount)) * (this.seen ?? 1), z = this.zoom = 1 / (1 - (1 - 1 / (this.near || 1)) * k);
     (_a = this.lens) == null ? void 0 : _a.strength(k * z);
     (_b = this.lens) == null ? void 0 : _b.part(o.rainbow * k);
     for (const e of [this.light, this.tint, this.cast]) if (e) e.style.opacity = k < 1 ? k : "";
     const f = { ...o, blur: k < 1 ? visible(o.blur * k) : o.blur, saturate: 1 + (o.saturate - 1) * k, bright: 1 + (o.bright - 1) * k };
+    if (this.bed) {
+      this.now = { k, hue: o.rainbow * k, blur: f.blur, saturate: f.saturate, bright: f.bright };
+      return this.bed.soon();
+    }
+    if (this.covers && (k === 1 || config.engine === "copy")) {
+      (_c = this.mirror) == null ? void 0 : _c.destroy();
+      (_d = this.bent) == null ? void 0 : _d.remove();
+      this.mirror = this.bent = null;
+      return setBackdrop(this.view, "none");
+    }
     const source = config.engine === "copy" && sourceOf(this.el, o.source);
     if (source) return this.reflect(source, f);
     setBackdrop(this.view, k === 0 ? "none" : filterCss(this.frost(f), config.engine === "live" && this.lens ? this.lens.url : ""));
@@ -1643,10 +2491,11 @@ var Pane = class {
       (_a = this.hand) == null ? void 0 : _a.end();
       this.hand = null;
     } else (this.hand ||= nudge(this.el)).put(x, y, sx * k, sy * k);
-    if (config.engine === "copy") (_b = this.mirror) == null ? void 0 : _b.sync();
+    if (this.bed) this.bed.soon();
+    else if (config.engine === "copy") (_b = this.mirror) == null ? void 0 : _b.sync();
   }
   destroy() {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e;
     this.dead = true;
     (_a = this.come) == null ? void 0 : _a.destroy();
     (_b = this.hand) == null ? void 0 : _b.end();
@@ -1654,8 +2503,9 @@ var Pane = class {
     this.keep.disconnect();
     this.offTheme();
     clearTimeout(this.later);
-    (_c = this.mirror) == null ? void 0 : _c.destroy();
-    (_d = this.lens) == null ? void 0 : _d.destroy();
+    (_c = this.bed) == null ? void 0 : _c.leave(this);
+    (_d = this.mirror) == null ? void 0 : _d.destroy();
+    (_e = this.lens) == null ? void 0 : _e.destroy();
     this.pane.remove();
     this.el.classList.remove("lg-host");
     delete this.el.dataset.lgBare;
@@ -1666,18 +2516,18 @@ var Pane = class {
 
 // src/glint.js
 function rimAt(x, y, w, h, r) {
-  const a = w - 2 * r, b = h - 2 * r, q = Math.PI / 2 * r, all2 = 2 * (a + b + 2 * q);
+  const a = w - 2 * r, b = h - 2 * r, q = Math.PI / 2 * r, all3 = 2 * (a + b + 2 * q);
   const left = x < r, right = x > w - r, top = y < r, low = y > h - r, dx = left ? r - x : x - w + r, dy = top ? r - y : y - h + r;
-  if (right && top) return (a + r * Math.atan2(dx, dy)) / all2;
-  if (right && low) return (a + q + b + r * Math.atan2(dy, dx)) / all2;
-  if (left && low) return (2 * a + 2 * q + b + r * Math.atan2(dx, dy)) / all2;
-  if (left && top) return (2 * a + 3 * q + 2 * b + r * Math.atan2(dy, dx)) / all2;
+  if (right && top) return (a + r * Math.atan2(dx, dy)) / all3;
+  if (right && low) return (a + q + b + r * Math.atan2(dy, dx)) / all3;
+  if (left && low) return (2 * a + 2 * q + b + r * Math.atan2(dx, dy)) / all3;
+  if (left && top) return (2 * a + 3 * q + 2 * b + r * Math.atan2(dy, dx)) / all3;
   const near = Math.min(x, y, w - x, h - y);
-  return (near === y ? x - r : near === w - x ? a + q + y - r : near === h - y ? a + 2 * q + b + w - r - x : 2 * a + 3 * q + b + h - r - y) / all2;
+  return (near === y ? x - r : near === w - x ? a + q + y - r : near === h - y ? a + 2 * q + b + w - r - x : 2 * a + 3 * q + b + h - r - y) / all3;
 }
 var rimOf = (w, h, r) => 2 * (w + h) - (8 - 2 * Math.PI) * r;
 var bow = [[255, 72, 132], [255, 138, 76], [255, 208, 70], [96, 222, 148], [58, 186, 255], [112, 118, 255], [196, 104, 255]];
-var LONG = 0.62;
+var LONG2 = 0.62;
 var N = 256;
 var ink = new Uint8ClampedArray(N * 3);
 var glow = new Float32Array(N);
@@ -1721,7 +2571,7 @@ var Glint = class {
     if (!on) return;
     const { list, img } = this, p = img.data, from = (at * 2 % 1 + 1) % 1;
     for (let k = 0; k < list.length; k += 3) {
-      const i = list[k], u = (list[k + 1] - from + 1) % 1 / LONG;
+      const i = list[k], u = (list[k + 1] - from + 1) % 1 / LONG2;
       if (u >= 1) {
         p[i + 3] = 0;
         continue;
@@ -1738,7 +2588,7 @@ var Glint = class {
 
 // src/edge.js
 var STEP = 3;
-var NEAR = 6;
+var NEAR2 = 6;
 var DEEP = 16;
 var smooth2 = (t) => {
   t = Math.max(0, Math.min(1, t));
@@ -1796,11 +2646,11 @@ var Edge = class {
     for (const t of steps) stop2(t * r, lit(t));
     for (const t of [...steps].reverse()) stop2(h - t * r, lit(t) * o.back);
     const light = `stroke:url(#${this.id});`, glow2 = Math.min(1, o.glow), shine = Math.min(1, o.shine);
-    let all2 = 0;
+    let all3 = 0;
     this.strokes = [];
     if (glow2) for (const e of ROUND) {
-      const want = glow2 * Math.exp(-((Math.max(0, e - 1.1) / 2.8) ** 2)), a2 = 1 - (1 - want) / (1 - all2);
-      all2 = want;
+      const want = glow2 * Math.exp(-((Math.max(0, e - 1.1) / 2.8) ** 2)), a2 = 1 - (1 - want) / (1 - all3);
+      all3 = want;
       this.strokes.push(this.line(this.soft, `${light}stroke-opacity:${a2.toFixed(3)};stroke-width:${(e * 2 * S).toFixed(2)}px`));
     }
     this.hair = this.line(this.lines, `stroke:#000;stroke-opacity:${o.shade};stroke-width:${(1.1 * S).toFixed(2)}px`);
@@ -1819,10 +2669,10 @@ var Edge = class {
       N2[n] = nx;
       M[n++] = ny;
     };
-    const run2 = (from, to, lo, hi, round, near, at) => {
+    const run2 = (from, to, lo, hi, round2, near, at) => {
       at(from);
       const s = Math.sign(to - from);
-      if (near) for (const [a, b] of [[lo, lo + m + round], [hi - m - round, hi]].slice(0, 2).sort((p, q) => s * (p[0] - q[0]))) {
+      if (near) for (const [a, b] of [[lo, lo + m + round2], [hi - m - round2, hi]].slice(0, 2).sort((p, q) => s * (p[0] - q[0]))) {
         const k = Math.max(1, Math.ceil((b - a) / step));
         for (let i = 0; i <= k; i++) {
           const v = s > 0 ? a + (b - a) * i / k : b - (b - a) * i / k;
@@ -1892,7 +2742,7 @@ var Edge = class {
           end();
           continue;
         }
-        const p = seen(i, 0, way * a * (1 - smooth2((D[i] / z - NEAR) / (DEEP - NEAR)))), x = P[i * 2], y = P[i * 2 + 1], now = (p.x - x) * N2[i] + (p.y - y) * M[i] > 0 ? 1 : 0;
+        const p = seen(i, 0, way * a * (1 - smooth2((D[i] / z - NEAR2) / (DEEP - NEAR2)))), x = P[i * 2], y = P[i * 2 + 1], now = (p.x - x) * N2[i] + (p.y - y) * M[i] > 0 ? 1 : 0;
         const here = f(x) + " " + f(y), off = f(p.x) + " " + f(p.y);
         if (now !== kind2 && there.length) {
           there.push(here);
@@ -1933,7 +2783,7 @@ var water = {
   size: 130
   // px; a larger drop gives no more than one of this size
 };
-var ease = (dt, time) => 1 - Math.exp(-dt / time);
+var ease2 = (dt, time) => 1 - Math.exp(-dt / time);
 var Water = class {
   constructor() {
     this.x = new Spring();
@@ -1978,17 +2828,17 @@ var Water = class {
     was.x = x.x;
     was.y = y.x;
     if (hand) {
-      const f = ease(dt, 0.03);
+      const f = ease2(dt, 0.03);
       hand.x += (vx - hand.x) * f;
       hand.y += (vy - hand.y) * f;
     }
     if (v > 30 * scale) {
-      const f = ease(dt, 0.024);
+      const f = ease2(dt, 0.024);
       this.wx += (vx / v - this.wx) * f;
       this.wy += (vy / v - this.wy) * f;
     }
-    this.v1 += (v - this.v1) * ease(dt, c.lag);
-    this.v2 += (this.v1 - this.v2) * ease(dt, c.lag);
+    this.v1 += (v - this.v1) * ease2(dt, c.lag);
+    this.v2 += (this.v1 - this.v2) * ease2(dt, c.lag);
     const k = Math.tanh((this.v1 - this.v2) / (c.pull * scale)) * stretch, along = k * (k > 0 ? c.long : c.short), across2 = -k * (k > 0 ? c.flat : c.tall);
     const n = this.wx ** 2 + this.wy ** 2, p = n ? this.wx ** 2 / n : 1;
     ex.to = along * p + across2 * (1 - p);
@@ -2005,31 +2855,6 @@ var Water = class {
     return this.x.still() && this.y.still() && this.ex.still(2e-3) && this.ey.still(2e-3) && this.v2 < 12;
   }
 };
-
-// src/rest.js
-var SIGNS = ["pointerdown", "wheel", "scroll", "touchmove", "keydown", "visibilitychange"];
-var how = { capture: true, passive: true };
-var jobs = [];
-var timer = 0;
-var wait = (ms) => {
-  clearTimeout(timer);
-  timer = setTimeout(look, ms);
-};
-var again = () => wait(500);
-function look() {
-  if (document.hidden) return;
-  if (moving()) {
-    wait(120);
-    return;
-  }
-  SIGNS.forEach((n) => removeEventListener(n, again, how));
-  jobs.splice(0).forEach((fn) => setTimeout(fn));
-}
-function atRest(fn) {
-  if (jobs.push(fn) > 1) return;
-  SIGNS.forEach((n) => addEventListener(n, again, how));
-  again();
-}
 
 // src/drop.js
 var dropDefaults = {
@@ -2127,7 +2952,8 @@ var Room = class {
   }
   /** The window has its middle at (cx, cy), and (x, y) from its own corner. It is stretched by sx and sy. */
   stay(cx, cy, sx, sy, x, y) {
-    Object.assign(this.el.style, { left: (x - (cx + ROOM) / sx).toFixed(3) + "px", top: (y - (cy + ROOM) / sy).toFixed(3) + "px", transform: `scale(${(1 / sx).toFixed(5)},${(1 / sy).toFixed(5)})` });
+    const left = x - (cx + ROOM) / sx, top = y - (cy + ROOM) / sy, l = Math.round(left), t = Math.round(top);
+    Object.assign(this.el.style, { left: l + "px", top: t + "px", transform: `translate(${(left - l).toFixed(3)}px,${(top - t).toFixed(3)}px) scale(${(1 / sx).toFixed(5)},${(1 / sy).toFixed(5)})` });
   }
 };
 var Drop = class {
@@ -2150,6 +2976,7 @@ var Drop = class {
       this.fit();
     }
     this.shapes = /* @__PURE__ */ new Map();
+    this.inks = [];
     this.rush = this.gleam = 0;
     this.m = new Water();
     this.w = new Spring();
@@ -2165,12 +2992,48 @@ var Drop = class {
    */
   lie(pane) {
     this.pane = pane;
+    pane.drop = this;
     this.veil = make("lg-veil");
     this.edge = new Edge(this.veil);
-    if (config.engine === "live") {
-      this.el.style.zIndex = -2;
-      this.rest.before(this.veil);
-    } else this.el.after(this.veil);
+    this.arrange();
+  }
+  /** Is its glass drawn by a shader, together with that of its pane, see bed.js, or by itself, see groove.js? */
+  get drawn() {
+    var _a;
+    return !!this.lent || !!((_a = this.pane) == null ? void 0 : _a.bed);
+  }
+  lend(on) {
+    var _a;
+    if (!!this.lent === on) return;
+    this.lent = on;
+    this.bent.style.display = on ? "none" : "";
+    if (on) {
+      (_a = this.mirror) == null ? void 0 : _a.destroy();
+      this.mirror = null;
+    }
+    this.forget();
+    this.draw();
+  }
+  /** Does it lie under its pane? In Chromium, and where the glass is drawn on the picture, see bed.js. */
+  get deep() {
+    var _a;
+    return config.engine === "live" || !!((_a = this.pane) == null ? void 0 : _a.bed);
+  }
+  /** The pane may go from one way to the other. */
+  arrange() {
+    var _a;
+    if (!this.veil) return;
+    const { deep } = this;
+    this.el.style.zIndex = deep ? -2 : "";
+    if (deep) this.rest.before(this.veil);
+    else this.el.after(this.veil);
+    if (config.engine === "live") return;
+    this.bent.style.display = deep ? "none" : "";
+    (_a = this.mirror) == null ? void 0 : _a.destroy();
+    this.mirror = null;
+    this.spot = null;
+    this.forget();
+    this.draw();
   }
   /** What stays in it of the glass of its pane. */
   get glass() {
@@ -2187,9 +3050,11 @@ var Drop = class {
       this.edge.wash.style.opacity = (1 - (1 - o.veil) * h).toFixed(3);
       this.edge.draw(pane, rect, s, o.scale, k, hue);
     }
-    if (this.room) return;
+    if (!this.deep) return;
     const { lens, tint, light, halo, b: { w, h: H } } = pane;
-    lens == null ? void 0 : lens.hole((_a = s.lens) == null ? void 0 : _a.map, s.W, s.H, rect, h);
+    if (pane.bed) {
+      if (this.spot) this.spot.there = h;
+    } else lens == null ? void 0 : lens.hole((_a = s.lens) == null ? void 0 : _a.map, s.W, s.H, rect, h);
     cut(tint, rect, 0, 0, w, H);
     cut(light, rect, -halo, -halo, w + halo * 2, H + halo * 2);
   }
@@ -2198,16 +3063,15 @@ var Drop = class {
    * glass, so it bends in a way of its own, see print.js. `night`: the host is dark.
    */
   print(ink2, night) {
-    var _a, _b, _c;
-    (_a = this.ink) == null ? void 0 : _a.remove();
-    this.ink = ink2;
+    var _a;
+    this.inks.forEach((e) => e.remove());
+    this.inks = [ink2];
     if (this.room) {
-      if (!this.sheet) {
-        this.sheet = make("lg-sheet");
-        this.top.prepend(this.sheet);
-        this.desk = new Room(this.sheet);
-      }
-      this.desk.space.append(ink2);
+      this.sheets ||= [0, 1].map(() => make("lg-sheet"));
+      this.desks ||= this.sheets.map((e) => new Room(e));
+      this.top.prepend(...this.sheets);
+      this.inks.push(ink2.cloneNode(true));
+      this.desks.forEach((d, i) => d.space.append(this.inks[i]));
       this.fit();
     } else {
       this.host.insertBefore(ink2, this.top);
@@ -2217,25 +3081,48 @@ var Drop = class {
     this.night = night;
     for (const s of this.shapes.values()) {
       if (other) {
-        (_b = s.print) == null ? void 0 : _b.destroy();
+        (_a = s.print) == null ? void 0 : _a.destroy();
         s.print = null;
       }
       this.paper(s);
     }
     if (this.now) {
-      (this.sheet || ink2).style.filter = ((_c = this.now.print) == null ? void 0 : _c.url) || "";
+      this.wear(this.now);
       if (this.seen) this.draw();
+    }
+  }
+  /** Puts the print behind the lens for this shape. */
+  wear({ W, H, R, print: p }) {
+    const { sheets, inks } = this;
+    if (!inks.length || !p) return;
+    if (!sheets) {
+      inks[0].style.filter = p.url;
+      return;
+    }
+    const k = p.small, deep = p.rim / k, box = (by) => boxPath({ x: by * k, y: by * k, w: (W - by * 2) * k, h: (H - by * 2) * k, rx: Math.max(0, R - by) * k, ry: Math.max(0, R - by) * k });
+    sheets[0].style.clipPath = `inset(${(deep - 1).toFixed(2)}px round ${Math.max(0, R - deep + 1).toFixed(2)}px)`;
+    Object.assign(sheets[1].style, { right: "auto", bottom: "auto", width: W * k + "px", height: H * k + "px", borderRadius: 0, transformOrigin: "0 0", transform: `scale(${1 / k})`, clipPath: `path(evenodd,"${box(INSET * this.o.scale)}${box(deep)}")`, filter: p.url });
+  }
+  /** Shows what is printed, or hides it: then the labels themselves are back. */
+  printed(on) {
+    this.inks.forEach((e) => {
+      e.style.display = on ? "" : "none";
+    });
+    this.inked = on;
+    if (!on && !this.seen) {
+      this.wide = false;
+      this.top.style.display = "none";
     }
   }
   /** The lens for what is printed. */
   paper(s) {
-    if (s.print || !this.ink || !s.lens) return;
+    if (s.print || !this.inks.length || config.engine === "none") return;
     s.print = new Print(s, this.o.scale * s.z, this.night);
   }
   fit() {
     var _a, _b;
     (_a = this.room) == null ? void 0 : _a.fit(this.host);
-    (_b = this.desk) == null ? void 0 : _b.fit(this.host);
+    (_b = this.desks) == null ? void 0 : _b.forEach((d) => d.fit(this.host));
   }
   /** Where it should lie, in px from the host's top left corner. `inHand`: something carries it, so it goes along at once. */
   aim({ x, y, w, h }, radius, inHand) {
@@ -2310,12 +3197,16 @@ var Drop = class {
     const W = Math.ceil(w * z / 2) * 2, H = Math.ceil(h * z / 2) * 2, R = Math.min(radius * z, W / 2, H / 2), key = W + "x" + H + "x" + R.toFixed(1);
     let s = this.shapes.get(key);
     if (!s) {
-      const a = this.o, q = a.scale * z, o = { ...a, bezel: Math.min(a.bezel * q, W / 2, H / 2), depth: a.depth * q, gap: a.gap * q }, lens = config.engine === "none" ? null : new Lens(), k = a.fine || Math.min(2, dpr());
-      const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, { bezel: Math.min(o.bezel, STRIP * q) }, k, BLEED, !copy) : null;
-      const map = boxBend(W, H, R, { ...o, zoom: 1 }, k, BLEED, !copy);
-      const pad = Math.ceil(map.out) + BLEED;
-      lens == null ? void 0 : lens.set(map, W, H, { turn, pad, blur: copy && this.glass.blur ? this.glass.blur * z : null, melt: Math.max(0.4, a.melt / dpr()) });
-      s = { W, H, R, lens, pad, pull: pullOf(o), shaped: map.shaped, light: boxLight(W / z, H / z, R / z, a, dpr(), true), z, key };
+      const a = this.o, q = a.scale * z, o = { ...a, bezel: Math.min(a.bezel * q, W / 2, H / 2), depth: a.depth * q, gap: a.gap * q }, strip2 = { bezel: Math.min(o.bezel, STRIP * q) };
+      const lens = config.engine === "none" || this.drawn ? null : new Lens(), k = a.fine || Math.min(2, dpr());
+      let pad = BLEED, shaped = false;
+      if (lens) {
+        const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, strip2, k, BLEED, !copy) : null, map = boxBend(W, H, R, { ...o, zoom: 1 }, k, BLEED, !copy);
+        pad += Math.ceil(map.out);
+        shaped = map.shaped;
+        lens.set(map, W, H, { turn, pad, blur: copy && this.glass.blur ? this.glass.blur * z : null, melt: Math.max(0.4, a.melt / dpr()) });
+      }
+      s = { W, H, R, o, lens, pad, band: bandOf(W, H, strip2), pull: pullOf(o), shaped, light: boxLight(W / z, H / z, R / z, a, dpr(), true), z, key };
       this.shapes.set(key, s);
       this.paper(s);
       if (this.shapes.size > 40) {
@@ -2335,8 +3226,8 @@ var Drop = class {
   }
   /** Makes the lenses a flight will need before it starts. */
   warm(sizes) {
-    const list = sizes.map((s) => [s.w, s.h, s.r]), all2 = sizes.map((s) => s.w), most = Math.max(...all2);
-    for (let k = Math.ceil(Math.min(...all2) / STEP2) * STEP2; most - k > 1; k += STEP2) list.push([sizes[0].w, sizes[0].h, sizes[0].r, k]);
+    const list = sizes.map((s) => [s.w, s.h, s.r]), all3 = sizes.map((s) => s.w), most = Math.max(...all3);
+    for (let k = Math.ceil(Math.min(...all3) / STEP2) * STEP2; most - k > 1; k += STEP2) list.push([sizes[0].w, sizes[0].h, sizes[0].r, k]);
     clearTimeout(this.later);
     const next = () => {
       const t = performance.now();
@@ -2346,13 +3237,13 @@ var Drop = class {
     this.later = setTimeout(next, 120);
   }
   use(s) {
-    var _a, _b, _c, _d;
-    const g = this.glass, look2 = g.blur + " " + g.saturate + " " + g.bright;
-    if (this.now === s && this.look === look2) return;
+    var _a, _b, _c;
+    const g = this.glass, look3 = g.blur + " " + g.saturate + " " + g.bright;
+    if (this.now === s && this.look === look3) return;
     this.now = s;
-    this.look = look2;
+    this.look = look3;
     for (const e of [this.el, this.top]) Object.assign(e.style, { width: s.W + "px", height: s.H + "px", borderRadius: s.R + "px" });
-    if (this.ink) (this.sheet || this.ink).style.filter = ((_a = s.print) == null ? void 0 : _a.url) || "";
+    this.wear(s);
     this.bent.style.inset = -s.pad + "px";
     this.view.classList.toggle("lg-shaped", !!(s.lens && s.shaped));
     setLight(this.light, s.light);
@@ -2363,13 +3254,14 @@ var Drop = class {
     if (this.o.glint) (this.glint ||= new Glint(this.top)).fit(s.W / s.z, s.H / s.z, s.R / s.z, this.o.scale, dpr());
     this.k = -1;
     this.hue = -1;
+    if (this.drawn) return;
     if (this.room) {
-      (_b = s.lens) == null ? void 0 : _b.frost(g.blur * s.z);
-      this.bent.style.filter = filterCss({ blur: 0, saturate: this.o.saturate }, ((_c = s.lens) == null ? void 0 : _c.url) || "");
-    } else setBackdrop(this.bent, filterCss(g, ((_d = s.lens) == null ? void 0 : _d.url) || ""));
+      (_a = s.lens) == null ? void 0 : _a.frost(g.blur * s.z);
+      this.bent.style.filter = filterCss({ blur: 0, saturate: this.o.saturate }, ((_b = s.lens) == null ? void 0 : _b.url) || "");
+    } else setBackdrop(this.bent, filterCss(g, ((_c = s.lens) == null ? void 0 : _c.url) || ""));
   }
   draw() {
-    var _a, _b, _c, _d, _e, _f, _g;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     if (!this.placed) return;
     const { m, w, h, o } = this, up = Math.max(0, this.up.x), k = Math.min(1, up), g = this.gain;
     const { x: cx, y: cy, w: ww, h: hh } = m.box(w.x + g.x * 2 * up, h.x + g.y * 2 * up, o.scale);
@@ -2387,15 +3279,29 @@ var Drop = class {
     }
     const seen = k > 4e-3;
     const woke = seen && !this.seen;
-    const pane = (this.mirror || config.engine === "live") && this.pane, box = { x: cx - ww / 2, y: cy - hh / 2, w: ww, h: hh, rx: s.R * sx, ry: s.R * sy };
+    const pane = (this.mirror || this.deep) && this.pane, bed = pane == null ? void 0 : pane.bed, box = { x: cx - ww / 2, y: cy - hh / 2, w: ww, h: hh, rx: s.R * sx, ry: s.R * sy };
     if (seen !== this.seen) {
       this.seen = seen;
-      for (const e of [this.el, this.top]) e.style.display = seen ? "block" : "none";
+      this.el.style.display = seen ? "block" : "none";
       if (this.veil) Object.assign(this.veil.style, { display: seen && pane ? "block" : "none" });
-      if (!seen && pane) this.open(0, null);
+      if (!seen) {
+        if (pane) this.open(0, null);
+        this.light.style.opacity = 0;
+        (_a = this.glint) == null ? void 0 : _a.draw(0, 0);
+      }
+    }
+    const open3 = seen || !!(this.desks && this.inked);
+    if (open3 !== this.wide) {
+      this.wide = open3;
+      this.top.style.display = open3 ? "block" : "none";
     }
     const hue = o.rainbow * k * (1 + (o.rush - 1) * this.rush);
-    if (this.ink) (_a = s.print) == null ? void 0 : _a.draw(box, this.host, o.smear * k);
+    if (bed) {
+      const { blur, saturate, bright } = this.glass;
+      this.spot = seen ? { box, shape: s, k, hue: hue * o.scale * s.z, blur, saturate, bright, there: 0 } : null;
+      bed.soon();
+    }
+    (_b = s.print) == null ? void 0 : _b.draw(box, this.host, o.smear * k);
     this.rest.style.opacity = (1 - k).toFixed(3);
     if (seen) {
       this.light.style.opacity = k.toFixed(3);
@@ -2403,29 +3309,33 @@ var Drop = class {
       if (pane) this.open(k, box, hue * 2);
       if (Math.abs(k - this.k) > 4e-3 || k === 1 && this.k !== 1) {
         this.k = k;
-        (_b = s.lens) == null ? void 0 : _b.strength(k);
+        (_c = s.lens) == null ? void 0 : _c.strength(k);
       }
       if (Math.abs(hue - this.hue) * o.scale > 0.04) {
         this.hue = hue;
-        (_c = s.lens) == null ? void 0 : _c.part(hue * o.scale * s.z);
+        (_d = s.lens) == null ? void 0 : _d.part(hue * o.scale * s.z);
       }
-      (_d = this.glint) == null ? void 0 : _d.draw((m.x.x + m.y.x) * 0.4 / this.glint.rim + up * 0.12, o.glint * k * this.gleam);
-      (_e = this.desk) == null ? void 0 : _e.stay(cx, cy, sx, sy, s.W / 2, s.H / 2);
-      if (this.room) {
+      (_e = this.glint) == null ? void 0 : _e.draw((m.x.x + m.y.x) * 0.4 / this.glint.rim + up * 0.12, o.glint * k * this.gleam);
+      if (this.room && !this.drawn) {
         this.room.stay(cx, cy, sx, sy, s.pad + s.W / 2, s.pad + s.H / 2);
         if (woke) (_f = this.mirror) == null ? void 0 : _f.sync();
         if (this.mirror) Object.assign(this.ghost.style, { left: cx - ww / 2 + "px", top: cy - hh / 2 + "px", width: ww + "px", height: hh + "px", borderRadius: `${s.R * sx}px/${s.R * sy}px`, opacity: 1 - k });
       }
     }
-    (_g = this.onframe) == null ? void 0 : _g.call(this, box, k, s.pad);
+    if (open3) (_g = this.desks) == null ? void 0 : _g.forEach((d, i) => {
+      const q = i ? s.print.small : 1;
+      d.stay(cx, cy, sx / q, sy / q, s.W / 2 * q, s.H / 2 * q);
+    });
+    (_h = this.onframe) == null ? void 0 : _h.call(this, box, k, s.pad);
   }
   /** Safari and Firefox: a copy of the page under the drop, so it has something to bend. `own`: the source it was given, if any. */
-  reflect(source, look2, own) {
+  reflect(source, look3, own) {
     var _a, _b, _c;
     this.fit();
-    if (!this.space || (((_a = this.mirror) == null ? void 0 : _a.source) || null) === source && (!source || this.mirror.look === (look2 || ""))) return;
+    if (this.bent) this.bent.style.display = source || !this.inks.length ? "" : "none";
+    if (!this.space || (((_a = this.mirror) == null ? void 0 : _a.source) || null) === source && (!source || this.mirror.look === (look3 || ""))) return;
     (_b = this.mirror) == null ? void 0 : _b.destroy();
-    this.mirror = source ? new Mirror(source, this.space, look2, () => sourceOf(this.host, own), ROOM / 2) : null;
+    this.mirror = source ? new Mirror(source, this.space, look3, () => sourceOf(this.host, own), ROOM / 2) : null;
     this.ghost.style.display = source ? "" : "none";
     this.forget();
     this.draw();
@@ -2452,7 +3362,7 @@ var Drop = class {
     clearTimeout(this.later);
     this.forget();
     (_a = this.mirror) == null ? void 0 : _a.destroy();
-    for (const e of [this.el, this.top, this.rest, this.ink, this.veil]) e == null ? void 0 : e.remove();
+    for (const e of [this.el, this.top, this.rest, ...this.inks, this.veil]) e == null ? void 0 : e.remove();
   }
 };
 function boxPath({ x, y, w, h, rx, ry }) {
@@ -2469,18 +3379,18 @@ var bubble = (at, hz, jump, soon2, loud, side = 0) => ({ at, hz, jump, soon: soo
 var SOUNDS = {
   // one drop: it comes loose, it comes home, it lands under another tab. First it touches the water, then it pulls a bubble under
   drop: (any3) => {
-    const all2 = [bubble(0, any3(3400, 4200), 0, 0.01, 0.05), bubble(0.011, any3(570, 690), any3(0.45, 0.65), 0.012, 1)];
-    if (any3(0, 1) < 0.65) all2.push(bubble(any3(0.08, 0.16), any3(1500, 2300), any3(0.4, 0.8), 6e-3, any3(0.1, 0.24), any3(-0.5, 0.5)));
-    return all2;
+    const all3 = [bubble(0, any3(3400, 4200), 0, 0.01, 0.05), bubble(0.011, any3(570, 690), any3(0.45, 0.65), 0.012, 1)];
+    if (any3(0, 1) < 0.65) all3.push(bubble(any3(0.08, 0.16), any3(1500, 2300), any3(0.4, 0.8), 6e-3, any3(0.1, 0.24), any3(-0.5, 0.5)));
+    return all3;
   },
   // the letters are struck and fly apart
   splash: (any3) => {
-    const all2 = [bubble(0, any3(330, 380), 0.35, 0.03, 1), bubble(any3(0.04, 0.065), any3(470, 550), 0.35, 0.018, 0.6, any3(-0.3, 0)), bubble(any3(0.085, 0.12), any3(640, 740), 0.4, 0.013, 0.42, any3(0, 0.3))];
+    const all3 = [bubble(0, any3(330, 380), 0.35, 0.03, 1), bubble(any3(0.04, 0.065), any3(470, 550), 0.35, 0.018, 0.6, any3(-0.3, 0)), bubble(any3(0.085, 0.12), any3(640, 740), 0.4, 0.013, 0.42, any3(0, 0.3))];
     for (let i = 0, t = 0.015; i < 9; i++) {
       t += any3(0.018, 0.055);
-      all2.push(bubble(t, 950 * any3(1, 1.7) ** 2, any3(0.4, 0.9), 6e-3, any3(0.2, 0.5) * 0.9 ** i, any3(-0.8, 0.8)));
+      all3.push(bubble(t, 950 * any3(1, 1.7) ** 2, any3(0.4, 0.9), 6e-3, any3(0.2, 0.5) * 0.9 ** i, any3(-0.8, 0.8)));
     }
-    return all2;
+    return all3;
   },
   // water on its way: one small bubble, and it takes many of them
   trickle: (any3) => [bubble(0, 820 * any3(1, 1.75) ** 2, any3(0.3, 0.8), 7e-3, any3(0.35, 1) ** 2)]
@@ -2576,9 +3486,9 @@ function wake() {
   early.splice(0).forEach(sound);
 }
 var any = (a, b) => a + (b - a) * Math.random();
-function sound({ name, after, asked: asked2, ...how2 }) {
+function sound({ name, after, asked: asked3, ...how2 }) {
   const go = () => {
-    if (level && voices < MANY && performance.now() - asked2 < LATE) voices += pour(deck, tub, SOUNDS[name](any), deck.currentTime + after, how2, () => {
+    if (level && voices < MANY && performance.now() - asked3 < LATE) voices += pour(deck, tub, SOUNDS[name](any), deck.currentTime + after, how2, () => {
       voices--;
     });
   };
@@ -2699,13 +3609,13 @@ var Tabs = class {
     var _a, _b;
     if (this.el.dataset.lgLive !== void 0 || !this.items.length) return;
     const on = (_a = this.items[this.on]) == null ? void 0 : _a.el, colour = (e) => e && getComputedStyle(e).color, cs = getComputedStyle(this.el);
-    const idle = colour(((_b = this.items.find((i) => i.el !== on && !i.el.matches(":hover"))) == null ? void 0 : _b.el) || on);
+    const idle3 = colour(((_b = this.items.find((i) => i.el !== on && !i.el.matches(":hover"))) == null ? void 0 : _b.el) || on);
     const own = cs.getPropertyValue("--glass-accent").trim(), s = this.el.style;
-    s.setProperty("--lg-idle", idle);
-    s.setProperty("--lg-accent", own || colour(on) || idle);
+    s.setProperty("--lg-idle", idle3);
+    s.setProperty("--lg-accent", own || colour(on) || idle3);
     this.el.toggleAttribute("data-lg-accent", !!own);
-    this.night = !isDark(idle);
-    s.setProperty("--lg-pill", isDark(idle) ? "rgba(0,0,0,.1)" : "rgba(0,0,0,.28)");
+    this.night = !isDark(idle3);
+    s.setProperty("--lg-pill", isDark(idle3) ? "rgba(0,0,0,.1)" : "rgba(0,0,0,.28)");
   }
   marked() {
     for (const m of MARKS) {
@@ -2716,15 +3626,15 @@ var Tabs = class {
   }
   /** Nobody else keeps track of the selection, so it is done here. */
   mark(i) {
-    const now = this.items[i].el, all2 = this.items.map((t) => t.el), was = all2.find((e) => e !== now && MARKS.some((m) => matches(e, m)));
+    const now = this.items[i].el, all3 = this.items.map((t) => t.el), was = all3.find((e) => e !== now && MARKS.some((m) => matches(e, m)));
     const sel = was && MARKS.find((m) => matches(was, m));
     if (sel == null ? void 0 : sel.startsWith(".")) {
       const c = sel.slice(1);
-      all2.forEach((e) => e.classList.toggle(c, e === now));
+      all3.forEach((e) => e.classList.toggle(c, e === now));
       return;
     }
     const [, name, value] = (sel == null ? void 0 : sel.match(/^\[([\w-]+)(?:=(\w+))?/)) || [, now.getAttribute("role") === "tab" ? "aria-selected" : "aria-current", "true"];
-    if (name) all2.forEach((e) => {
+    if (name) all3.forEach((e) => {
       if (e === now) e.setAttribute(name, value || "true");
       else if (name === "aria-current") e.removeAttribute(name);
       else e.setAttribute(name, name === "data-state" ? "inactive" : "false");
@@ -2766,20 +3676,20 @@ var Tabs = class {
     delete d.lgComing;
     this.ink = inkOf(this.items);
     if (coming !== void 0) d.lgComing = coming;
-    this.ink.style.display = "none";
     this.drop.print(this.ink, this.night);
+    this.drop.printed(false);
   }
   /** From here until settle() the print is seen under the drop, and follows it. */
   live() {
     var _a, _b;
     if (this.el.dataset.lgLive === "") return;
     this.print();
-    if (this.drop.space) {
+    if (this.drop.space && !this.drop.deep) {
       const { saturate, bright } = this.drop.glass;
       this.drop.reflect(sourceOf(this.el, (_a = this.bar) == null ? void 0 : _a.o.source), this.bar ? `saturate(${saturate}) brightness(${bright})` : "", (_b = this.bar) == null ? void 0 : _b.o.source);
       this.drop.space.append(this.drop.ghost);
     }
-    this.ink.style.display = "";
+    this.drop.printed(true);
     this.el.dataset.lgLive = "";
   }
   settle() {
@@ -2788,7 +3698,7 @@ var Tabs = class {
       cut(t.el, null);
       t.was = false;
     });
-    this.ink.style.display = "none";
+    this.drop.printed(false);
     this.el.dataset.lgLive = "done";
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (this.el.dataset.lgLive !== "done") return;
@@ -2800,7 +3710,7 @@ var Tabs = class {
   frame(rect, k) {
     var _a;
     if (this.el.dataset.lgLive !== "") return;
-    this.ink.style.setProperty("--lg-big", (1 + (this.drop.o.zoom - 1) * k).toFixed(3));
+    for (const e of this.drop.inks) e.style.setProperty("--lg-big", (1 + (this.drop.o.zoom - 1) * k).toFixed(3));
     for (const t of this.items) {
       const hit = t.x < rect.x + rect.w && t.x + t.w > rect.x && t.y < rect.y + rect.h && t.y + t.h > rect.y;
       if (hit) cut(t.el, rect, t.x, t.y, t.w, t.h);
@@ -3068,6 +3978,156 @@ var Tabs = class {
   }
 };
 
+// src/groove.js
+var KNOB = [QUAD, `${HEAD}${LENS}uniform Glass g;
+uniform vec4 view,bar,base,on; // the canvas, and how fine it is; the track: its middle and half its size; its two colours
+uniform vec2 end;          // where the second colour ends, and on which side of that it is
+in vec2 p;out vec4 o;
+vec4 track(vec2 q){vec2 n;if(rim(q-bar.xy,bar.zw,min(bar.z,bar.w),n)<0.)return vec4(0);return (end.x-q.x)*end.y>0.?on+base*(1.-on.a):base;}
+// Along the rim the track is drawn out into a thread. So every pixel looks in eight places, a little further apart than it is wide
+const vec2 at[8]=vec2[8](vec2(1,-3),vec2(-1,3),vec2(5,1),vec2(-3,-5),vec2(-5,5),vec2(-7,-1),vec2(3,7),vec2(7,-7));
+void main(){
+  vec4 c=vec4(0);vec2 to,aside;for(int i=0;i<8;i++)if(through(g,p+at[i]/(8.*view.z),to,aside)>0.)c+=track(to);
+  o=c/8.;
+}`];
+var MOST2 = 3;
+var idle2 = [];
+var able2 = typeof WebGL2RenderingContext !== "undefined";
+var made = 0;
+var Sheet2 = class extends Shader {
+  constructor() {
+    const el = make("lg-groove"), c = make("", el, "canvas");
+    super(c);
+    this.el = el;
+    el.setAttribute("aria-hidden", "true");
+    made++;
+    c.addEventListener("webglcontextlost", (e) => e.preventDefault());
+    c.addEventListener("webglcontextrestored", () => {
+      var _a;
+      this.start();
+      (_a = this.user) == null ? void 0 : _a.drop.draw();
+    });
+    this.start();
+  }
+  start() {
+    super.start();
+    this.knob = this.program(KNOB, ["T"]);
+  }
+};
+var fails = () => {
+  able2 = false;
+  return null;
+};
+function lend2() {
+  try {
+    return idle2.pop() || (made < MOST2 ? new Sheet2() : null);
+  } catch {
+    return fails();
+  }
+}
+var asked2 = false;
+function groovesAhead() {
+  if (asked2 || !able2) return;
+  asked2 = true;
+  atRest(() => {
+    const s = made ? null : lend2();
+    let n = 0;
+    if (s) {
+      idle2.push(s);
+      (function look3() {
+        try {
+          if (!s.ready && n++ < 60) requestAnimationFrame(look3);
+        } catch {
+          fails();
+        }
+      })();
+    }
+  });
+}
+var plain = (e) => getComputedStyle(e).backgroundImage === "none";
+var Groove = class {
+  constructor(drop, track, fill) {
+    this.drop = drop;
+    this.track = track;
+    this.fill = fill;
+  }
+  /** Can it be drawn at all? A track may have more in it than colours. */
+  get able() {
+    return able2 && plain(this.track) && plain(this.fill);
+  }
+  /**
+   * box: where the knob is, k: how far it is up. much: how much there is of the second colour, end: where that ends, px, and
+   * on which side of it it lies. Returns whether it is drawn: as long as it is not, the track itself has to be seen.
+   */
+  draw(box, k, { much, end, side }) {
+    if (k <= 4e-3) {
+      this.rest();
+      return false;
+    }
+    const { drop, track: t } = this, s = this.sheet ||= lend2(), { now } = drop;
+    if (!s) return false;
+    s.user = this;
+    let ok = false;
+    try {
+      ok = s.ready;
+    } catch {
+      fails();
+    }
+    if (!ok) {
+      if (able2) this.later ||= requestAnimationFrame(() => {
+        this.later = 0;
+        drop.draw();
+      });
+      return false;
+    }
+    this.lay(s);
+    const over = rgba(getComputedStyle(drop.rest).backgroundColor), ink2 = (e, m) => {
+      const c2 = rgba(getComputedStyle(e).backgroundColor), a = c2[3] * m;
+      return [0, 1, 2].map((i) => (c2[i] * k + over[i] * (1 - k)) / 255 * a).concat(a);
+    };
+    const { gl, canvas: c, knob: knob2 } = s, { x: X, y: Y, dpr: dpr2 } = this.at, w = c.width / dpr2, h = c.height / dpr2, x = box.x + box.w / 2 + X, y = box.y + box.h / 2 + Y;
+    gl.viewport(0, 0, c.width, c.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(knob2.p);
+    s.glass(knob2, "g", { x, y, sx: box.w / now.W, sy: box.h / now.H, w: now.W, h: now.H, r: now.R, k, pull: 0, hue: 0, band: now.band, o: now.o });
+    s.set(knob2, {
+      view: [w, h, dpr2, 0],
+      box: [x - box.w / 2 - 1, y - box.h / 2 - 1, x + box.w / 2 + 1, y + box.h / 2 + 1],
+      base: ink2(t, 1),
+      on: ink2(this.fill, much),
+      end: [end + X, side],
+      bar: [t.offsetLeft + t.offsetWidth / 2 + X, t.offsetTop + t.offsetHeight / 2 + Y, t.offsetWidth / 2, t.offsetHeight / 2]
+    });
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return true;
+  }
+  /** The canvas covers the whole control, with room for a knob that reaches over it. */
+  lay({ el, canvas: c }) {
+    var _a;
+    const { host, el: before, h: { to: room2 } } = this.drop, dpr2 = Math.min(3, window.devicePixelRatio || 1), r = host.getBoundingClientRect(), W = host.clientWidth, H = host.clientHeight;
+    if (el.parentNode === host && ((_a = this.at) == null ? void 0 : _a.key) === [W, H, room2, dpr2].join()) return;
+    const { fine: n, left, top } = grid(host), snap = (v) => Math.round((v - room2) * n) / n - (v - room2), x = snap(r.left + host.clientLeft - left), y = snap(r.top + host.clientTop - top), w = Math.ceil((W + room2 * 2) * n) / n, h = Math.ceil((H + room2 * 2) * n) / n, cw = Math.round(w * dpr2), ch = Math.round(h * dpr2);
+    this.at = { key: [W, H, room2, dpr2].join(), x: room2 - x, y: room2 - y, dpr: dpr2 };
+    if (c.width !== cw || c.height !== ch) {
+      c.width = cw;
+      c.height = ch;
+    }
+    Object.assign(el.style, { left: px(x - room2), top: px(y - room2), width: px(w), height: px(h) });
+    if (el.parentNode !== host) before.before(el);
+  }
+  /** The knob is back. Another one may have the canvas. */
+  rest() {
+    cancelAnimationFrame(this.later);
+    this.later = 0;
+    const s = this.sheet;
+    if (!s) return;
+    this.sheet = s.user = null;
+    s.el.remove();
+    idle2.push(s);
+  }
+};
+
 // src/controls.js
 var clamp2 = (v, a, b) => Math.max(a, Math.min(b, v));
 var JUMP = 12;
@@ -3087,6 +4147,11 @@ var Control = class {
     this.drop = new Drop(el, { ...drop, ...cssOptions(el, "--glass-drop-"), ...clean(this.o.drop) }, (rect, k) => this.frame(rect, k));
     this.drop.rest.classList.add("lg-knob");
     (_a = this.drop.ghost) == null ? void 0 : _a.classList.add("lg-knob");
+    if (this.drop.space) {
+      this.groove = new Groove(this.drop, this.track, this.fill);
+      this.look();
+      groovesAhead();
+    }
     this.off = [];
     this.listen = listener(this.off);
     this.size = new ResizeObserver(() => this.sync(true));
@@ -3106,16 +4171,23 @@ var Control = class {
   frame(rect, k) {
     var _a, _b;
     const { x0, x1, w } = this.g, f = clamp2((this.drop.m.x.x - w / 2 - x0) / (x1 - x0 || 1), 0, 1);
-    if (this.drop.space) {
-      const up = k > 4e-3, ask = !this.copy || up && !this.up, t = this.track;
-      this.up = up;
-      if (ask) this.soak();
-      if (!this.copy) {
-        this.copy = this.drop.space.appendChild(t.cloneNode(true));
-        this.drop.space.appendChild(this.drop.ghost);
+    if (this.groove) {
+      const up = k > 4e-3, t = this.track, { drop } = this;
+      if (up && !this.up) {
+        this.up = up;
+        this.look();
       }
-      Object.assign(this.copy.style, { inset: "auto", left: t.offsetLeft + "px", top: t.offsetTop + "px", width: t.offsetWidth + "px", height: t.offsetHeight + "px" });
-      cut(t, k > 4e-3 ? rect : null, t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight);
+      this.up = up;
+      let bent = up;
+      if (drop.lent) bent = this.groove.draw(rect, k, this.inked(f));
+      else if (up) {
+        if (!this.copy) {
+          this.copy = drop.space.appendChild(t.cloneNode(true));
+          drop.space.appendChild(drop.ghost);
+        }
+        Object.assign(this.copy.style, { inset: "auto", clipPath: "", left: t.offsetLeft + "px", top: t.offsetTop + "px", width: t.offsetWidth + "px", height: t.offsetHeight + "px" });
+      }
+      cut(t, bent ? rect : null, t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight);
     }
     this.show(f);
     (_a = this.onshow) == null ? void 0 : _a.call(this, f);
@@ -3125,9 +4197,19 @@ var Control = class {
       (_b = this.landed) == null ? void 0 : _b.call(this);
     }
   }
-  /** Asked at every lift, because the page may have got another picture or another theme since. On a panel of glass the copy is tinted like the panel. */
-  soak() {
-    const source = sourceOf(this.el, this.o.source), p = source && paneUnder(this.el), { space } = this.drop;
+  /**
+   * What is there to bend? Asked at every lift, because the page may have got another picture or another theme since. On a
+   * plain page, and on a panel of glass, the track is all there is to see. But a picture is bent as well, and that takes a copy of it.
+   */
+  look() {
+    const source = sourceOf(this.el, this.o.source), p = source && paneUnder(this.el), { rainbow, blur } = this.drop.o, alone = (!source || !!p) && !rainbow && !blur && this.groove.able;
+    if (!alone) this.groove.rest();
+    this.drop.lend(alone);
+    if (!alone) this.soak(source, p);
+  }
+  /** On a panel of glass the copy is tinted like the panel. */
+  soak(source, p) {
+    const { space } = this.drop;
     this.drop.reflect(source, p ? `saturate(${p.o.saturate})` : "", this.o.source);
     if (p && !this.wash) {
       this.wash = make("lg-wash lg-flood");
@@ -3154,9 +4236,11 @@ var Control = class {
     return this.sync(true);
   }
   destroy() {
+    var _a;
     this.dead = true;
     this.off.forEach((f) => f());
     this.size.disconnect();
+    (_a = this.groove) == null ? void 0 : _a.rest();
     this.drop.destroy();
     this.track.remove();
     this.el.classList.remove("lg-host", "lg-switch", "lg-slider");
@@ -3176,6 +4260,10 @@ var Switch = class extends Control {
   }
   paint(fill, f) {
     fill.style.opacity = getComputedStyle(this.el).direction === "rtl" ? 1 - f : f;
+  }
+  /** The same, for the shader: how much there is of the second colour, where that ends, and on which side of it it lies. */
+  inked(f) {
+    return { much: getComputedStyle(this.el).direction === "rtl" ? 1 - f : f, end: 1e5, side: 1 };
   }
   wire() {
     const { el, input } = this, at = (e) => {
@@ -3262,6 +4350,10 @@ var Slider = class extends Control {
   paint(fill, f) {
     const { w, x1 } = this.g, p = (w / 2 + f * x1).toFixed(2) + "px", rtl = getComputedStyle(this.el).direction === "rtl";
     fill.style.clipPath = rtl ? `inset(0 0 0 ${p})` : `inset(0 calc(100% - ${p}) 0 0)`;
+  }
+  inked(f) {
+    const { w, x1 } = this.g;
+    return { much: 1, end: this.track.offsetLeft + w / 2 + f * x1, side: getComputedStyle(this.el).direction === "rtl" ? -1 : 1 };
   }
   wire() {
     this.listen(this.input, "pointerdown", (e) => {
@@ -3493,6 +4585,9 @@ var Button = class extends Pane {
     this.solid = a > 0.5 && Math.max(r, g, b) - Math.min(r, g, b) > 45;
     return this.solid ? `rgba(${r},${g},${b},${a})` : super.thin([r, g, b, a]);
   }
+  get covers() {
+    return this.solid && this.full > 0.99;
+  }
   paint() {
     this.solid = false;
     super.paint();
@@ -3601,9 +4696,9 @@ var bead = { blur: 0.8, bezel: 0, depth: 26, gap: 8, profile: "drop", saturate: 
 var JOINED = /[֐-ࣿऀ-෿฀-໿က-႟יִ-﻿]/;
 function drawText(el, x, left, top, k) {
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = document.createRange();
-  const put = (s, px, py) => {
+  const put = (s, px2, py) => {
     x.save();
-    x.translate(px, py);
+    x.translate(px2, py);
     x.transform(1, 5e-4, 0, 1, 0, 0);
     x.fillText(s, 0, 0);
     x.restore();
@@ -3654,6 +4749,9 @@ var Letters = class extends Pane {
     });
     this.words.observe(el, { subtree: true, characterData: true, childList: true });
   }
+  get simple() {
+    return false;
+  }
   build() {
     super.build();
     this.el.classList.add("lg-letters");
@@ -3688,16 +4786,16 @@ var Letters = class extends Pane {
       x.restore();
     }
     yield;
-    const img = x.getImageData(0, 0, W, H), px = img.data, alpha = new Uint8ClampedArray(W * H);
-    for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3];
-    const wide = (o.round ?? b.size * 0.0235) * k, round = Math.sqrt(wide * wide + 0.25) - 0.5;
+    const img = x.getImageData(0, 0, W, H), px2 = img.data, alpha = new Uint8ClampedArray(W * H);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = px2[i * 4 + 3];
+    const wide = (o.round ?? b.size * 0.0235) * k, round2 = Math.sqrt(wide * wide + 0.25) - 0.5;
     let a = alpha;
-    if (round >= 0.4) {
-      a = yield* smooth(alpha, W, H, round);
-      const hard = Math.max(1, round * 0.9);
+    if (round2 >= 0.4) {
+      a = yield* smooth(alpha, W, H, round2);
+      const hard = Math.max(1, round2 * 0.9);
       for (let i = 0; i < a.length; i++) {
         alpha[i] = (a[i] - 127.5) * hard + 127.5;
-        px[i * 4 + 3] = alpha[i];
+        px2[i * 4 + 3] = alpha[i];
       }
       x.putImageData(img, 0, 0);
     }
@@ -3724,7 +4822,8 @@ var Letters = class extends Pane {
       e.style.webkitMask = mask;
       e.style.mask = mask;
     }
-    if (!this.lens) return;
+    if (config.engine === "none") return;
+    this.lens ||= new Lens();
     this.pad = 0;
     this.lens.set(fieldBend(d, soft2, W, H, k, opt), b.w, b.h, { turn: o.rainbow ? fieldTurn(d, soft2, W, H, k, opt.bezel * 0.5) : null, blur: config.engine === "copy" ? o.blur : null });
   }
@@ -3828,7 +4927,7 @@ function* cutUp(depth, w, h, deep) {
       const m = list.length;
       if (!m) continue;
       const c = Math.min(1, Math.max(0, d / deep)), own = soft2 * Math.max(0.3, Math.sqrt(c / (2 - c)));
-      let best = Infinity, all2 = 0;
+      let best = Infinity, all3 = 0;
       for (let k = 0; k < m; k++) {
         const s = list[k], q = (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y);
         far[k] = q;
@@ -3836,11 +4935,11 @@ function* cutUp(depth, w, h, deep) {
       }
       for (let k = 0; k < m; k++) {
         const a = own * (far[k] - best);
-        all2 += far[k] = a > 40 ? 0 : Math.exp(-a);
+        all3 += far[k] = a > 40 ? 0 : Math.exp(-a);
       }
-      sum[n] = Math.log(all2) - own * best;
+      sum[n] = Math.log(all3) - own * best;
       if (d > 0) for (let k = 0; k < m; k++) {
-        const share = far[k] / all2;
+        const share = far[k] / all3;
         if (share < 1e-6) continue;
         const s = list[k];
         s.r += share * sx * sy;
@@ -4051,9 +5150,6 @@ var Voice = class {
 };
 
 // src/liquid.js
-var HEAD = `#version 300 es
-precision highp float;precision highp sampler2D;
-`;
 var MELT = [
   `${HEAD}layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in float c;
 uniform vec4 area;out vec2 p;flat out vec4 va,vb;
@@ -4067,9 +5163,10 @@ void main(){
   o=vec4(mix(f.yz,g,m),1,clamp(m,0.,1.))*exp(k*clamp(mix(l,r-n,m),-70.,50.));
 }`
 ];
-var GLASS = [
+var GLASS2 = [
   `${HEAD}void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`,
-  `${HEAD}uniform sampler2D M,L,A,B;   // all beads together, the profile of the edge, the picture now and the one before
+  `${HEAD}${LENS}uniform Glass lid;uniform vec4 wear;   // glass that lies over the letters, if there is any, its colour, its brightness, its frost
+uniform sampler2D M,L,A,B;   // all beads together, the profile of the edge, the picture now and the one before
 uniform vec4 view,area,pa,pb,lens,look,lamp,tint,torch;uniform vec3 rest,melt;uniform vec2 has;uniform float fade;
 out vec4 o;
 vec4 at(vec2 p){return texture(M,(p-area.xy)/area.zw);}
@@ -4080,7 +5177,8 @@ vec4 pic(vec2 p){
 }
 float sq(float x){return x*x;}
 void main(){
-  float px=view.z,bezel=lens.x;vec2 p=view.xy+vec2(gl_FragCoord.x,view.w-gl_FragCoord.y)*px;
+  float px=view.z,bezel=lens.x;vec2 p=view.xy+vec2(gl_FragCoord.x,view.w-gl_FragCoord.y)*px,to,aside;
+  bool under=wear.x>0.&&through(lid,p,to,aside)>0.;if(under){p=to;px=max(px,wear.w);}
   // sky: where the light comes from. Near the hand it turns towards the hand, so every gleam slides along as the hand moves
   vec2 hand=torch.xy-p;float wide=rest.z*38.,near=torch.z*exp(-dot(hand,hand)/(wide*wide));
   vec2 sky=normalize(mix(vec2(lamp.y,-lamp.x),hand/(length(hand)+wide*.12),near)+1e-5);
@@ -4117,24 +5215,20 @@ void main(){
   float w=white+black*(1.-white);
   c=vec4(c.rgb*(1.-w)+white,c.a*(1.-w)+w)*cover;
   o=vec4(c.rgb+gold*(1.-cover),c.a+dark*(1.-cover))*look.w;
+  if(under)o.rgb=min(max(mix(vec3(dot(o.rgb,vec3(.213,.715,.072))),o.rgb,wear.y),0.)*wear.z,o.a);
 }`
 ];
-var Wet = class {
+var Wet = class extends Shader {
   constructor(canvas2) {
-    const gl = this.gl = canvas2.getContext("webgl2", { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true });
-    if (!gl || !(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"))) throw new Error("liquid-glass: no WebGL 2 with float targets");
-    this.canvas = canvas2;
+    super(canvas2);
     this.start();
   }
   start() {
+    super.start();
     const { gl } = this;
-    this.tex = {};
-    this.units = 0;
-    this.most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    this.side = gl.getExtension("KHR_parallel_shader_compile");
-    this.able = false;
+    if (!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"))) throw new Error("liquid-glass: no float targets");
     this.melt = this.program(MELT, ["F", "S"]);
-    this.glass = this.program(GLASS, ["M", "L", "A", "B"]);
+    this.word = this.program(GLASS2, ["M", "L", "A", "B", "T"]);
     this.blank(this.tex.C = { unit: this.units++ });
     this.target = gl.createFramebuffer();
     this.sized = "";
@@ -4147,61 +5241,6 @@ var Wet = class {
       gl.vertexAttribPointer(i, n, gl.FLOAT, false, 36, at);
       gl.vertexAttribDivisor(i, 1);
     });
-  }
-  program(text, textures) {
-    const { gl } = this, p = gl.createProgram();
-    [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach((type, i) => {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, text[i]);
-      gl.compileShader(s);
-      gl.attachShader(p, s);
-    });
-    gl.linkProgram(p);
-    for (const n of textures) this.blank(this.tex[n] = { unit: this.units++ });
-    return { p, textures, at: {} };
-  }
-  /** An empty texture, in the place of the one that was there. */
-  blank(t) {
-    const { gl } = this;
-    if (t.id) gl.deleteTexture(t.id);
-    t.id = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0 + t.unit);
-    gl.bindTexture(gl.TEXTURE_2D, t.id);
-    for (const [k, w] of [["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"], ["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"]]) gl.texParameteri(gl.TEXTURE_2D, gl["TEXTURE_" + k], gl[w]);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-  }
-  /** Shaders are compiled beside the page, and whoever asks how it went has to wait for them. So the first question is only whether they are done. */
-  get ready() {
-    const { gl, side, melt, glass: glass3 } = this;
-    if (this.able) return true;
-    if (gl.isContextLost() || side && [melt, glass3].some(({ p }) => !gl.getProgramParameter(p, side.COMPLETION_STATUS_KHR))) return false;
-    for (const { p, textures, at } of [melt, glass3]) {
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)).join("") || gl.getProgramInfoLog(p) || "link");
-      gl.useProgram(p);
-      for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--; ) {
-        const { name } = gl.getActiveUniform(p, i);
-        at[name] = gl.getUniformLocation(p, name);
-      }
-      for (const n of textures) gl.uniform1i(at[n], this.tex[n].unit);
-    }
-    return this.able = true;
-  }
-  /** Numbers, as half floats: those can be smoothed by any WebGL 2. */
-  floats(name, w, h, data) {
-    const { gl } = this, t = this.tex[name];
-    gl.activeTexture(gl.TEXTURE0 + t.unit);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data);
-  }
-  /** Takes a picture in. False: the browser does not hand it over, not yet or not at all. */
-  picture(el, moving2, name = "A") {
-    const { gl } = this, t = this.tex[name], ask = !moving2 && config.engine !== "live";
-    if (ask) gl.getError();
-    gl.activeTexture(gl.TEXTURE0 + t.unit);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
-    if (ask && gl.getError()) return false;
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, moving2 ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
-    if (!moving2) gl.generateMipmap(gl.TEXTURE_2D);
-    return true;
   }
   /** The same for a large photo that is unpacked already. It goes over in strips: all at once would hold up two or three pictures of an animation. */
   *strips(map, name, rows = 128) {
@@ -4230,15 +5269,9 @@ var Wet = class {
     }
     this.blank(C);
   }
-  set({ at }, values) {
-    for (const n in values) {
-      const v = [].concat(values[n]);
-      if (at[n]) this.gl[`uniform${v.length}fv`](at[n], v);
-    }
-  }
-  /** rows: 9 numbers for every bead. W, H: how finely the beads are added up. */
-  draw(rows, values, W, H) {
-    const { gl, canvas: c, melt, glass: glass3, tex: { M } } = this;
+  /** rows: 9 numbers for every bead. W, H: how finely the beads are added up. lid: the glass that lies over them. */
+  draw(rows, values, W, H, lid) {
+    const { gl, canvas: c, melt, word, tex: { M } } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
     if (this.sized !== W + "x" + H) {
       this.sized = W + "x" + H;
@@ -4260,17 +5293,11 @@ var Wet = class {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, M.id);
     gl.viewport(0, 0, c.width, c.height);
-    gl.useProgram(glass3.p);
-    this.set(glass3, values);
+    gl.useProgram(word.p);
+    this.set(word, values);
+    if (lid) this.glass(word, "lid", lid);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-};
-var smaller = (el, w, h) => {
-  const k = Math.min(1, 4096 / Math.max(w, h)), c = make("", null, "canvas");
-  c.width = Math.ceil(w * k);
-  c.height = Math.ceil(h * k);
-  c.getContext("2d").drawImage(el, 0, 0, c.width, c.height);
-  return c;
 };
 var Liquid = class extends Letters {
   build() {
@@ -4418,7 +5445,7 @@ var Liquid = class extends Letters {
   }
   /** Takes the picture in; if another one was there, the new one fades in over it. */
   take(source) {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e, _f, _g;
     if (this.source !== source) {
       (_a = this.source) == null ? void 0 : _a.removeEventListener("load", this.fresh);
       (_b = this.source) == null ? void 0 : _b.removeEventListener("loadeddata", this.fresh);
@@ -4453,21 +5480,21 @@ var Liquid = class extends Letters {
         else this.wet.picture(source, true);
         if (!this.busy) this.draw();
       });
-      const still2 = shownOf(source);
-      if (!still2 || still2 !== source && this.lent === still2) return;
-      this.lent = still2 === source ? null : still2;
+      const still = shownOf(source);
+      if (!still || still !== source && this.lent === still) return;
+      this.lent = still === source ? null : still;
     }
     const pic = this.lent || source, key = pic.currentSrc || pic.src || "canvas", [w, h] = PICTURES[pic.tagName](pic), film = pic.tagName === "VIDEO";
     let ok;
     if (!w || key === this.taken && pic.tagName === "IMG") return;
     if (pic.complete === false) return;
-    const large = Math.max(w, h) > this.wet.most, it = this.beside(pic) ? this.bring(key) : null;
+    const large = Math.max(w, h) > this.wet.most, it = ((_f = this.coming) == null ? void 0 : _f.key) === key ? this.coming : this.beside(pic) ? this.bring(key) : null;
     if (it && it.ok === void 0) {
       it.wanted = true;
       return;
     }
     try {
-      ok = !!(it == null ? void 0 : it.ok) || !large && this.wet.picture(pic, film, "C");
+      ok = !!(it == null ? void 0 : it.ok) || !large && this.wet.picture(pic, film, this.wet.tex.C);
       if (!ok && !large && pic.decode) {
         this.tries = this.asked === key ? this.tries + 1 : 1;
         this.asked = key;
@@ -4477,7 +5504,7 @@ var Liquid = class extends Letters {
           return;
         }
       }
-      ok ||= this.wet.picture(smaller(pic, w, h), film, "C");
+      ok ||= this.wet.picture(smaller(pic, w, h), film, this.wet.tex.C);
     } catch {
     }
     if (!ok) {
@@ -4485,7 +5512,7 @@ var Liquid = class extends Letters {
       this.refresh(true);
       return;
     }
-    (_f = this.coming) == null ? void 0 : _f.off();
+    (_g = this.coming) == null ? void 0 : _g.off();
     this.coming = null;
     this.wet.turn();
     if (this.taken || this.bare) {
@@ -4538,10 +5565,24 @@ var Liquid = class extends Letters {
   }
   /** Gets the picture ready that will be behind the letters next, so that nothing has to wait once it is there. */
   async ahead(pic) {
-    var _a;
+    var _a, _b;
     await ((_a = pic.decode) == null ? void 0 : _a.call(pic).catch(() => {
     }));
-    if (this.wet && !this.dead && pic.naturalWidth && this.beside(pic)) await this.bring(pic.currentSrc || pic.src).done;
+    if (!this.wet || this.dead || !pic.naturalWidth) return;
+    const key = pic.currentSrc || pic.src;
+    if (this.beside(pic)) {
+      await this.bring(key).done;
+      return;
+    }
+    if (config.engine !== "copy") return;
+    await bedAhead(pic);
+    await new Promise((f) => requestAnimationFrame(f));
+    if (((_b = this.coming) == null ? void 0 : _b.key) === key || this.taken === key || this.dead || this.blind || Math.max(...PICTURES.IMG(pic)) > this.wet.most) return;
+    try {
+      if (this.wet.picture(pic, false, this.wet.tex.C)) this.coming = { key, ok: true, off() {
+      } };
+    } catch {
+    }
   }
   /** Is there anything to draw with yet? If not, it is asked again in the next frame. */
   get compiled() {
@@ -4584,9 +5625,34 @@ var Liquid = class extends Letters {
       lamp: [Math.cos(r), Math.sin(r), o.shine, o.rim],
       tint: [t[0] / 255, t[1] / 255, t[2] / 255, t[3]],
       rest: [o.shade, 0.42, blur],
-      torch: [torch.x, torch.y, torch.near, torch.fast]
-    }, Math.round(a.w * a.m), Math.round(a.h * a.m));
+      torch: [torch.x, torch.y, torch.near, torch.fast],
+      wear: this.lid ? [1, this.lid.saturate, this.lid.bright, this.lid.blur] : [0, 1, 1, 0]
+    }, Math.round(a.w * a.m), Math.round(a.h * a.m), this.lid);
     spill(this);
+  }
+  /**
+   * Safari and Firefox: other glass may pass over the letters, and what it shows of them they have to draw themselves.
+   * list: all the glass on the same picture, see places() in bed.js, whose corner is at (left, top) in the window.
+   * One piece has to do: the one that covers most of the word.
+   */
+  under(list, left, top) {
+    if (!this.beads || !this.area) return;
+    const p = this.pane.getBoundingClientRect(), k = p.width / this.b0.w || 1, { ink: i, area: a } = this;
+    let lid = null, most = 0;
+    for (const g of list) {
+      if (!g.el) continue;
+      const x = (g.x + left - p.left) / k, y = (g.y + top - p.top) / k, w = g.w * g.sx / k / 2, h = g.h * g.sy / k / 2;
+      const on = (x0, y0, x1, y1) => Math.max(0, Math.min(x + w, x1) - Math.max(x - w, x0)) * Math.max(0, Math.min(y + h, y1) - Math.max(y - h, y0)), much = on(i.x0, i.y0, i.x1, i.y1) * 1e3 + on(a.x, a.y, a.x + a.w, a.y + a.h);
+      if (much > most && above(g.el, this.el)) {
+        most = much;
+        lid = { ...g, x, y, sx: g.sx / k, sy: g.sy / k, blur: g.blur / k };
+      }
+    }
+    const key = lid && [lid.x, lid.y, lid.sx * lid.w, lid.sy * lid.h, lid.k * 50, lid.saturate * 50, lid.bright * 50, lid.blur * 5].map((v) => Math.round(v * 20)).join();
+    if (key === this.lying) return;
+    this.lying = key;
+    this.lid = lid;
+    if (!this.busy) this.draw();
   }
   /** Is there any of this glass in that part of the window? */
   covers(f) {
@@ -4801,7 +5867,7 @@ var Liquid = class extends Letters {
 
 // src/index.js
 var kinds = { panel: Pane, tabs: Tabs, switch: Switch, slider: Slider, scrubber: Scrubber, button: Button, clear: Clear, text: Liquid };
-var made = /* @__PURE__ */ new WeakMap();
+var made2 = /* @__PURE__ */ new WeakMap();
 var waiting2 = /* @__PURE__ */ new Set();
 function glass2(target, options = {}) {
   if (typeof document === "undefined") return null;
@@ -4812,22 +5878,22 @@ function glass2(target, options = {}) {
     const Kind = kinds[type];
     if (!Kind) throw new Error(`liquid-glass: unknown type "${type}"`);
     const it = new Kind(el, o);
-    made.set(el, it);
+    made2.set(el, it);
     return it;
   });
   return list.length === 1 ? out[0] : out;
 }
 glass2.get = (el) => {
   if (waiting2.has(el)) return glass2(el);
-  const it = made.get(el);
+  const it = made2.get(el);
   return it && !it.dead ? it : null;
 };
 glass2.remove = (el) => {
   var _a;
   if (!waiting2.delete(el)) (_a = glass2.get(el)) == null ? void 0 : _a.destroy();
-  made.delete(el);
+  made2.delete(el);
 };
-var all = (n) => n.nodeType === 1 ? [n, ...n.querySelectorAll("[data-glass]")].filter((e) => !e.closest(".lg-space,.lg-bent")) : [];
+var all2 = (n) => n.nodeType === 1 ? [n, ...n.querySelectorAll("[data-glass]")].filter((e) => !e.closest(".lg-space,.lg-bent")) : [];
 function later(list) {
   const make2 = (el) => {
     if (!waiting2.has(el) || !el.isConnected) return waiting2.delete(el);
@@ -4836,7 +5902,7 @@ function later(list) {
     });
     glass2(el);
   };
-  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 30)), far = [], first = [];
+  const idle3 = window.requestIdleCallback || ((f) => setTimeout(f, 30)), far = [], first = [];
   const near = new IntersectionObserver((seen) => seen.forEach((e) => {
     if (e.isIntersecting) {
       near.unobserve(e.target);
@@ -4852,7 +5918,7 @@ function later(list) {
   const rest2 = () => {
     const el = far.shift();
     if (!el) return near.disconnect();
-    idle(() => {
+    idle3(() => {
       try {
         make2(el);
       } finally {
@@ -4878,20 +5944,20 @@ function auto(root = document) {
     if (e.hasAttribute("data-glass") && !glass2.get(e)) glass2(e);
   };
   const drop = (e) => {
-    if ((made.has(e) || waiting2.has(e)) && !e.isConnected) glass2.remove(e);
+    if ((made2.has(e) || waiting2.has(e)) && !e.isConnected) glass2.remove(e);
   };
   const top = root === document ? document.documentElement : root;
-  later(all(top).filter((e) => e.hasAttribute("data-glass") && !glass2.get(e)));
+  later(all2(top).filter((e) => e.hasAttribute("data-glass") && !glass2.get(e)));
   const seen = new MutationObserver((list) => list.forEach((m) => {
     if (m.type === "attributes") {
       const e = m.target;
       if (m.oldValue === e.getAttribute("data-glass")) return;
-      if (made.has(e) || waiting2.has(e)) glass2.remove(e);
+      if (made2.has(e) || waiting2.has(e)) glass2.remove(e);
       if (!e.closest(".lg-space,.lg-bent")) add(e);
       return;
     }
-    m.removedNodes.forEach((n) => all(n).forEach(drop));
-    m.addedNodes.forEach((n) => all(n).forEach(add));
+    m.removedNodes.forEach((n) => all2(n).forEach(drop));
+    m.addedNodes.forEach((n) => all2(n).forEach(add));
   }));
   seen.observe(top, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-glass"], attributeOldValue: true });
   return () => seen.disconnect();

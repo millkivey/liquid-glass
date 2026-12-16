@@ -9,27 +9,32 @@ import { config } from './base.js';
 export const SPILL = 60;
 
 const glass = (scale, most) => ({ bezel: Math.min(10.5 * scale, most), depth: 4 * scale, gap: 23.5 * scale, ior: 1.5, profile: 'round', most: 13 * scale, near: true });
-const INSET = 0.3;                 // the print ends this much inside the rim: the very last of the glass would look right across the bar
+export const INSET = 0.3;                 // the print ends this much inside the rim: the very last of the glass would look right across the bar
 const PART = 0.2, ALONG = 1.4;     // how much more red and blue are bent than green, and how far they go along the rim, px
 const SOFT = 0.3;                  // where the glass stretches the print, its edges turn soft. Otherwise they would be made of steps
 // The print is read four times, every time bent a little more. What each reading gives to red, green and blue: they
 // overlap, so one colour runs into the next. With one reading for each there would be three hard copies.
 const READINGS = [[-0.85, 0.6, 0, 0], [-0.3, 0.4, 0.5, 0], [0.3, 0, 0.5, 0.4], [0.85, 0, 0, 0.6]], PLENTY = 0.6;
-// Safari works its filters out on the processor, pixel by pixel. There the print is read once, and its colours stay together.
-const ONCE = [[0, 1, 1, 1]], safari = () => typeof GestureEvent !== 'undefined';
+// Safari and Firefox work their filters out on the processor, pixel by pixel and step by step. So there only the rim goes
+// through the filter, the middle of the print simply lies there, and on a fine screen the rim has fewer pixels than the
+// screen: it is drawn out and soft anyway. In Safari it is also read only once, and its colours stay together.
+const ONCE = [[0, 1, 1, 1]], safari = () => typeof GestureEvent !== 'undefined', FINE = 2;
 const NEGATIVE = '-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0', only = (blue) => `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${blue}`;
 
 export class Print {
   /**
    * For a drop of W x H with round corners R. `night`: the bar is dark.
    * In Chromium the filter sits on the print, which stays where it is, and what moves over it are the maps. Elsewhere it
-   * sits on a window as large as the drop, which moves, and the print is kept in its place behind that.
+   * sits on a window as large as the drop, which moves, and the print is kept in its place behind that. That window is
+   * laid out smaller, `size` times, and drawn larger again: so it has fewer pixels.
    */
-  constructor({ W, H, R }, scale, night) {
+  constructor({ W, H, R, z = 1 }, scale, night) {
+    const dpr = window.devicePixelRatio || 1; this.window = config.engine === 'copy';
+    const k = this.small = this.window ? Math.min(1, FINE / dpr / z) : 1; W *= k; H *= k; R *= k; scale *= k;
     const inset = INSET * scale, size = this.size = { W: W - inset * 2, H: H - inset * 2, inset }, o = glass(scale, Math.min(size.W, size.H) / 2);
     const id = nextId(), kids = document.createDocumentFragment(), set = (tag, a) => node(tag, a, kids), matrix = (from, values, result) => set('feColorMatrix', { in: from, values, result });
     const mix = (a, operator, b, result) => set('feComposite', { in: a, in2: b, operator, result, ...(operator === 'arithmetic' && { k1: 0, k2: 1, k3: 1, k4: 0 }) });
-    this.window = config.engine === 'copy'; this.url = `url(#${id})`; this.pictures = [];
+    this.url = `url(#${id})`; this.pictures = []; this.rim = o.bezel + inset;
     const readings = this.window && safari() ? ONCE : READINGS, split = readings.length > 1;
     this.el = node('filter', { id, x: 0, y: 0, width: 1, height: 1, filterUnits: 'objectBoundingBox', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' }, shelf());
     if (split) {
@@ -38,7 +43,7 @@ export class Print {
       set('feFlood', { 'flood-color': '#000', result: 'black' }); mix(night ? 'SourceGraphic' : 'negative', 'over', 'black', 'print');
     }
     this.bends = readings.map(([at, ...rgb], i) => {
-      const map = boxBend(size.W, size.H, Math.max(0, R - inset), o, 1, 2, true, at * ALONG * scale);
+      const map = boxBend(size.W, size.H, Math.max(0, R - inset), o, 1 / k, 2, true, at * ALONG * scale);
       this.pictures.push(...pictures(map, 'map' + i, kids));
       const el = set('feDisplacementMap', { in: split ? 'print' : 'SourceGraphic', in2: 'map' + i, xChannelSelector: 'R', yChannelSelector: 'G', result: 'b' + i });
       if (split) {
@@ -55,14 +60,14 @@ export class Print {
       }
       if (!night) matrix('q2', NEGATIVE, 'q2');
     }
+    const melt = Math.max(SOFT * scale, 0.65 / dpr).toFixed(3);
+    if (this.window) { set('feGaussianBlur', { in: split ? 'q2' : 'b0', stdDeviation: melt }); this.lay(inset, inset, 1, 1); this.el.replaceChildren(kids); return; }
     mix(split ? 'q2' : 'b0', 'in', 'map0', 'soft');            // it ends where the drop does
-    const melt = Math.max(SOFT * scale, 0.65 / (window.devicePixelRatio || 1)).toFixed(3);
     for (const by of [`${melt} 0`, `0 ${melt}`]) set('feGaussianBlur', { in: 'soft', stdDeviation: by, result: 'soft' });
     // All that is only for the rim. In the middle the print is left as it is, so that it stays sharp. The blue of a map tells where that is.
     matrix('map0', only('1 0 0'), 'rim'); mix('soft', 'in', 'rim', 'outer');
     matrix('map0', only('-1 1 0'), 'mid'); mix('SourceGraphic', 'in', 'mid', 'inner');
     mix('outer', 'arithmetic', 'inner', 'all');
-    if (this.window) this.lay(inset, inset, 1, 1);
     this.el.replaceChildren(kids);
   }
 

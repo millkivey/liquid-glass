@@ -3,11 +3,11 @@
 const films = new WeakMap();
 
 function open(video) {
-  const users = new Set(), all = () => users.forEach((draw) => draw());
+  const users = new Set(), all = (shown) => users.forEach((draw) => draw(shown));
   const f = { users, still: null }, frames = 'requestVideoFrameCallback' in video;
   let running = false;
   const next = () => (frames ? video.requestVideoFrameCallback(step) : requestAnimationFrame(step));
-  const step = () => { all(); if (users.size && (frames || !video.paused)) next(); else running = false; };
+  const step = () => { all(frames || video.readyState > 1); if (users.size && (frames || !video.paused)) next(); else running = false; };
   f.run = () => { if (!running && users.size && (frames || !video.paused)) { running = true; next(); } };
   for (const n of ['loadeddata', 'seeked', 'playing', 'resize', 'emptied']) video.addEventListener(n, () => { if (users.size) { all(); f.run(); } });
   // before it starts there is its poster, which a page may also hang up later
@@ -17,7 +17,7 @@ function open(video) {
   return f;
 }
 
-/** Calls draw() whenever the film shows another picture. Returns the function that ends it. */
+/** Calls draw() whenever the film shows another picture, draw(true) if that picture is on the screen for sure. Returns the function that ends it. */
 export function follow(video, draw) {
   const f = films.get(video) || open(video);
   f.users.add(draw); f.run();

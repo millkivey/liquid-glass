@@ -2,6 +2,7 @@
 import { boxBend, boxTurn, boxTwins, boxLight } from './paint.js';
 import { Lens } from './lens.js';
 import { Mirror } from './mirror.js';
+import { bedFor } from './bed.js';
 import { addStyle } from './style.js';
 import { Appear } from './appear.js';
 import { config, cssOptions, make, nudge, radiusOf, rgba, isDark, filterCss, setBackdrop, setLight, sourceOf, onTheme, clean, keepStyle, panes, visible } from './base.js';
@@ -67,7 +68,7 @@ export class Pane {
   build() {
     this.pane = make('lg-pane', this.el); this.pane.setAttribute('aria-hidden', 'true');
     this.view = make('lg-view', this.pane); this.tint = make('lg-tint', this.pane); this.light = make('lg-light', this.pane);
-    this.lens = config.engine === 'none' ? null : new Lens();
+    this.lens = config.engine === 'live' ? new Lens() : null;
   }
 
   // An opaque background would hide the page from the glass, so the element's own
@@ -82,7 +83,7 @@ export class Pane {
     this.tone = this.own.tone || cs.getPropertyValue('--glass-tone').trim() || (isDark(cs.color) ? 'light' : 'dark');
     this.tint.style.background = own || (bg[3] > 0 ? this.thin(bg) : '');
     if (bg[3] > 0) el.dataset.lgBare = '';
-    this.look = this.looks(this.tone, rgba(getComputedStyle(this.tint).backgroundColor)[3]);
+    this.full = rgba(getComputedStyle(this.tint).backgroundColor)[3]; this.look = this.looks(this.tone, this.full);
     void cs.backgroundColor; el.style.transition = was;
   }
   thin([r, g, b, a]) { return `rgba(${r},${g},${b},${Math.min(a, THIN)})`; }
@@ -105,7 +106,7 @@ export class Pane {
     const b = this.box();
     if (!this.b) return this.refresh();
     if (b.w === this.b.w && b.h === this.b.h) return;
-    this.lens?.stretch(b.w, b.h);
+    this.lens?.stretch(b.w, b.h); this.bed?.soon();
     clearTimeout(this.later); this.later = setTimeout(() => this.refresh(), 90);
   }
 
@@ -116,7 +117,8 @@ export class Pane {
     const was = this.o, o = this.o = this.resolve(), b = this.box();
     if (b.w < 4 || b.h < 4) return this;
     const opt = { ...o, bezel: Math.min(o.bezel, b.w / 2, b.h / 2) }, dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-    const fresh = force || !this.b || this.b.w !== b.w || this.b.h !== b.h || this.b.r !== b.r || dpr !== this.dpr;
+    const back = this.lie();
+    const fresh = force || back || !this.b || this.b.w !== b.w || this.b.h !== b.h || this.b.r !== b.r || dpr !== this.dpr;
     const changed = (list) => fresh || list.some((k) => was[k] !== o[k]);
     if (changed(needsMap) || kind(was) !== kind(o)) this.bend(b, opt, dpr);
     if (changed(needsLight)) this.shine(b, opt, dpr);
@@ -125,8 +127,25 @@ export class Pane {
     return this;
   }
 
+  /** Is it a box? For a box a shader has a formula, for anything else it has none. */
+  get simple() { return true; }
+  /** Does its colour hide everything behind it? */
+  get covers() { return false; }
+  /**
+   * Safari and Firefox. Where there is a picture under it, the glass is drawn on that, see bed.js: then no maps are
+   * needed, no filter and no copy. Returns true if it has to go back to those. `canvas: false` keeps it there.
+   */
+  lie() {
+    const was = this.bed, bed = this.bed = config.engine === 'copy' && this.simple && !this.covers && this.o.canvas !== false ? bedFor(this, sourceOf(this.el, this.o.source)) : null;
+    if (was === bed || (!was && !bed)) return false;
+    was?.leave(this, !!bed);
+    if (bed) { this.mirror?.destroy(); this.bent?.remove(); this.mirror = this.bent = null; setBackdrop(this.view, ''); bed.join(this, !!was); } else this.now = null;
+    this.drop?.arrange(); return !bed;
+  }
+
   bend(b, o, dpr) {
-    if (!this.lens) return;
+    if (this.bed || config.engine === 'none') return;
+    this.lens ||= new Lens();
     const copy = config.engine === 'copy', k = !copy && frosted(o) ? 1 : Math.min(2, dpr), s = copy && o.zoom !== 1 && sourceOf(this.el, o.source);
     this.pad = copy ? Math.ceil(o.blur * 3) : 0;
     // The copy of a picture can simply be laid out larger. That is sharper than magnifying what is on the screen.
@@ -138,10 +157,13 @@ export class Pane {
   shine(b, o, dpr) { const t = boxLight(b.w, b.h, b.r, o, dpr); this.halo = t.out; setLight(this.light, t); }
 
   apply(o) {
+    if (!this.b) return;                                      // it has no size yet
     const k = Math.max(0, Math.min(1, o.amount)) * (this.seen ?? 1), z = this.zoom = 1 / (1 - (1 - 1 / (this.near || 1)) * k);
     this.lens?.strength(k * z); this.lens?.part(o.rainbow * k);
     for (const e of [this.light, this.tint, this.cast]) if (e) e.style.opacity = k < 1 ? k : '';
     const f = { ...o, blur: k < 1 ? visible(o.blur * k) : o.blur, saturate: 1 + (o.saturate - 1) * k, bright: 1 + (o.bright - 1) * k };
+    if (this.bed) { this.now = { k, hue: o.rainbow * k, blur: f.blur, saturate: f.saturate, bright: f.bright }; return this.bed.soon(); }
+    if (this.covers && (k === 1 || config.engine === 'copy')) { this.mirror?.destroy(); this.bent?.remove(); this.mirror = this.bent = null; return setBackdrop(this.view, 'none'); }
     const source = config.engine === 'copy' && sourceOf(this.el, o.source);
     if (source) return this.reflect(source, f);
     setBackdrop(this.view, k === 0 ? 'none' : filterCss(this.frost(f), config.engine === 'live' && this.lens ? this.lens.url : ''));
@@ -173,12 +195,12 @@ export class Pane {
   pose() {
     const [x, y, sx, sy] = this.push || [0, 0, 1, 1], k = this.larger ?? 1;
     if (!this.push && k === 1) { this.hand?.end(); this.hand = null; } else (this.hand ||= nudge(this.el)).put(x, y, sx * k, sy * k);
-    if (config.engine === 'copy') this.mirror?.sync();
+    if (this.bed) this.bed.soon(); else if (config.engine === 'copy') this.mirror?.sync();
   }
 
   destroy() {
     this.dead = true; this.come?.destroy(); this.hand?.end(); this.size.disconnect(); this.keep.disconnect(); this.offTheme(); clearTimeout(this.later);
-    this.mirror?.destroy(); this.lens?.destroy(); this.pane.remove();
+    this.bed?.leave(this); this.mirror?.destroy(); this.lens?.destroy(); this.pane.remove();
     this.el.classList.remove('lg-host'); delete this.el.dataset.lgBare; panes.delete(this.el);
     this.restore();
   }

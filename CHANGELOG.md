@@ -1,5 +1,15 @@
 # Changes
 
+## 1.3.0
+
+- **Safari and Firefox: glass over a photo or a film is drawn by the graphics card.** It used to be an SVG filter on a copy of the page. Those browsers work such a filter out on the processor, for every piece of glass and again in every frame, so on an iPhone anything that moved over a film stuttered. Now one canvas lies right on the picture, and a shader draws all the glass there at once. It looks the same. On an Android phone that was made to go this way a tab bar over a film went from 44 to 58 frames a second, film keys from 50 to 60, and a panel with switches from 24 to 55.
+- The knob of a switch or a slider is bent by a shader there as well. Dragging a slider went from 24 to 58 frames a second.
+- Safari and Firefox: the label under the drop no longer vanishes for a quarter of a second after every landing.
+- The glass keeps in step with a picture that is scrolled, scaled, faded or darkened with a CSS filter, and goes over to the next one when a page puts another picture in its place.
+- Liquid letters and all other canvases come back after the system has taken the graphics card away from the page, as phones do with pages in the background.
+- `canvas: false` makes a pane in Safari and Firefox use the SVG filter as before.
+- The demo counts frames per second in every section when it is opened [with `?fps`](https://duskyr.com/glass/?fps).
+
 ## 1.2.1
 
 - Android: a tap on liquid letters no longer selects the word. It used to turn black for a moment.

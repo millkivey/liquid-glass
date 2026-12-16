@@ -238,9 +238,9 @@ The selected tab is found by `aria-selected`, `aria-current`, `data-state="activ
 
 **Chrome, Edge and other Chromium browsers** bend the live page, whatever is on it: video, scrolling text, other glass.
 
-**Safari and Firefox** do not let a page bend what is behind an element yet. Name the background in `data-glass-source` and the glass bends an exact copy of it. Without that you get frosted glass.
+**Safari and Firefox** do not let a page bend what is behind an element yet. So name the background in `data-glass-source`. Over a photo or a film a shader then draws the glass on the graphics card, which even a phone hardly notices. Any other background is copied and the copy is bent, and that is slower. Without a name you get frosted glass. A shader may look at a picture from another site only if that site allows it and the picture has the `crossorigin` attribute, otherwise it is copied as well.
 
-Checked in Chromium 153 and 158, Chrome 157 on an Android phone, Firefox 144 and WebKit 26.5, the engine of Safari. If something looks off on your device, [an issue](https://github.com/millkivey/liquid-glass/issues) with a screenshot helps.
+Checked in Chromium 153 and 158, Chrome 157 on an Android phone, Firefox 144 and WebKit 26.5, the engine of Safari. If something looks off on your device, [an issue](https://github.com/millkivey/liquid-glass/issues) with a screenshot helps. If it is slow there, open [the demo with `?fps`](https://duskyr.com/glass/?fps) first: it counts the frames per second in every section.
 
 People who ask their system for less motion get less motion, those who ask for less transparency get a solid colour, and in high contrast mode there are plain outlines.
 
@@ -249,7 +249,7 @@ People who ask their system for less motion get less motion, those who ask for l
 1. **Shape.** Cut the pane through: it is flat in the middle and curved at the rim. If `t` runs from 0 at the rim to 1 where the flat top begins, the height is `(1 − (1 − t)⁴)^¼`.
 2. **Bend.** Where the surface is tilted by `a`, the line of sight turns: `sin a = n · sin b`. It travels down through the glass and lands `(height + gap) · tan(a − b)` to the side.
 3. **Map.** Write that shift down as a picture. Red says how far along x, green how far along y, and 128 means “stay where you are”.
-4. **Move.** An SVG filter with `feDisplacementMap` reads the map and moves the pixels. `backdrop-filter: url(#…)` points it at the page behind the element.
+4. **Move.** An SVG filter with `feDisplacementMap` reads the map and moves the pixels. `backdrop-filter: url(#…)` points it at the page behind the element. In Safari and Firefox, which do not have that, a shader does the same sum.
 5. **Rainbow.** Read the picture three times: green where it belongs, red a little one way along the rim, blue a little the other way.
 6. **Light.** A thin line where the rim faces the lamp, a second one on the far side, where the light comes out again, and a dark hairline around it all.
 7. **Movement.** Water would like to keep the speed it had a moment ago. Speeding up, the drop is pulled long and flat. Braking, it runs on into its own front and stands up, short and tall. At an even pace it is round again.
@@ -266,7 +266,10 @@ Where to look in the code:
 | [src/water.js](src/water.js) | How the drop moves and stretches. No DOM. |
 | [src/print.js](src/print.js), [src/edge.js](src/edge.js) | What the drop does to the labels under it, and to the edge of its bar. |
 | [src/glint.js](src/glint.js) | The thin rainbow that runs round the knob of a slider. |
-| [src/mirror.js](src/mirror.js), [src/copy.js](src/copy.js) | The copy of the page for Safari and Firefox. |
+| [src/shader.js](src/shader.js), [src/bed.js](src/bed.js) | Safari and Firefox: the shader, and the canvas on a photo or a film where it draws all the glass. |
+| [src/groove.js](src/groove.js) | The same for the knob of a switch or a slider. |
+| [src/moves.js](src/moves.js), [src/dye.js](src/dye.js) | When something on the page has moved, and what a CSS filter does to a colour. |
+| [src/mirror.js](src/mirror.js), [src/copy.js](src/copy.js) | The copy of any other background, for the same two browsers. |
 | [src/liquid.js](src/liquid.js), [src/beads.js](src/beads.js) | Letters that break into drops: the shader and the beads. |
 | [src/sound.js](src/sound.js), [src/voice.js](src/voice.js) | What water sounds like, and when it is heard. |
 | [src/portions.js](src/portions.js), [src/rest.js](src/rest.js) | Long sums in small portions, and work that waits until nothing moves. |

@@ -1,6 +1,7 @@
 // Glass letters. The text stays real text: it can be selected, translated and read
 // aloud. Its picture is turned into a height map, and that map bends and lights the page.
 import { Pane } from './pane.js';
+import { Lens } from './lens.js';
 import { canvas, fieldBend, fieldTurn, fieldLight } from './paint.js';
 import { outlineField, smooth } from './field.js';
 import { run } from './portions.js';
@@ -47,6 +48,7 @@ export class Letters extends Pane {
     this.words = new MutationObserver((l) => { if (l.some((m) => !this.pane.contains(m.target))) again(60); });
     this.words.observe(el, { subtree: true, characterData: true, childList: true });
   }
+  get simple() { return false; }
   build() {
     super.build(); this.el.classList.add('lg-letters');
     this.light.remove(); this.light = this.pic = make('lg-pic', this.pane, 'canvas');
@@ -93,8 +95,8 @@ export class Letters extends Pane {
     this.throwShadow(c, b, k);
     const mask = `url(${c.toDataURL()}) 0 0/100% 100% no-repeat`;
     for (const e of [this.view, this.tint]) { e.style.webkitMask = mask; e.style.mask = mask; }
-    if (!this.lens) return;
-    this.pad = 0;
+    if (config.engine === 'none') return;
+    this.lens ||= new Lens(); this.pad = 0;
     this.lens.set(fieldBend(d, soft, W, H, k, opt), b.w, b.h, { turn: o.rainbow ? fieldTurn(d, soft, W, H, k, opt.bezel * 0.5) : null, blur: config.engine === 'copy' ? o.blur : null });
   }
   /** A soft shadow around the letters only: under them it would dirty the glass. */

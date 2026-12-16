@@ -34,6 +34,7 @@ export class Button extends Pane {
   }
   // A coloured button is a colour first and glass second: it keeps its background whole.
   thin([r, g, b, a]) { this.solid = a > 0.5 && Math.max(r, g, b) - Math.min(r, g, b) > 45; return this.solid ? `rgba(${r},${g},${b},${a})` : super.thin([r, g, b, a]); }
+  get covers() { return this.solid && this.full > 0.99; }
   paint() { this.solid = false; super.paint(); if (!this.tint.style.background && this.tone === 'dark') this.tint.style.background = 'linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.08))'; }
   looks(tone, tint) { return { bezel: 12, depth: 14, gap: 6, ...looks[this.solid || (tint > 0.75 && tone === 'dark') ? 'solid' : tone] }; }
 

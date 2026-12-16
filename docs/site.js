@@ -189,3 +189,5 @@ const tellHow = () => { const [lang, text] = snippets(ru())[shown]; out.innerHTM
 how.addEventListener('glass:change', (e) => { shown = e.detail.item.value; tellHow(); });
 document.addEventListener('lang', tellHow); tellHow();
 copyButtons();
+
+if (/[?&]fps\b/.test(location.search)) import('./meter.js').then((m) => m.meter());

@@ -69,7 +69,7 @@ export function sourceOf(el, own) {
     const found = [...p.querySelectorAll(s)].find((e) => !isOurs(e));
     if (found) return found;
   }
-  return s && document.querySelector(s) || null;
+  return (s && [...document.querySelectorAll(s)].find((e) => !isOurs(e))) || null;
 }
 
 /** Every pane of glass by its element, and the one that an element lies on. */

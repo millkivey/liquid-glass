@@ -11,13 +11,11 @@ import { profiles } from './optics.js';
 import { inPortions } from './portions.js';
 import { Voice } from './voice.js';
 import { config, make, rgba, sourceOf } from './base.js';
+import { Shader, HEAD, LENS, smaller } from './shader.js';
+import { bedAhead, above } from './bed.js';
 import { animate, stop, calm } from './spring.js';
 import { float, spill } from './mirror.js';
 import { PICTURES, fitted, follow, shownOf } from './film.js';
-
-const HEAD = `#version 300 es
-precision highp float;precision highp sampler2D;
-`;
 
 // One bead. Its distance field is a mix of two: its own share of the letters, and a round drop.
 // exp() of a distance can simply be added up, and the logarithm of the sum is the distance to all of them together.
@@ -34,7 +32,8 @@ void main(){
 }`];
 
 const GLASS = [`${HEAD}void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`,
-`${HEAD}uniform sampler2D M,L,A,B;   // all beads together, the profile of the edge, the picture now and the one before
+`${HEAD}${LENS}uniform Glass lid;uniform vec4 wear;   // glass that lies over the letters, if there is any, its colour, its brightness, its frost
+uniform sampler2D M,L,A,B;   // all beads together, the profile of the edge, the picture now and the one before
 uniform vec4 view,area,pa,pb,lens,look,lamp,tint,torch;uniform vec3 rest,melt;uniform vec2 has;uniform float fade;
 out vec4 o;
 vec4 at(vec2 p){return texture(M,(p-area.xy)/area.zw);}
@@ -45,7 +44,8 @@ vec4 pic(vec2 p){
 }
 float sq(float x){return x*x;}
 void main(){
-  float px=view.z,bezel=lens.x;vec2 p=view.xy+vec2(gl_FragCoord.x,view.w-gl_FragCoord.y)*px;
+  float px=view.z,bezel=lens.x;vec2 p=view.xy+vec2(gl_FragCoord.x,view.w-gl_FragCoord.y)*px,to,aside;
+  bool under=wear.x>0.&&through(lid,p,to,aside)>0.;if(under){p=to;px=max(px,wear.w);}
   // sky: where the light comes from. Near the hand it turns towards the hand, so every gleam slides along as the hand moves
   vec2 hand=torch.xy-p;float wide=rest.z*38.,near=torch.z*exp(-dot(hand,hand)/(wide*wide));
   vec2 sky=normalize(mix(vec2(lamp.y,-lamp.x),hand/(length(hand)+wide*.12),near)+1e-5);
@@ -82,61 +82,21 @@ void main(){
   float w=white+black*(1.-white);
   c=vec4(c.rgb*(1.-w)+white,c.a*(1.-w)+w)*cover;
   o=vec4(c.rgb+gold*(1.-cover),c.a+dark*(1.-cover))*look.w;
+  if(under)o.rgb=min(max(mix(vec3(dot(o.rgb,vec3(.213,.715,.072))),o.rgb,wear.y),0.)*wear.z,o.a);
 }`];
 
 /** The drawing half: a canvas, two programs and the pictures they read. */
-class Wet {
-  constructor(canvas) {
-    const gl = this.gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true });
-    // adding up needs a target that holds more than 0..1
-    if (!gl || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) throw new Error('liquid-glass: no WebGL 2 with float targets');
-    this.canvas = canvas; this.start();
-  }
+class Wet extends Shader {
+  constructor(canvas) { super(canvas); this.start(); }
   start() {
-    const { gl } = this; this.tex = {}; this.units = 0; this.most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    this.side = gl.getExtension('KHR_parallel_shader_compile'); this.able = false;
-    this.melt = this.program(MELT, ['F', 'S']); this.glass = this.program(GLASS, ['M', 'L', 'A', 'B']);
+    super.start(); const { gl } = this;
+    // adding up needs a target that holds more than 0..1
+    if (!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) throw new Error('liquid-glass: no float targets');
+    this.melt = this.program(MELT, ['F', 'S']); this.word = this.program(GLASS, ['M', 'L', 'A', 'B', 'T']);
     this.blank(this.tex.C = { unit: this.units++ });           // the picture that comes next is taken in beside the two that may be seen
     this.target = gl.createFramebuffer(); this.sized = '';
     this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); this.buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     [[4, 0], [4, 16], [1, 32]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 36, at); gl.vertexAttribDivisor(i, 1); });
-  }
-  program(text, textures) {
-    const { gl } = this, p = gl.createProgram();
-    [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach((type, i) => { const s = gl.createShader(type); gl.shaderSource(s, text[i]); gl.compileShader(s); gl.attachShader(p, s); });
-    gl.linkProgram(p);
-    for (const n of textures) this.blank(this.tex[n] = { unit: this.units++ });
-    return { p, textures, at: {} };
-  }
-  /** An empty texture, in the place of the one that was there. */
-  blank(t) {
-    const { gl } = this; if (t.id) gl.deleteTexture(t.id);
-    t.id = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + t.unit); gl.bindTexture(gl.TEXTURE_2D, t.id);
-    for (const [k, w] of [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[w]);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-  }
-  /** Shaders are compiled beside the page, and whoever asks how it went has to wait for them. So the first question is only whether they are done. */
-  get ready() {
-    const { gl, side, melt, glass } = this; if (this.able) return true;
-    if (gl.isContextLost() || (side && [melt, glass].some(({ p }) => !gl.getProgramParameter(p, side.COMPLETION_STATUS_KHR)))) return false;
-    for (const { p, textures, at } of [melt, glass]) {
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)).join('') || gl.getProgramInfoLog(p) || 'link');
-      gl.useProgram(p);
-      for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const { name } = gl.getActiveUniform(p, i); at[name] = gl.getUniformLocation(p, name); }
-      for (const n of textures) gl.uniform1i(at[n], this.tex[n].unit);
-    }
-    return (this.able = true);
-  }
-  /** Numbers, as half floats: those can be smoothed by any WebGL 2. */
-  floats(name, w, h, data) { const { gl } = this, t = this.tex[name]; gl.activeTexture(gl.TEXTURE0 + t.unit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, data); }
-  /** Takes a picture in. False: the browser does not hand it over, not yet or not at all. */
-  picture(el, moving, name = 'A') {
-    const { gl } = this, t = this.tex[name], ask = !moving && config.engine !== 'live';      // Chromium never refuses, and the question alone can cost it forty milliseconds
-    if (ask) gl.getError();
-    gl.activeTexture(gl.TEXTURE0 + t.unit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
-    if (ask && gl.getError()) return false;
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, moving ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR); if (!moving) gl.generateMipmap(gl.TEXTURE_2D);
-    return true;
   }
   /** The same for a large photo that is unpacked already. It goes over in strips: all at once would hold up two or three pictures of an animation. */
   *strips(map, name, rows = 128) {
@@ -154,11 +114,10 @@ class Wet {
     for (const t of [A, B]) { gl.activeTexture(gl.TEXTURE0 + t.unit); gl.bindTexture(gl.TEXTURE_2D, t.id); }
     this.blank(C);
   }
-  set({ at }, values) { for (const n in values) { const v = [].concat(values[n]); if (at[n]) this.gl[`uniform${v.length}fv`](at[n], v); } }
 
-  /** rows: 9 numbers for every bead. W, H: how finely the beads are added up. */
-  draw(rows, values, W, H) {
-    const { gl, canvas: c, melt, glass, tex: { M } } = this;
+  /** rows: 9 numbers for every bead. W, H: how finely the beads are added up. lid: the glass that lies over them. */
+  draw(rows, values, W, H, lid) {
+    const { gl, canvas: c, melt, word, tex: { M } } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
     if (this.sized !== W + 'x' + H) { this.sized = W + 'x' + H; this.floats('M', W, H, null); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, M.id, 0); }
     gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -167,12 +126,9 @@ class Wet {
     gl.activeTexture(gl.TEXTURE0 + M.unit); gl.bindTexture(gl.TEXTURE_2D, null);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rows.length / 9); gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, M.id);
-    gl.viewport(0, 0, c.width, c.height); gl.useProgram(glass.p); this.set(glass, values); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.viewport(0, 0, c.width, c.height); gl.useProgram(word.p); this.set(word, values); if (lid) this.glass(word, 'lid', lid); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }
-
-/** A copy that fits any graphics card. */
-const smaller = (el, w, h) => { const k = Math.min(1, 4096 / Math.max(w, h)), c = make('', null, 'canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); c.getContext('2d').drawImage(el, 0, 0, c.width, c.height); return c; };
 
 export class Liquid extends Letters {
   build() {
@@ -265,16 +221,16 @@ export class Liquid extends Letters {
     const pic = this.lent || source, key = pic.currentSrc || pic.src || 'canvas', [w, h] = PICTURES[pic.tagName](pic), film = pic.tagName === 'VIDEO'; let ok;
     if (!w || (key === this.taken && pic.tagName === 'IMG')) return;
     if (pic.complete === false) return;                                   // on a slow line its size is known long before the rest; 'load' calls again
-    const large = Math.max(w, h) > this.wet.most, it = this.beside(pic) ? this.bring(key) : null;
+    const large = Math.max(w, h) > this.wet.most, it = this.coming?.key === key ? this.coming : this.beside(pic) ? this.bring(key) : null;
     if (it && it.ok === undefined) { it.wanted = true; return; }
     try {
-      ok = !!it?.ok || (!large && this.wet.picture(pic, film, 'C'));
+      ok = !!it?.ok || (!large && this.wet.picture(pic, film, this.wet.tex.C));
       // Safari says no while it is still unpacking the picture, and for a moment after that: ask again a little later
       if (!ok && !large && pic.decode) {
         this.tries = this.asked === key ? this.tries + 1 : 1; this.asked = key;
         if (this.tries < 7) { pic.decode().catch(() => {}).then(() => setTimeout(this.fresh, 40 * this.tries)); return; }
       }
-      ok ||= this.wet.picture(smaller(pic, w, h), film, 'C');
+      ok ||= this.wet.picture(smaller(pic, w, h), film, this.wet.tex.C);
     } catch { /* a picture from another site: no shader may look at it */ }
     if (!ok) { this.blind = true; this.refresh(true); return; }
     this.coming?.off(); this.coming = null;
@@ -302,7 +258,15 @@ export class Liquid extends Letters {
     return it;
   }
   /** Gets the picture ready that will be behind the letters next, so that nothing has to wait once it is there. */
-  async ahead(pic) { await pic.decode?.().catch(() => {}); if (this.wet && !this.dead && pic.naturalWidth && this.beside(pic)) await this.bring(pic.currentSrc || pic.src).done; }
+  async ahead(pic) {
+    await pic.decode?.().catch(() => {}); if (!this.wet || this.dead || !pic.naturalWidth) return;
+    const key = pic.currentSrc || pic.src; if (this.beside(pic)) { await this.bring(key).done; return; }
+    if (config.engine !== 'copy') return;
+    // Safari and Firefox unpack it on the spot, so the letters and the glass around them get it one after the other
+    await bedAhead(pic); await new Promise((f) => requestAnimationFrame(f));
+    if (this.coming?.key === key || this.taken === key || this.dead || this.blind || Math.max(...PICTURES.IMG(pic)) > this.wet.most) return;
+    try { if (this.wet.picture(pic, false, this.wet.tex.C)) this.coming = { key, ok: true, off() {} }; } catch { /* take() will find out */ }
+  }
 
   /** Is there anything to draw with yet? If not, it is asked again in the next frame. */
   get compiled() {
@@ -322,9 +286,28 @@ export class Liquid extends Letters {
       area: [a.x, a.y, a.w, a.h], view: [a.x, a.y, 1 / a.q, this.canvas.height], size: [this.b0.w, this.b0.h], melt: [30 / size, this.cut.soft, o.bezel],
       pa: this.now?.box || [0, 0, 1, 1], pb: this.before?.box || [0, 0, 1, 1], has: [this.now?.box ? 1 : 0, this.before?.box ? 1 : 0], fade: this.fade,
       lens: [o.bezel, o.depth, o.gap, o.ior], look: [Math.log2(1 + o.blur), o.saturate, o.rainbow, Math.max(0, Math.min(1, o.amount * (this.seen ?? 1)))], lamp: [Math.cos(r), Math.sin(r), o.shine, o.rim],
-      tint: [t[0] / 255, t[1] / 255, t[2] / 255, t[3]], rest: [o.shade, 0.42, blur], torch: [torch.x, torch.y, torch.near, torch.fast],
-    }, Math.round(a.w * a.m), Math.round(a.h * a.m));
+      tint: [t[0] / 255, t[1] / 255, t[2] / 255, t[3]], rest: [o.shade, 0.42, blur], torch: [torch.x, torch.y, torch.near, torch.fast], wear: this.lid ? [1, this.lid.saturate, this.lid.bright, this.lid.blur] : [0, 1, 1, 0],
+    }, Math.round(a.w * a.m), Math.round(a.h * a.m), this.lid);
     spill(this);
+  }
+
+  /**
+   * Safari and Firefox: other glass may pass over the letters, and what it shows of them they have to draw themselves.
+   * list: all the glass on the same picture, see places() in bed.js, whose corner is at (left, top) in the window.
+   * One piece has to do: the one that covers most of the word.
+   */
+  under(list, left, top) {
+    if (!this.beads || !this.area) return;
+    const p = this.pane.getBoundingClientRect(), k = p.width / this.b0.w || 1, { ink: i, area: a } = this; let lid = null, most = 0;
+    for (const g of list) {
+      if (!g.el) continue;
+      const x = (g.x + left - p.left) / k, y = (g.y + top - p.top) / k, w = (g.w * g.sx) / k / 2, h = (g.h * g.sy) / k / 2;
+      const on = (x0, y0, x1, y1) => Math.max(0, Math.min(x + w, x1) - Math.max(x - w, x0)) * Math.max(0, Math.min(y + h, y1) - Math.max(y - h, y0)), much = on(i.x0, i.y0, i.x1, i.y1) * 1e3 + on(a.x, a.y, a.x + a.w, a.y + a.h);
+      if (much > most && above(g.el, this.el)) { most = much; lid = { ...g, x, y, sx: g.sx / k, sy: g.sy / k, blur: g.blur / k }; }
+    }
+    const key = lid && [lid.x, lid.y, lid.sx * lid.w, lid.sy * lid.h, lid.k * 50, lid.saturate * 50, lid.bright * 50, lid.blur * 5].map((v) => Math.round(v * 20)).join();
+    if (key === this.lying) return;
+    this.lying = key; this.lid = lid; if (!this.busy) this.draw();
   }
 
   /** Is there any of this glass in that part of the window? */

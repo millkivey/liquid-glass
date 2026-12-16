@@ -203,15 +203,15 @@ $('#shape').addEventListener('glass:change', (e) => { shape = e.detail.item.valu
 })();
 
 /* ---- strength ---- */
-const movePane = $('#movePane');
-glass(movePane, { type: 'panel', bezel: 50, depth: 60, gap: 26, ...still }); loose(movePane, movePane.parentElement);
+const movePane = $('#movePane'), filter = { canvas: false };      // these two steps are about the filter, so Safari and Firefox shall use it as well
+glass(movePane, { type: 'panel', bezel: 50, depth: 60, gap: 26, ...still, ...filter }); loose(movePane, movePane.parentElement);
 knob('#m-scale', (v, i) => { const { lens } = glass(movePane, { amount: v }); scale = Math.round((lens?.map.scale || 0) * v); out(i, String(scale)); tell('filter'); });
 
 /* ---- the rainbow ---- */
 (() => {
   const pane = $('#bowPane');
   const put = () => {
-    const { lens } = glass(pane, { type: 'panel', bezel: 44, depth: 46, gap: 20, ...still, saturate: 1.2, rainbow: bow });
+    const { lens } = glass(pane, { type: 'panel', bezel: 44, depth: 46, gap: 20, ...still, saturate: 1.2, rainbow: bow, ...filter });
     // the library always parts them along the rim; across it means bending red a little less and blue a little more
     if (way === 'map') for (const [at, tap] of lens?.taps || []) for (const [k, v] of [['in', lens.fog ? 'page' : 'SourceGraphic'], ['in2', 'map'], ['scale', lens.map.scale + 2 * bow * at]]) tap.setAttribute(k, v);
     tell('rainbow');

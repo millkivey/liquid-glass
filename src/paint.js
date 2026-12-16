@@ -140,7 +140,7 @@ export function boxBend(w, h, r, o, dpr = 1, m = 0, light = false, aside = 0) {
 
 // How much the colours part at `d` px from the rim: fully near it, not at all `band` px further in.
 const fade = (d, band) => { const t = Math.max(0, Math.min(1, (d / band - 0.68) / 0.32)); return 1 - t * t * (3 - 2 * t); };
-const bandOf = (w, h, o) => Math.min(o.bezel * 0.5, w / 2, h / 2);
+export const bandOf = (w, h, o) => Math.min(o.bezel * 0.5, w / 2, h / 2);
 
 /** Clockwise along the rim, gone half a bezel further in. */
 export function boxTurn(w, h, r, o, dpr = 1, m = 0, light = false) {
