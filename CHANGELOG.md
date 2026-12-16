@@ -1,5 +1,10 @@
 # Changes
 
+## 1.2.1
+
+- Android: a tap on liquid letters no longer selects the word. It used to turn black for a moment.
+- Selected glass letters stay glass, with a light patch behind them.
+
 ## 1.2.0
 
 - The drop of a tab bar is a real lens now. Where it reaches over its bar you see the page itself and not the bar, and the edge of the bar runs through the drop, bent at the rim, with its colours parted at the corners. Labels, icons and badges have a lens of their own: the rim draws them out and folds them back, and in the middle they stay sharp. The rim bends only over a short way, so the rest of the drop is as clear as a window. `--glass-drop-smear`, `--glass-drop-veil` and `--glass-drop-frost` set how much of it there is.

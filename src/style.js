@@ -72,11 +72,12 @@ lg-layer,.lg-ink *,.lg-bent *,.lg-glint{pointer-events:none!important}
 
 :where(.lg-letters){box-shadow:none}
 .lg-letters,.lg-letters *{color:transparent!important;-webkit-text-fill-color:transparent!important}
-.lg-letters ::selection{background:rgba(255,255,255,.35)}
+.lg-letters::selection,.lg-letters ::selection{color:transparent;-webkit-text-fill-color:transparent;background:rgba(255,255,255,.35)}
 .lg-letters>.lg-pane,.lg-letters>.lg-pane>*{border-radius:0}
 .lg-pic{width:100%;height:100%}
 .lg-liquid{touch-action:pan-y;cursor:default;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 .lg-liquid[data-lg-held]{-webkit-user-select:none;user-select:none}
+@media (pointer:coarse){.lg-liquid{-webkit-user-select:none;user-select:none}}
 .lg-liquid .lg-wet{inset:auto}
 .lg-float{position:absolute;inset:0;width:100%;height:100%}
 
