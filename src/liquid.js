@@ -157,6 +157,7 @@ export class Liquid extends Letters {
 
   /** Cuts the word into beads. What is on the screen stays as it is until the new ones are ready: first the plain text, later the old word. */
   *cutting(b, o, dpr) {
+    if (config.engine === 'copy') this.picture?.decode?.().catch(() => {});      // Safari and Firefox unpack it meanwhile, and not when the letters are done
     // the field is smooth, and exact between its pixels as well: 140 of them for the height of a letter are plenty
     const k = Math.min(2, dpr, 140 / b.size, Math.sqrt(9e5 / (b.w * b.h))), { W, H, far, soft, opt: { bezel } } = yield* this.outline(b, o, k), data = new Float32Array(W * H * 4);
     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
@@ -170,10 +171,14 @@ export class Liquid extends Letters {
     const h = profiles[o.profile] || profiles.drop, table = new Float32Array(1024), e = 1e-3;
     for (let i = 0; i < 256; i++) { const t = Math.min(1 - e, Math.max(e, i / 255)); table[i * 4] = h(i / 255); table[i * 4 + 1] = (h(t + e) - h(t - e)) / (2 * e); }
     yield;
+    const { wet } = this, give = () => { wet.floats('F', W, H, data); wet.floats('S', cut.W, cut.H, sum); wet.floats('L', 256, 1, table); };
+    const beads = new Beads(cut.seeds, b.size, { x: 0, y: 0, w: b.w, h: b.h }), fresh = !this.beads;
+    // a new word is not seen yet, so what cannot be done in pieces is at least done one after the other
+    if (fresh) { give(); yield true; if (config.engine === 'copy') { this.hand(this.picture); yield true; } this.b0 = b; this.place(true, beads); yield true; }
     const source = this.picture; if (!source) { this.refresh(true); return; }
-    this.halt = null; this.opt = { ...this.o, bezel }; this.b0 = b; this.cut = cut; this.beads = new Beads(cut.seeds, b.size, { x: 0, y: 0, w: b.w, h: b.h });
+    this.halt = null; this.opt = { ...this.o, bezel }; this.b0 = b; this.cut = cut; this.beads = beads;
     const xs = this.beads.list.map((o) => o.hx), ys = this.beads.list.map((o) => o.hy); this.ink = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-    this.wet.floats('F', W, H, data); this.wet.floats('S', cut.W, cut.H, sum); this.wet.floats('L', 256, 1, table);
+    if (!fresh) give();
     this.place(true); this.take(source); if (this.blind) return;
     this.el.classList.add('lg-letters'); float.add(this);
     const then = this.due; this.due = null; if (then) then(); else this.draw();
@@ -185,8 +190,8 @@ export class Liquid extends Letters {
   swap() { const s = this.picture; if (s && s !== this.source) { this.take(s); this.place(true); } }
 
   /** The canvas is larger than the text, so there is room to roll about, but no larger than the picture. */
-  place(force) {
-    const s = this.picture; if (!s || !this.beads) return;
+  place(force, beads = this.beads) {
+    const s = this.picture; if (!s || !beads) return;
     const b = this.b0, p = this.pane.getBoundingClientRect(), r = s.getBoundingClientRect(), k = p.width / b.w || 1, room = b.size * 2.4;
     const box = { x: (r.left - p.left) / k, y: (r.top - p.top) / k, w: r.width / k, h: r.height / k }, was = this.over;
     if (!force && was && ['x', 'y', 'w', 'h'].every((n) => Math.abs(was[n] - box[n]) < 0.3)) return;
@@ -194,10 +199,10 @@ export class Liquid extends Letters {
     const x = Math.floor(Math.max(-room, Math.min(0, box.x))), y = Math.floor(Math.max(-room, Math.min(0, box.y)));
     const w = Math.ceil(Math.min(b.w + room, Math.max(b.w, box.x + box.w)) - x), h = Math.ceil(Math.min(b.h + room, Math.max(b.h, box.y + box.h)) - y), was2 = this.area;
     if (force || !was2 || was2.x !== x || was2.y !== y || was2.w !== w || was2.h !== h) {
-      const q = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(5e6 / (w * h))) * this.sharp, c = this.canvas;
-      c.width = Math.round(w * q); c.height = Math.round(h * q); this.area = { x, y, w, h, q: c.width / w, m: Math.min(q, Math.sqrt(1.4e6 / (w * h))) };
+      const q = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(5e6 / (w * h))) * this.sharp, c = this.canvas, W = Math.round(w * q), H = Math.round(h * q);
+      if (c.width !== W) c.width = W; if (c.height !== H) c.height = H; this.area = { x, y, w, h, q: c.width / w, m: Math.min(q, Math.sqrt(1.4e6 / (w * h))) };
       Object.assign(c.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-      Object.assign(this.beads.room, { x: Math.max(x, box.x), y: Math.max(y, box.y), w: Math.min(w, box.w), h: Math.min(h, box.h) });
+      Object.assign(beads.room, { x: Math.max(x, box.x), y: Math.max(y, box.y), w: Math.min(w, box.w), h: Math.min(h, box.h) });
     }
     if (!force) this.draw();
   }
@@ -221,7 +226,7 @@ export class Liquid extends Letters {
     const pic = this.lent || source, key = pic.currentSrc || pic.src || 'canvas', [w, h] = PICTURES[pic.tagName](pic), film = pic.tagName === 'VIDEO'; let ok;
     if (!w || (key === this.taken && pic.tagName === 'IMG')) return;
     if (pic.complete === false) return;                                   // on a slow line its size is known long before the rest; 'load' calls again
-    const large = Math.max(w, h) > this.wet.most, it = this.coming?.key === key ? this.coming : this.beside(pic) ? this.bring(key) : null;
+    const large = Math.max(w, h) > this.wet.most, it = this.coming?.key === key ? this.coming : this.beside(pic) || (this.taken && config.engine === 'copy' && pic.decode) ? this.bring(key, pic) : null;
     if (it && it.ok === undefined) { it.wanted = true; return; }
     try {
       ok = !!it?.ok || (!large && this.wet.picture(pic, film, this.wet.tex.C));
@@ -240,16 +245,18 @@ export class Liquid extends Letters {
 
   /**
    * Unpacking a large photo takes fifty milliseconds, and the page stands still meanwhile. Chromium does it beside the
-   * page if it gets the file itself, which is in its cache by now.
+   * page if it gets the file itself, which is in its cache by now. Safari and Firefox do it when they are asked to, and
+   * hand the picture over quickly after that.
    */
   beside(pic) { return config.engine === 'live' && !!window.createImageBitmap && pic.tagName === 'IMG' && Math.max(...PICTURES.IMG(pic)) <= this.wet.most; }
   /** { ok }: undefined until it is there, false where that is not possible. */
-  bring(key) {
+  bring(key, pic) {
     if (this.coming?.key === key) return this.coming;
     this.coming?.off();
     const it = this.coming = { key };
     it.done = new Promise((end) => {
       it.off = () => { it.halt?.(); end(false); };
+      if (!this.beside(pic)) { pic.decode().catch(() => {}).then(() => end(false)); return; }
       fetch(key, { mode: 'same-origin', cache: 'only-if-cached' }).then((r) => (r.ok ? r.blob() : null)).then((b) => b && createImageBitmap(b, { premultiplyAlpha: 'none' })).catch(() => null).then((map) => {
         if (!map || this.coming !== it || this.dead) { map?.close(); end(false); return; }
         const { wet } = this; it.halt = inPortions((function* () { yield* wet.strips(map, 'C'); map.close(); end(true); })(), 3);
@@ -260,11 +267,16 @@ export class Liquid extends Letters {
   /** Gets the picture ready that will be behind the letters next, so that nothing has to wait once it is there. */
   async ahead(pic) {
     await pic.decode?.().catch(() => {}); if (!this.wet || this.dead || !pic.naturalWidth) return;
-    const key = pic.currentSrc || pic.src; if (this.beside(pic)) { await this.bring(key).done; return; }
+    const key = pic.currentSrc || pic.src; if (this.beside(pic)) { await this.bring(key, pic).done; return; }
     if (config.engine !== 'copy') return;
     // Safari and Firefox unpack it on the spot, so the letters and the glass around them get it one after the other
     await bedAhead(pic); await new Promise((f) => requestAnimationFrame(f));
-    if (this.coming?.key === key || this.taken === key || this.dead || this.blind || Math.max(...PICTURES.IMG(pic)) > this.wet.most) return;
+    this.hand(pic);
+  }
+  /** Hands it over now, for take() to find. */
+  hand(pic) {
+    if (pic?.tagName !== 'IMG' || !pic.complete || !pic.naturalWidth || this.dead || this.blind) return;
+    const key = pic.currentSrc || pic.src; if (this.coming?.key === key || this.taken === key || Math.max(...PICTURES.IMG(pic)) > this.wet.most) return;
     try { if (this.wet.picture(pic, false, this.wet.tex.C)) this.coming = { key, ok: true, off() {} }; } catch { /* take() will find out */ }
   }
 

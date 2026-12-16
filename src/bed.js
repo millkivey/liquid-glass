@@ -9,7 +9,7 @@ import { dyeOf } from './dye.js';
 import { lookOn, onMove } from './moves.js';
 import { afloat } from './mirror.js';
 import { animate, stop } from './spring.js';
-import { atRest } from './rest.js';
+import { atRest, piecesAtRest } from './rest.js';
 import { make, radiusOf, sourceOf } from './base.js';
 
 const TAPS = 16;           // how many places frosted glass looks at for every pixel
@@ -118,9 +118,9 @@ export function bedFor(pane, source) {
 /** Gets a canvas ready for a picture that is going to be put on the page in a moment, or `some day`. */
 export async function bedAhead(pic, someDay) {
   if (!able || !all.size || barred.has(pic)) return;
-  let bed = beds.get(pic), i = 0; if (!bed) beds.set(pic, (bed = new Bed(pic)));
+  let bed = beds.get(pic); if (!bed) beds.set(pic, (bed = new Bed(pic)));
   if (pic.tagName === 'VIDEO') follow(pic, () => {})();        // now its poster is fetched
-  while (!bed.prepare(true) && i++ < 40) await new Promise((f) => requestAnimationFrame(f));
+  const until = performance.now() + 1500; while (!bed.prepare(true) && performance.now() < until) await new Promise((f) => requestAnimationFrame(f));
   clearTimeout(bed.spare); if (!someDay) bed.spare = setTimeout(() => { if (!bed.panes.size) bed.close(); }, 4000);
 }
 
@@ -129,12 +129,14 @@ export async function bedAhead(pic, someDay) {
  * he is there. The same goes for a picture that lies in the same place as another one, and may appear instead of it.
  */
 function warm() {
-  if (warming || awake.size >= MOST) return; warming = true;
-  atRest(() => {
-    warming = false; const bed = [...all].find((b) => !b.sheet && b.wanted && b.source.getBoundingClientRect().width); if (bed) { bed.ahead = true; bed.look(); warm(); return; }
+  if (warming) return; warming = true;
+  piecesAtRest(() => {
+    if (awake.size >= MOST) return (warming = false);
+    const bed = [...all].find((b) => !b.sheet && b.wanted && b.source.getBoundingClientRect().width); if (bed) { bed.ahead = true; bed.look(); return true; }
     for (const { source: s } of all) for (const n of s.parentNode?.children || []) if (PICTURES[n.tagName] && !beds.has(n) && !barred.has(n)) {
-      const a = s.getBoundingClientRect(), b = n.getBoundingClientRect(); if (a.width && Math.abs(a.left - b.left) + Math.abs(a.top - b.top) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height) < 2) { bedAhead(n, true); warm(); return; }
+      const a = s.getBoundingClientRect(), b = n.getBoundingClientRect(); if (a.width && Math.abs(a.left - b.left) + Math.abs(a.top - b.top) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height) < 2) { bedAhead(n, true); return true; }
     }
+    return (warming = false);
   });
 }
 /** Has anything moved? */
@@ -261,6 +263,7 @@ export class Bed {
     if (!w || !h || pic.complete === false) return !!this.have;
     const film = pic.tagName === 'VIDEO', alive = film || pic.tagName === 'CANVAS', key = alive ? pic.tagName : pic.currentSrc || pic.src, { A } = sheet.tex;
     if (key === this.have && !(alive && (this.fresh || (small && !this.mips)))) return true;
+    if (!alive && pic.decode && !this.unpacked(pic, key)) return !!this.have;
     let ok;
     try {
       ok = Math.max(w, h) <= sheet.most && sheet.picture(pic, film, A, !film || small);
@@ -272,6 +275,17 @@ export class Bed {
     this.have = key; this.pic = pic; this.texels = w; this.mips = !film || small; this.fresh = false; this.tries = 0;
     this.drawn = true;
     return true;
+  }
+
+  /**
+   * Unpacking a large photo makes the page stand still for a tenth of a second, unless the browser is told to do that beside
+   * it. And then the picture has to be handed over soon, because nobody keeps it like that for long.
+   */
+  unpacked(pic, key) {
+    const was = this.loose, same = was?.key === key; if (same) { if (!was.at) return false; if (was.n > 2 || performance.now() - was.at < 300) return true; }
+    const it = this.loose = { key, at: 0, n: same ? was.n + 1 : 1 };
+    pic.decode().catch(() => {}).then(() => { it.at = performance.now(); if (this.loose === it) this.soon(); });
+    return false;
   }
 
   /**

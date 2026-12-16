@@ -1,4 +1,4 @@
-/*! liquid-glass 1.3.0 | MIT | github.com/millkivey/liquid-glass */
+/*! liquid-glass 1.3.1 | MIT | github.com/millkivey/liquid-glass */
 
 // src/optics.js
 var profiles = {
@@ -920,12 +920,15 @@ function open(video) {
   });
   const lend3 = () => {
     if (!video.poster) return;
-    const p = new Image();
-    p.onload = () => {
+    const p = new Image(), there = () => {
       f.still = p;
       all3();
     };
     p.src = video.poster;
+    p.decode().then(there, () => {
+      if (p.complete && p.naturalWidth) there();
+      else p.onload = there;
+    });
   };
   lend3();
   new MutationObserver(lend3).observe(video, { attributes: true, attributeFilter: ["poster"] });
@@ -1469,6 +1472,22 @@ function atRest(fn) {
   SIGNS.forEach((n) => addEventListener(n, again, how));
   again();
 }
+function piecesAtRest(step) {
+  atRest(() => {
+    let calm2 = true;
+    const stir = () => {
+      calm2 = false;
+    }, end = () => SIGNS.forEach((n) => removeEventListener(n, stir, how));
+    SIGNS.forEach((n) => addEventListener(n, stir, how));
+    (function next() {
+      if (!calm2 || moving()) {
+        end();
+        piecesAtRest(step);
+      } else if (step()) setTimeout(next, 50);
+      else end();
+    })();
+  });
+}
 
 // src/bed.js
 var TAPS = 16;
@@ -1619,37 +1638,37 @@ function bedFor(pane, source) {
 }
 async function bedAhead(pic, someDay) {
   if (!able || !all.size || barred.has(pic)) return;
-  let bed = beds.get(pic), i = 0;
+  let bed = beds.get(pic);
   if (!bed) beds.set(pic, bed = new Bed(pic));
   if (pic.tagName === "VIDEO") follow(pic, () => {
   })();
-  while (!bed.prepare(true) && i++ < 40) await new Promise((f) => requestAnimationFrame(f));
+  const until2 = performance.now() + 1500;
+  while (!bed.prepare(true) && performance.now() < until2) await new Promise((f) => requestAnimationFrame(f));
   clearTimeout(bed.spare);
   if (!someDay) bed.spare = setTimeout(() => {
     if (!bed.panes.size) bed.close();
   }, 4e3);
 }
 function warm() {
-  if (warming || awake.size >= MOST) return;
+  if (warming) return;
   warming = true;
-  atRest(() => {
+  piecesAtRest(() => {
     var _a;
-    warming = false;
+    if (awake.size >= MOST) return warming = false;
     const bed = [...all].find((b) => !b.sheet && b.wanted && b.source.getBoundingClientRect().width);
     if (bed) {
       bed.ahead = true;
       bed.look();
-      warm();
-      return;
+      return true;
     }
     for (const { source: s } of all) for (const n of ((_a = s.parentNode) == null ? void 0 : _a.children) || []) if (PICTURES[n.tagName] && !beds.has(n) && !barred.has(n)) {
       const a = s.getBoundingClientRect(), b = n.getBoundingClientRect();
       if (a.width && Math.abs(a.left - b.left) + Math.abs(a.top - b.top) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height) < 2) {
         bedAhead(n, true);
-        warm();
-        return;
+        return true;
       }
     }
+    return warming = false;
   });
 }
 var lookAll = () => {
@@ -1904,6 +1923,7 @@ var Bed = class {
     if (!w || !h || pic.complete === false) return !!this.have;
     const film = pic.tagName === "VIDEO", alive = film || pic.tagName === "CANVAS", key = alive ? pic.tagName : pic.currentSrc || pic.src, { A } = sheet.tex;
     if (key === this.have && !(alive && (this.fresh || small && !this.mips))) return true;
+    if (!alive && pic.decode && !this.unpacked(pic, key)) return !!this.have;
     let ok;
     try {
       ok = Math.max(w, h) <= sheet.most && sheet.picture(pic, film, A, !film || small);
@@ -1927,6 +1947,24 @@ var Bed = class {
     this.tries = 0;
     this.drawn = true;
     return true;
+  }
+  /**
+   * Unpacking a large photo makes the page stand still for a tenth of a second, unless the browser is told to do that beside
+   * it. And then the picture has to be handed over soon, because nobody keeps it like that for long.
+   */
+  unpacked(pic, key) {
+    const was = this.loose, same = (was == null ? void 0 : was.key) === key;
+    if (same) {
+      if (!was.at) return false;
+      if (was.n > 2 || performance.now() - was.at < 300) return true;
+    }
+    const it = this.loose = { key, at: 0, n: same ? was.n + 1 : 1 };
+    pic.decode().catch(() => {
+    }).then(() => {
+      it.at = performance.now();
+      if (this.loose === it) this.soon();
+    });
+    return false;
   }
   /**
    * Right on the picture, and on all the other pictures that follow it: one that fades in there must not cover the glass.
@@ -3226,8 +3264,8 @@ var Drop = class {
   }
   /** Makes the lenses a flight will need before it starts. */
   warm(sizes) {
-    const list = sizes.map((s) => [s.w, s.h, s.r]), all3 = sizes.map((s) => s.w), most = Math.max(...all3);
-    for (let k = Math.ceil(Math.min(...all3) / STEP2) * STEP2; most - k > 1; k += STEP2) list.push([sizes[0].w, sizes[0].h, sizes[0].r, k]);
+    const list = sizes.map((s) => [s.w, s.h, s.r]), all3 = sizes.map((s) => s.w), least = Math.min(...all3), most = Math.max(...all3);
+    if (most - least > 1) for (let k = Math.ceil(least / STEP2) * STEP2; k < most + STEP2 - 1; k += STEP2) list.push([sizes[0].w, sizes[0].h, sizes[0].r, k]);
     clearTimeout(this.later);
     const next = () => {
       const t = performance.now();
@@ -3419,28 +3457,34 @@ function pour(deck2, to, list, when, { loud = 1, pitch = 1, pan = 0 } = {}, gone
   }
   return list.length;
 }
-function tiles(deck2) {
-  const rate = deck2.sampleRate, n = Math.round(rate * 0.55), b = deck2.createBuffer(2, n, rate);
-  for (let ear = 0; ear < 2; ear++) {
-    const x = b.getChannelData(ear);
-    let soft2 = 0;
-    for (let i = Math.round(rate * 4e-3); i < n; i++) {
-      const t = i / n;
-      soft2 += (Math.random() * 2 - 1 - soft2) * (0.05 + 0.5 * (1 - t) ** 3);
-      x[i] = soft2 * Math.exp(-7 * t);
-    }
-    for (const [ms, much] of ear ? [[9, 0.5], [17, -0.34], [31, 0.2]] : [[6, 0.5], [21, -0.34], [27, 0.2]]) x[Math.round(ms / 1e3 * rate)] += much * 4;
+var echoes = /* @__PURE__ */ new Map();
+function echo(rate, ear) {
+  const key = rate + "/" + ear, n = Math.round(rate * 0.55);
+  let x = echoes.get(key), soft2 = 0;
+  if (x) return x;
+  echoes.set(key, x = new Float32Array(n));
+  for (let i = Math.round(rate * 4e-3); i < n; i++) {
+    const t = i / n;
+    soft2 += (Math.random() * 2 - 1 - soft2) * (0.05 + 0.5 * (1 - t) ** 3);
+    x[i] = soft2 * Math.exp(-7 * t);
   }
+  for (const [ms, much] of ear ? [[9, 0.5], [17, -0.34], [31, 0.2]] : [[6, 0.5], [21, -0.34], [27, 0.2]]) x[Math.round(ms / 1e3 * rate)] += much * 4;
+  return x;
+}
+function tiles(deck2) {
+  const rate = deck2.sampleRate, b = deck2.createBuffer(2, echo(rate, 0).length, rate);
+  for (const ear of [0, 1]) b.getChannelData(ear).set(echo(rate, ear));
   return b;
 }
-function room(deck2, out, echo = 0.5) {
+function room(deck2, out, echo2 = 0.5) {
   const tub2 = deck2.createGain(), walls = deck2.createConvolver(), far = deck2.createGain();
   walls.buffer = tiles(deck2);
-  far.gain.value = echo;
+  far.gain.value = echo2;
   tub2.connect(out);
   tub2.connect(walls).connect(far).connect(out);
   return tub2;
 }
+var USUAL = 48e3;
 var TOP = 0.75;
 var LATE = 300;
 var MANY = 48;
@@ -3461,6 +3505,13 @@ Object.defineProperty(config, "sound", { enumerable: true, get: () => level, set
   if (config.engine === "live") atRest(() => {
     if (level) open2(true);
   });
+  else {
+    let ear = 0;
+    piecesAtRest(() => {
+      echo(USUAL, ear);
+      return ++ear < 2;
+    });
+  }
 } });
 var touched = () => {
   var _a;
@@ -4683,8 +4734,11 @@ function inPortions(job, ms = 7) {
     let r;
     do
       r = job.next();
-    while (on && !r.done && performance.now() < until2);
-    if (on && !r.done) soon(next);
+    while (on && !r.done && !r.value && performance.now() < until2);
+    if (on && !r.done) {
+      if (r.value && !document.hidden) requestAnimationFrame(() => soon(next));
+      else soon(next);
+    }
   });
   return () => {
     on = false;
@@ -5356,6 +5410,9 @@ var Liquid = class extends Letters {
   }
   /** Cuts the word into beads. What is on the screen stays as it is until the new ones are ready: first the plain text, later the old word. */
   *cutting(b, o, dpr2) {
+    var _a, _b;
+    if (config.engine === "copy") (_b = (_a = this.picture) == null ? void 0 : _a.decode) == null ? void 0 : _b.call(_a).catch(() => {
+    });
     const k = Math.min(2, dpr2, 140 / b.size, Math.sqrt(9e5 / (b.w * b.h))), { W, H, far, soft: soft2, opt: { bezel } } = yield* this.outline(b, o, k), data = new Float32Array(W * H * 4);
     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
       if (!x && !(y & 31)) yield;
@@ -5375,6 +5432,23 @@ var Liquid = class extends Letters {
       table[i * 4 + 1] = (h(t + e) - h(t - e)) / (2 * e);
     }
     yield;
+    const { wet } = this, give = () => {
+      wet.floats("F", W, H, data);
+      wet.floats("S", cut2.W, cut2.H, sum);
+      wet.floats("L", 256, 1, table);
+    };
+    const beads = new Beads(cut2.seeds, b.size, { x: 0, y: 0, w: b.w, h: b.h }), fresh = !this.beads;
+    if (fresh) {
+      give();
+      yield true;
+      if (config.engine === "copy") {
+        this.hand(this.picture);
+        yield true;
+      }
+      this.b0 = b;
+      this.place(true, beads);
+      yield true;
+    }
     const source = this.picture;
     if (!source) {
       this.refresh(true);
@@ -5384,12 +5458,10 @@ var Liquid = class extends Letters {
     this.opt = { ...this.o, bezel };
     this.b0 = b;
     this.cut = cut2;
-    this.beads = new Beads(cut2.seeds, b.size, { x: 0, y: 0, w: b.w, h: b.h });
+    this.beads = beads;
     const xs = this.beads.list.map((o2) => o2.hx), ys = this.beads.list.map((o2) => o2.hy);
     this.ink = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-    this.wet.floats("F", W, H, data);
-    this.wet.floats("S", cut2.W, cut2.H, sum);
-    this.wet.floats("L", 256, 1, table);
+    if (!fresh) give();
     this.place(true);
     this.take(source);
     if (this.blind) return;
@@ -5424,9 +5496,9 @@ var Liquid = class extends Letters {
     }
   }
   /** The canvas is larger than the text, so there is room to roll about, but no larger than the picture. */
-  place(force) {
+  place(force, beads = this.beads) {
     const s = this.picture;
-    if (!s || !this.beads) return;
+    if (!s || !beads) return;
     const b = this.b0, p = this.pane.getBoundingClientRect(), r = s.getBoundingClientRect(), k = p.width / b.w || 1, room2 = b.size * 2.4;
     const box = { x: (r.left - p.left) / k, y: (r.top - p.top) / k, w: r.width / k, h: r.height / k }, was = this.over;
     if (!force && was && ["x", "y", "w", "h"].every((n) => Math.abs(was[n] - box[n]) < 0.3)) return;
@@ -5434,12 +5506,12 @@ var Liquid = class extends Letters {
     const x = Math.floor(Math.max(-room2, Math.min(0, box.x))), y = Math.floor(Math.max(-room2, Math.min(0, box.y)));
     const w = Math.ceil(Math.min(b.w + room2, Math.max(b.w, box.x + box.w)) - x), h = Math.ceil(Math.min(b.h + room2, Math.max(b.h, box.y + box.h)) - y), was2 = this.area;
     if (force || !was2 || was2.x !== x || was2.y !== y || was2.w !== w || was2.h !== h) {
-      const q = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(5e6 / (w * h))) * this.sharp, c = this.canvas;
-      c.width = Math.round(w * q);
-      c.height = Math.round(h * q);
+      const q = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(5e6 / (w * h))) * this.sharp, c = this.canvas, W = Math.round(w * q), H = Math.round(h * q);
+      if (c.width !== W) c.width = W;
+      if (c.height !== H) c.height = H;
       this.area = { x, y, w, h, q: c.width / w, m: Math.min(q, Math.sqrt(14e5 / (w * h))) };
       Object.assign(c.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
-      Object.assign(this.beads.room, { x: Math.max(x, box.x), y: Math.max(y, box.y), w: Math.min(w, box.w), h: Math.min(h, box.h) });
+      Object.assign(beads.room, { x: Math.max(x, box.x), y: Math.max(y, box.y), w: Math.min(w, box.w), h: Math.min(h, box.h) });
     }
     if (!force) this.draw();
   }
@@ -5488,7 +5560,7 @@ var Liquid = class extends Letters {
     let ok;
     if (!w || key === this.taken && pic.tagName === "IMG") return;
     if (pic.complete === false) return;
-    const large = Math.max(w, h) > this.wet.most, it = ((_f = this.coming) == null ? void 0 : _f.key) === key ? this.coming : this.beside(pic) ? this.bring(key) : null;
+    const large = Math.max(w, h) > this.wet.most, it = ((_f = this.coming) == null ? void 0 : _f.key) === key ? this.coming : this.beside(pic) || this.taken && config.engine === "copy" && pic.decode ? this.bring(key, pic) : null;
     if (it && it.ok === void 0) {
       it.wanted = true;
       return;
@@ -5527,13 +5599,14 @@ var Liquid = class extends Letters {
   }
   /**
    * Unpacking a large photo takes fifty milliseconds, and the page stands still meanwhile. Chromium does it beside the
-   * page if it gets the file itself, which is in its cache by now.
+   * page if it gets the file itself, which is in its cache by now. Safari and Firefox do it when they are asked to, and
+   * hand the picture over quickly after that.
    */
   beside(pic) {
     return config.engine === "live" && !!window.createImageBitmap && pic.tagName === "IMG" && Math.max(...PICTURES.IMG(pic)) <= this.wet.most;
   }
   /** { ok }: undefined until it is there, false where that is not possible. */
-  bring(key) {
+  bring(key, pic) {
     var _a, _b;
     if (((_a = this.coming) == null ? void 0 : _a.key) === key) return this.coming;
     (_b = this.coming) == null ? void 0 : _b.off();
@@ -5544,6 +5617,11 @@ var Liquid = class extends Letters {
         (_a2 = it.halt) == null ? void 0 : _a2.call(it);
         end(false);
       };
+      if (!this.beside(pic)) {
+        pic.decode().catch(() => {
+        }).then(() => end(false));
+        return;
+      }
       fetch(key, { mode: "same-origin", cache: "only-if-cached" }).then((r) => r.ok ? r.blob() : null).then((b) => b && createImageBitmap(b, { premultiplyAlpha: "none" })).catch(() => null).then((map) => {
         if (!map || this.coming !== it || this.dead) {
           map == null ? void 0 : map.close();
@@ -5565,19 +5643,26 @@ var Liquid = class extends Letters {
   }
   /** Gets the picture ready that will be behind the letters next, so that nothing has to wait once it is there. */
   async ahead(pic) {
-    var _a, _b;
+    var _a;
     await ((_a = pic.decode) == null ? void 0 : _a.call(pic).catch(() => {
     }));
     if (!this.wet || this.dead || !pic.naturalWidth) return;
     const key = pic.currentSrc || pic.src;
     if (this.beside(pic)) {
-      await this.bring(key).done;
+      await this.bring(key, pic).done;
       return;
     }
     if (config.engine !== "copy") return;
     await bedAhead(pic);
     await new Promise((f) => requestAnimationFrame(f));
-    if (((_b = this.coming) == null ? void 0 : _b.key) === key || this.taken === key || this.dead || this.blind || Math.max(...PICTURES.IMG(pic)) > this.wet.most) return;
+    this.hand(pic);
+  }
+  /** Hands it over now, for take() to find. */
+  hand(pic) {
+    var _a;
+    if ((pic == null ? void 0 : pic.tagName) !== "IMG" || !pic.complete || !pic.naturalWidth || this.dead || this.blind) return;
+    const key = pic.currentSrc || pic.src;
+    if (((_a = this.coming) == null ? void 0 : _a.key) === key || this.taken === key || Math.max(...PICTURES.IMG(pic)) > this.wet.most) return;
     try {
       if (this.wet.picture(pic, false, this.wet.tex.C)) this.coming = { key, ok: true, off() {
       } };

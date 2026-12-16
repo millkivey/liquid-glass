@@ -258,8 +258,8 @@ export class Drop {
 
   /** Makes the lenses a flight will need before it starts. */
   warm(sizes) {
-    const list = sizes.map((s) => [s.w, s.h, s.r]), all = sizes.map((s) => s.w), most = Math.max(...all);
-    for (let k = Math.ceil(Math.min(...all) / STEP) * STEP; most - k > 1; k += STEP) list.push([sizes[0].w, sizes[0].h, sizes[0].r, k]);
+    const list = sizes.map((s) => [s.w, s.h, s.r]), all = sizes.map((s) => s.w), least = Math.min(...all), most = Math.max(...all);
+    if (most - least > 1) for (let k = Math.ceil(least / STEP) * STEP; k < most + STEP - 1; k += STEP) list.push([sizes[0].w, sizes[0].h, sizes[0].r, k]);
     clearTimeout(this.later);
     const next = () => { const t = performance.now(); while (list.length && performance.now() - t < 6) this.lensFor(...list.shift()); if (list.length) this.later = setTimeout(next, 30); };
     this.later = setTimeout(next, 120);

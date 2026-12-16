@@ -11,7 +11,11 @@ function open(video) {
   f.run = () => { if (!running && users.size && (frames || !video.paused)) { running = true; next(); } };
   for (const n of ['loadeddata', 'seeked', 'playing', 'resize', 'emptied']) video.addEventListener(n, () => { if (users.size) { all(); f.run(); } });
   // before it starts there is its poster, which a page may also hang up later
-  const lend = () => { if (!video.poster) return; const p = new Image(); p.onload = () => { f.still = p; all(); }; p.src = video.poster; };
+  const lend = () => {
+    if (!video.poster) return;
+    const p = new Image(), there = () => { f.still = p; all(); }; p.src = video.poster;
+    p.decode().then(there, () => { if (p.complete && p.naturalWidth) there(); else p.onload = there; });      // unpacked beside the page
+  };
   lend(); new MutationObserver(lend).observe(video, { attributes: true, attributeFilter: ['poster'] });
   films.set(video, f);
   return f;

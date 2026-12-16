@@ -9,7 +9,7 @@
 //
 // All of it is silent until the page asks for it: config.sound = 0.6.
 import { config } from './base.js';
-import { atRest } from './rest.js';
+import { atRest, piecesAtRest } from './rest.js';
 
 /** Seconds until a third of a bubble's tone is left. */
 export const fade = (hz) => 1 / (0.043 * hz + 0.0014 * hz ** 1.5);
@@ -48,14 +48,18 @@ export function pour(deck, to, list, when, { loud = 1, pitch = 1, pan = 0 } = {}
   return list.length;
 }
 
-/** A small tiled room around it. Its echo dies away within half a second, the high tones first. */
+const echoes = new Map();
+/** A small tiled room around it. Its echo dies away within half a second, the high tones first. This is what one ear hears of it. */
+function echo(rate, ear) {
+  const key = rate + '/' + ear, n = Math.round(rate * 0.55); let x = echoes.get(key), soft = 0; if (x) return x;
+  echoes.set(key, (x = new Float32Array(n)));
+  for (let i = Math.round(rate * 0.004); i < n; i++) { const t = i / n; soft += (Math.random() * 2 - 1 - soft) * (0.05 + 0.5 * (1 - t) ** 3); x[i] = soft * Math.exp(-7 * t); }
+  for (const [ms, much] of ear ? [[9, 0.5], [17, -0.34], [31, 0.2]] : [[6, 0.5], [21, -0.34], [27, 0.2]]) x[Math.round((ms / 1000) * rate)] += much * 4;
+  return x;
+}
 export function tiles(deck) {
-  const rate = deck.sampleRate, n = Math.round(rate * 0.55), b = deck.createBuffer(2, n, rate);
-  for (let ear = 0; ear < 2; ear++) {
-    const x = b.getChannelData(ear); let soft = 0;
-    for (let i = Math.round(rate * 0.004); i < n; i++) { const t = i / n; soft += (Math.random() * 2 - 1 - soft) * (0.05 + 0.5 * (1 - t) ** 3); x[i] = soft * Math.exp(-7 * t); }
-    for (const [ms, much] of ear ? [[9, 0.5], [17, -0.34], [31, 0.2]] : [[6, 0.5], [21, -0.34], [27, 0.2]]) x[Math.round((ms / 1000) * rate)] += much * 4;
-  }
+  const rate = deck.sampleRate, b = deck.createBuffer(2, echo(rate, 0).length, rate);
+  for (const ear of [0, 1]) b.getChannelData(ear).set(echo(rate, ear));
   return b;
 }
 
@@ -68,6 +72,7 @@ export function room(deck, out, echo = 0.5) {
 
 /* ---- the loudspeaker ---- */
 
+const USUAL = 48000;                                           // Hz: what nearly every loudspeaker runs at
 const TOP = 0.75, LATE = 300, MANY = 48;                       // how loud a page may be at most; after so many ms a sound no longer belongs to what is seen; no more bubbles at a time
 let level = 0, deck = null, master = null, tub = null, voices = 0, rest = 0, wired = false; const early = [];
 
@@ -79,6 +84,7 @@ Object.defineProperty(config, 'sound', { enumerable: true, get: () => level, set
   wired = true; for (const n of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, wake, { capture: true, passive: true });
   // Opening it takes fifty milliseconds. Chromium allows that before anybody has touched the page, so there it is done while nothing moves.
   if (config.engine === 'live') atRest(() => { if (level) open(true); });
+  else { let ear = 0; piecesAtRest(() => { echo(USUAL, ear); return ++ear < 2; }); }      // the others open it at the first tap, and that has enough to do already
 } });
 
 const touched = () => navigator.userActivation?.hasBeenActive ?? true;

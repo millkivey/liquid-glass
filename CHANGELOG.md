@@ -1,5 +1,12 @@
 # Changes
 
+## 1.3.1
+
+- Safari and Firefox: the first visit is smoother. Photos are unpacked beside the page before the graphics card gets them, so a large one no longer holds everything up for almost a tenth of a second. The canvases for the glass further down are prepared one at a time, and that stops as soon as somebody scrolls.
+- The first tap on a page with sound is lighter. The echo is worked out beforehand, while nothing moves.
+- A new word of liquid letters is set up in several short steps. Putting another picture behind it no longer makes its canvas anew.
+- A drop that flies between tabs of different widths has all its lenses ready before it starts. One of them used to be made on the way.
+
 ## 1.3.0
 
 - **Safari and Firefox: glass over a photo or a film is drawn by the graphics card.** It used to be an SVG filter on a copy of the page. Those browsers work such a filter out on the processor, for every piece of glass and again in every frame, so on an iPhone anything that moved over a film stuttered. Now one canvas lies right on the picture, and a shader draws all the glass there at once. It looks the same. On an Android phone that was made to go this way a tab bar over a film went from 44 to 58 frames a second, film keys from 50 to 60, and a panel with switches from 24 to 55.

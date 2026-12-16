@@ -12,13 +12,16 @@ function soon(fn) {
   waiting.push(fn); bell.port2.postMessage(0);
 }
 
-/** A few milliseconds at a time, with room for the page in between. Returns what calls it off. */
+/**
+ * A few milliseconds at a time, with room for the page in between. `yield true` says that something large has just been
+ * done: then the page draws its next picture before the job goes on. Returns what calls it off.
+ */
 export function inPortions(job, ms = 7) {
   let on = true;
   soon(function next() {
     if (!on) return;
-    const until = performance.now() + ms; let r; do r = job.next(); while (on && !r.done && performance.now() < until);
-    if (on && !r.done) soon(next);
+    const until = performance.now() + ms; let r; do r = job.next(); while (on && !r.done && !r.value && performance.now() < until);
+    if (on && !r.done) { if (r.value && !document.hidden) requestAnimationFrame(() => soon(next)); else soon(next); }
   });
   return () => { on = false; };
 }

@@ -18,3 +18,17 @@ export function atRest(fn) {
   if (jobs.push(fn) > 1) return;
   SIGNS.forEach((n) => addEventListener(n, again, how)); again();
 }
+
+/**
+ * The same for work that can be cut into pieces. step() does one of them and returns whether there are more. The page has
+ * some room in between, and as soon as something moves the rest waits until it is quiet again.
+ */
+export function piecesAtRest(step) {
+  atRest(() => {
+    let calm = true; const stir = () => { calm = false; }, end = () => SIGNS.forEach((n) => removeEventListener(n, stir, how));
+    SIGNS.forEach((n) => addEventListener(n, stir, how));
+    (function next() {
+      if (!calm || moving()) { end(); piecesAtRest(step); } else if (step()) setTimeout(next, 50); else end();
+    })();
+  });
+}
