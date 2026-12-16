@@ -36,14 +36,15 @@
   <div class="menu side" data-glass>
     <a class="wide" href="learn/"><span lang="en">How it’s made</span><span lang="ru">Как это сделано</span></a>
     <button type="button" data-lang aria-label="Русский / English"><span lang="en">RU</span><span lang="ru">EN</span></button>
+    <button type="button" class="icon" data-sound aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><use class="on" href="img/icons.svg#f-sound"/><use class="off" href="img/icons.svg#f-mute"/></svg></button>
     <a class="icon" href="https://github.com/millkivey/liquid-glass" aria-label="GitHub"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-github"/></svg></a>
   </div>
 </header>
 
 <main>
 
-<section class="hero" id="demo" data-glass-source=".wall" data-wall="fields">
-  <img class="wall" id="heroWall" src="img/fields.webp" srcset="img/fields-1280.webp 1280w, img/fields.webp 2560w" sizes="max(100vw, 178vh)" alt="" fetchpriority="high">
+<section class="hero" id="demo" data-glass-source=".wall" data-wall="lagoon">
+  <img class="wall" id="heroWall" src="img/lagoon.webp" srcset="img/lagoon-1280.webp 1280w, img/lagoon.webp 2560w" sizes="max(100vw, 178vh)" style="object-position:50% 22%" alt="" fetchpriority="high">
   <h1 data-glass="text">Liquid <span>Glass</span></h1>
   <div class="lens" data-glass id="lens" role="img" aria-label="A lens you can drag"></div>
   <p class="for"><span lang="en">for any website</span><span lang="ru">для любого сайта</span></p>
@@ -51,12 +52,16 @@
     <a class="button" data-glass="button" href="#install"><span lang="en">Get started</span><span lang="ru">Подключить</span></a>
     <a class="button" data-glass="button" href="learn/"><span lang="en">See how it’s made</span><span lang="ru">Как это сделано</span></a>
   </div>
-  <div class="walls" data-glass="tabs" aria-label="Wallpaper" role="radiogroup">
-    <button role="radio" aria-checked="true" data-wall="fields" aria-label="Flower fields"><img src="img/fields-thumb.webp" alt=""></button>
-    <button role="radio" aria-checked="false" data-wall="koi" aria-label="Koi pond"><img src="img/koi-thumb.webp" alt=""></button>
-    <button role="radio" aria-checked="false" data-wall="citrus" aria-label="Citrus"><img src="img/citrus-thumb.webp" alt=""></button>
-    <button role="radio" aria-checked="false" data-wall="houses" aria-label="Houses"><img src="img/houses-thumb.webp" alt=""></button>
-    <button role="radio" aria-checked="false" data-wall="ridges" aria-label="Night ridges"><img src="img/ridges-thumb.webp" alt=""></button>
+  <div class="foot">
+    <div class="walls" data-glass="tabs" aria-label="Wallpaper" role="radiogroup">
+      <button role="radio" aria-checked="true" data-wall="lagoon" aria-label="Drops over a lagoon"><img src="img/lagoon-thumb.webp" alt=""></button>
+      <button role="radio" aria-checked="false" data-wall="fields" aria-label="Flower fields"><img src="img/fields-thumb.webp" alt=""></button>
+      <button role="radio" aria-checked="false" data-wall="koi" aria-label="Koi pond"><img src="img/koi-thumb.webp" alt=""></button>
+      <button role="radio" aria-checked="false" data-wall="citrus" aria-label="Citrus"><img src="img/citrus-thumb.webp" alt=""></button>
+      <button role="radio" aria-checked="false" data-wall="houses" aria-label="Houses"><img src="img/houses-thumb.webp" alt=""></button>
+      <button role="radio" aria-checked="false" data-wall="ridges" aria-label="Night ridges"><img src="img/ridges-thumb.webp" alt=""></button>
+    </div>
+    <button type="button" class="ear" data-glass="button" data-sound aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><use class="on" href="img/icons.svg#f-sound"/><use class="off" href="img/icons.svg#f-mute"/></svg></button>
   </div>
 </section>
 
@@ -77,7 +82,7 @@
 <section class="block" id="attribute">
   <h2><span lang="en">One attribute. <i>Your markup stays&nbsp;yours.</i></span><span lang="ru">Один атрибут. <i>Вёрстка остаётся&nbsp;вашей.</i></span></h2>
   <div class="stage plainstage" data-glass-source=".wall">
-    <img class="wall" src="img/citrus.webp" srcset="img/citrus-1280.webp 1280w, img/citrus.webp 2560w" sizes="(min-width:1200px) 1120px, 100vw" alt="" loading="lazy">
+    <img class="wall" src="img/citrus.webp" srcset="img/citrus-1280.webp 1280w, img/citrus.webp 2560w" sizes="(min-width:1200px) 1120px, 100vw" alt="" loading="lazy" decoding="async">
     <nav class="bar" id="plain" aria-label="Example">
       <a href="#attribute" class="active"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-home"/></svg><span lang="en">Home</span><span lang="ru">Главная</span></a>
       <a href="#attribute"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-chats"/></svg><em>6</em><span lang="en">Chats</span><span lang="ru">Чаты</span></a>
@@ -99,7 +104,7 @@
   <h2><span lang="en">Over video the glass is clear. <i>Tap the picture and it melts&nbsp;away.</i></span><span lang="ru">Над видео стекло прозрачное. <i>Нажмите на&nbsp;кадр, и&nbsp;оно&nbsp;растает.</i></span></h2>
   <div class="stage film on" id="film" data-glass-source="video">
     <video poster="img/film.webp" controls muted loop playsinline preload="none" aria-label="A short film: a pond with koi, flower fields, fruit, hills at night, a cherry tree, a town">
-      <source src="video/film.webm" type='video/webm; codecs="av01.0.08M.08"'>
+      <source src="video/film.webm" type='video/webm; codecs="av01.0.08M.08"' media="(min-width: 721px)">
       <source src="video/film.mp4" type="video/mp4">
     </video>
     <div class="pill corner" data-glass="clear">
@@ -143,7 +148,7 @@
   <h2><span lang="en">Every setting is physical. <i>Turn it and&nbsp;look.</i></span><span lang="ru">Каждая настройка из&nbsp;физики. <i>Покрутите и&nbsp;посмотрите.</i></span></h2>
   <div class="tune">
     <div class="stage" id="bench" data-glass-source=".wall">
-      <img class="wall" src="img/houses.webp" srcset="img/houses-1280.webp 1280w, img/houses.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+      <img class="wall" src="img/houses.webp" srcset="img/houses-1280.webp 1280w, img/houses.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy" decoding="async">
       <div class="slab" id="slab" role="img" aria-label="A pane of glass you can drag"></div>
     </div>
     <form class="knobs" id="knobs" onsubmit="return false">
@@ -213,7 +218,7 @@
 <footer>
   <p><span lang="en">Free and open source under the MIT licence. The pictures are AI-generated and come with&nbsp;it.</span><span lang="ru">Бесплатно, открытый код, лицензия MIT. Картинки сделаны нейросетью и идут в&nbsp;комплекте.</span></p>
   <p><span lang="en">Not affiliated with Apple. Liquid Glass is the name Apple gave its design language; this is an independent take on the idea, written from scratch for the&nbsp;web.</span><span lang="ru">Проект не связан с Apple. Liquid Glass — название их дизайн-языка, а здесь независимое воплощение идеи, написанное для веба с&nbsp;нуля.</span></p>
-  <p><a href="https://github.com/millkivey/liquid-glass">GitHub</a><a href="learn/"><span lang="en">Lesson</span><span lang="ru">Урок</span></a><button type="button" data-lang><span lang="en">Русский</span><span lang="ru">English</span></button></p>
+  <p><a href="https://github.com/millkivey/liquid-glass">GitHub</a><a href="learn/"><span lang="en">Lesson</span><span lang="ru">Урок</span></a><button type="button" data-lang><span lang="en">Русский</span><span lang="ru">English</span></button><button type="button" data-sound><span class="on"><span lang="en">Turn the sound off</span><span lang="ru">Выключить звук</span></span><span class="off"><span lang="en">Turn the sound on</span><span lang="ru">Включить звук</span></span></button></p>
 </footer>
 
 <script src="lib/liquid-glass.min.js"></script>

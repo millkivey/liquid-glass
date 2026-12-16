@@ -15,13 +15,9 @@ export const profiles = {
   /**
    * A saucer: the rim stands a little higher than the middle. It slopes the other way, so it
    * bends light the other way. At the edge you see a strip of what lies around, stretched out.
-   * The slope starts from nothing, is steepest between p and q, and dies away towards the middle.
+   * The slope starts from nothing, is steepest half way and dies away again: so there is no seam.
    */
-  lip: (t) => {
-    const a = 0.05, p = 0.25, q = 0.42, tail = (1 - q) / 2.5, u = Math.max(0, (t - a) / (p - a));
-    if (t > q) return 1 + 0.3 * tail * ((1 - t) / (1 - q)) ** 2.5;
-    return 1 + 0.3 * (tail + (t > p ? q - t : q - p + (p - a) * (0.5 - u ** 3 + u ** 4 / 2)));
-  },
+  lip: (t) => 1 + 0.15 * (1 + Math.cos(Math.PI * t)),
 };
 
 /** Steepness of the surface (rise over run, both in px) at `d` px from the rim. */
@@ -54,13 +50,15 @@ export function bendAt(d, o) {
 /**
  * `bendAt` sampled every half pixel, plus the biggest value: the map needs both.
  * `out` is how far outside the rim the glass looks at most.
+ * `most`, if given, is a limit. At the very rim round glass stands upright and bends without end. A map has only
+ * 256 steps for all of it, so what nobody sees there would take them from everything else.
  */
 export function bendTable(o) {
   const n = Math.max(2, Math.ceil(o.bezel * 2) + 1);
-  const table = new Float32Array(n);
+  const table = new Float32Array(n), most = o.most || Infinity;
   let max = 0, out = 0;
   for (let i = 0; i < n; i++) {
-    table[i] = bendAt(i / 2, o);
+    table[i] = Math.max(-most, Math.min(most, bendAt(i / 2, o)));
     max = Math.max(max, Math.abs(table[i])); out = Math.max(out, -table[i] - i / 2);
   }
   return { table, max, out, at: (d) => lerpTable(table, d * 2) };

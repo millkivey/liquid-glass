@@ -40,5 +40,6 @@ export function animate(task) {
   if (!frame) frame = requestAnimationFrame(tick);
 }
 export const stop = (task) => { running.delete(task); asked.delete(task); };
+export const moving = () => running.size > 0;
 
 export const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

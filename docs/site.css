@@ -21,21 +21,27 @@ code,pre{font-family:var(--mono);font-variant-ligatures:none}
 .side a,.side button{padding:0 13px}
 .side .icon{padding:0 10px}
 .side svg{width:21px;height:21px}
+.mute [data-sound] .on,:root:not(.mute) [data-sound] .off{display:none}
 
 /* first screen */
 .hero{position:relative;height:100vh;height:100svh;min-height:640px;overflow:hidden;color:#fff;text-align:center;background:linear-gradient(#74aaed,#8fbaef 12%,#cbc0cc 29%,#e3b3a6 40%,#d98a8c 47%,#c5557a 55%,#b9486c 78%,#8d3450)}
-.wall{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.wall,.was{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero>:is(.wall,.was){will-change:opacity}
 h1,.word{position:relative;margin:0;font-weight:760;line-height:1;letter-spacing:-.052em;white-space:nowrap}
 h1{--word:min(14.6vw,30vh,300px);padding-top:max(96px,12.5vh);font-size:var(--word)}
 .for{position:relative;margin:calc(var(--word,min(14.6vw,30vh,300px))*.13) 0 0;font-size:clamp(26px,3.1vw,56px);line-height:1.15;font-weight:680;letter-spacing:-.042em;color:var(--ink);transition:color .5s}
-.hero:is([data-wall=koi],[data-wall=houses],[data-wall=ridges]) .for{color:#fff;text-shadow:0 0 26px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.3)}
+.hero:is([data-wall=lagoon],[data-wall=koi],[data-wall=houses],[data-wall=ridges]) .for{color:#fff;text-shadow:0 0 26px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.3)}
 .lens{position:absolute;left:calc(50% + min(26vw,390px));top:65%;width:min(23vh,200px);aspect-ratio:1;border-radius:50%;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;--glass-profile:drop;--glass-bezel:90;--glass-depth:60;--glass-gap:10;--glass-saturate:1.08;--glass-rainbow:1.2;--glass-zoom:1.3;--glass-blur:0;--glass-shine:.7;--glass-side:.2;--glass-shade:.35;--glass-tint:transparent;box-shadow:0 14px 40px rgba(0,0,0,.2),0 2px 8px rgba(0,0,0,.12)}
 .lens:active{cursor:grabbing}
 .go{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:clamp(22px,3vh,34px)}
 .button,.copy{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:50px;padding:0 26px;border:0;border-radius:25px;background:var(--blue);color:#fff;font-size:17px;font-weight:620;letter-spacing:-.015em;white-space:nowrap;cursor:pointer}
 .button svg{width:26px;height:26px;margin-left:-6px}
-.walls{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;padding:6px;border-radius:33px;color:#111317;--glass-tint:var(--milk)}
+.foot{position:absolute;left:18px;right:18px;bottom:calc(24px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;pointer-events:none;color:#111317;--glass-tint:var(--milk)}
+.foot>*{pointer-events:auto}
+.walls{display:flex;padding:6px;border-radius:33px}
 .walls button{width:60px;height:54px;padding:8px 11px;border:0;border-radius:27px;background:none;cursor:pointer}
+.ear{display:none;flex:none;width:66px;height:66px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+.ear svg{width:26px;height:26px}
 .walls img{width:38px;height:38px;border-radius:50%;object-fit:cover;box-shadow:0 1px 4px rgba(0,0,0,.28)}
 
 /* sections */
@@ -61,6 +67,7 @@ video.wall::-webkit-media-controls-start-playback-button{display:none!important;
 /* not `hidden`: like this the browser draws it ahead of time, and nothing is left to do when the reader arrives */
 .dormant [data-glass]{opacity:.001}
 .pond{aspect-ratio:16/9;display:grid;place-items:center;background:#0d3a39;--glass-scale:1.75;--glass-blur:.4}
+.pond,.plainstage{--glass-drop-frost:0;--glass-drop-veil:.85}
 .pond .bar{margin-top:-3%}
 
 .plainstage{height:clamp(300px,36vw,430px);display:grid;place-items:center;--glass-scale:1.42}
@@ -76,7 +83,7 @@ video.wall::-webkit-media-controls-start-playback-button{display:none!important;
 
 /* a film, and clear glass over it */
 .film{aspect-ratio:16/9;background:#0c1a18;color:#f2f2f2;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;--glass-accent:#f2f2f2;--glass-bright:1.42}
-.film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1);transition:filter .35s}
+.film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1);transition:filter .22s}
 .film.on video{filter:brightness(.64)}
 .film:not(.ready) :is(.pill,.keys){visibility:hidden}      /* until the glass is there the browser shows its own player */
 .film button{padding:0;border:0;background:none;color:inherit;cursor:pointer}
@@ -168,6 +175,7 @@ footer a,footer button{margin-right:22px;padding:0;border:0;background:none;colo
   .knobs{gap:18px}
   .notes{grid-template-columns:1fr;gap:24px}
 }
+@media (max-width:800px){.menu a,.menu button{padding:0 13px}.side a,.side button{padding:0 10px}.side .icon{padding:0 8px}}
 @media (max-width:720px){
   body{font-size:17px}
   .menu:not(.side){flex:1}.menu:not(.side) a{flex:1}
@@ -179,7 +187,9 @@ footer a,footer button{margin-right:22px;padding:0;border:0;background:none;colo
   .lens{left:auto;right:26px;top:52%;width:128px;--glass-bezel:58;--glass-depth:40;--glass-gap:8}
   .go{position:absolute;left:18px;right:18px;bottom:calc(102px + env(safe-area-inset-bottom));margin:0}
   .go .button{flex:1 1 auto;padding:0 18px;font-size:16px}
-  .walls{bottom:calc(18px + env(safe-area-inset-bottom))}
+  .foot{bottom:calc(18px + env(safe-area-inset-bottom))}
+  .walls button{width:min(60px,(100vw - 124px)/6);padding:8px 0}.walls img{width:min(38px,100% - 3px);height:auto;aspect-ratio:1;margin:0 auto}
+  .ear{display:grid;place-items:center}
   .block{padding-left:18px;padding-right:18px}
   .pond,.plainstage{--glass-scale:1}
   .pond,.end{aspect-ratio:4/5}.plainstage{height:min(86vw,340px)}
@@ -203,5 +213,6 @@ footer a,footer button{margin-right:22px;padding:0;border:0;background:none;colo
 /* a short window: the lens must not lie on the words */
 @media (max-width:720px) and (max-height:760px){.lens{top:auto;bottom:calc(176px + env(safe-area-inset-bottom));width:104px;--glass-bezel:46;--glass-depth:32}}
 @media (max-width:720px) and (max-height:620px){.lens{visibility:hidden}}
+@media (max-width:350px){h2{font-size:29px}}
 @media (max-width:380px){.go{gap:8px}.go .button{padding:0 10px;font-size:15px}.menu a,.menu button{padding:0 5px;font-size:13.5px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.film video,.big svg,#dusk,.plainstage .lg-tint{transition:none}}

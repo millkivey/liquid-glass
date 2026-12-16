@@ -3,6 +3,7 @@
 // page styles things by id or by where they stand.
 
 import { make, rgba } from './base.js';
+import { SPILL } from './print.js';
 
 const KEEP = `display position top right bottom left float box-sizing width height min-width min-height max-width max-height aspect-ratio
 margin-top margin-right margin-bottom margin-left padding-top padding-right padding-bottom padding-left
@@ -43,7 +44,7 @@ export function inkOf(items) {
     const own = new Set();                                                 // a badge or a round picture stands on a colour of its own and keeps it
     from.forEach((el, i) => { if (i && (own.has(el.parentElement) || painted(el))) own.add(el); print(el, to[i], own.has(el) ? null : ink); strip(to[i]); });
     Object.assign(copy.style, {
-      position: 'absolute', left: it.x + 'px', top: it.y + 'px', right: 'auto', bottom: 'auto', width: it.w + 'px', height: it.h + 'px', boxSizing: 'border-box',
+      position: 'absolute', left: it.x + SPILL + 'px', top: it.y + SPILL + 'px', right: 'auto', bottom: 'auto', width: it.w + 'px', height: it.h + 'px', boxSizing: 'border-box',
       margin: 0, transform: 'none', background: 'none', boxShadow: 'none', borderColor: 'transparent', color: 'inherit', clipPath: 'none', maxWidth: 'none', minWidth: 0,
     });
     layer.appendChild(copy);
@@ -61,6 +62,7 @@ export function pageOf(source) {
     if (i && (el.hasAttribute('data-glass') || el.classList.contains('lg-host'))) { c.replaceChildren(); c.removeAttribute('class'); print(el, c); c.style.visibility = 'hidden'; strip(c); return; }
     if (all || !i) print(el, c);
     if (!i && getComputedStyle(el).visibility !== 'visible') c.style.visibility = 'hidden';      // the copy is going to stand somewhere else
+    if (!i && el.getAnimations?.().length) c.style.opacity = 1;                                  // it is just fading in
     strip(c);
     if (tag === 'CANVAS') { try { c.getContext('2d').drawImage(el, 0, 0); } catch { /* tainted or webgl */ } }
     if (tag === 'VIDEO') { const still = make('lg-film', null, 'canvas'); still.style.cssText = c.style.cssText; c.replaceWith(still); films.push(el); }

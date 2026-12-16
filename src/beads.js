@@ -12,14 +12,17 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  * nearest to its seed. The borders are soft: at any point the shares of all beads add up to one.
  * That is why they give exactly the letters again when they lie side by side.
  * Towards the rim the borders get softer still, and so a bead that is pulled out has round ends.
+ * In portions, see portions.js.
  */
-export function cutUp(depth, w, h, deep) {
+export function* cutUp(depth, w, h, deep) {
   const gap = deep * 1.95, soft = 10 / (gap * gap), step = Math.max(1, deep / 7), edge = gap * 2, across = Math.ceil(w / edge) + 2, cells = new Map(), seeds = [];
   const near = (x, y, fn) => { const c = Math.floor(x / edge), r = Math.floor(y / edge); for (let j = r - 1; j <= r + 1; j++) for (let i = c - 1; i <= c + 1; i++) cells.get(j * across + i)?.forEach(fn); };
   // seeds lie along the middle of the strokes, the deepest places first; uneven distances make uneven beads
   const spots = [], noise = random(7);
   for (let y = step / 2; y < h; y += step) for (let x = step / 2; x < w; x += step) { const d = depth(x, y); if (d > deep * 0.22) spots.push([x, y, Math.round((d / deep) * 5) + noise()]); }
+  yield;
   spots.sort((a, b) => b[2] - a[2]);
+  yield;
   for (const [x, y] of spots) {
     const own = gap * (0.5 + 0.95 * noise()); let free = true;
     near(x, y, (s) => { if ((s.x - x) ** 2 + (s.y - y) ** 2 < own * own) free = false; });
@@ -31,6 +34,7 @@ export function cutUp(depth, w, h, deep) {
   const every = Math.max(1, deep / 9), W = Math.max(2, Math.ceil(w / every)), H = Math.max(2, Math.ceil(h / every)), sx = w / W, sy = h / H, sum = new Float32Array(W * H), far = new Float64Array(seeds.length);
   const hoods = new Map(), hood = (x, y) => { const key = Math.floor(y / edge) * across + Math.floor(x / edge); let l = hoods.get(key); if (!l) { l = []; near(x, y, (s) => l.push(s)); hoods.set(key, l); } return l; };
   for (let j = 0, n = 0; j < H; j++) {
+    if (!(j & 7)) yield;
     const y = (j + 0.5) * sy; let list = null, until = -1;
     for (let i = 0; i < W; i++, n++) {
       const x = (i + 0.5) * sx, d = depth(x, y); if (d < -deep * 2.6) continue;
@@ -44,7 +48,8 @@ export function cutUp(depth, w, h, deep) {
       if (d > 0) for (let k = 0; k < m; k++) { const share = far[k] / all; if (share < 1e-6) continue; const s = list[k]; s.r += share * sx * sy; if (share > 0.03) s.reach = Math.max(s.reach, Math.hypot(s.x - x, s.y - y)); }
     }
   }
-  for (const s of seeds) {
+  for (const [n, s] of seeds.entries()) {
+    if (!(n & 31)) yield;
     s.r = Math.sqrt(s.r / Math.PI);
     // what it hangs together with: the beads next to it with glass all the way in between
     s.next = seeds.flatMap((o, i) => (o !== s && Math.hypot(o.x - s.x, o.y - s.y) < gap * 1.7 && [0.3, 0.5, 0.7].every((t) => depth(s.x + (o.x - s.x) * t, s.y + (o.y - s.y) * t) > deep * 0.3) ? [i] : []));
@@ -59,11 +64,12 @@ export class Beads {
   /** `size` is the height of the letters, every speed is measured in it. `room`: { x, y, w, h }, where they may roll. */
   constructor(seeds, size, room) {
     this.size = size; this.room = room; this.dice = random(99);
+    this.loose = []; this.home = [];                           // who has left the letters and who has come back since somebody last looked, see voice.js
     // m: 0 is a piece of a letter, 1 is a drop. a, b: how it is drawn out, along the axes and along the diagonals
     this.list = seeds.map((s) => ({ ...s, hx: s.x, hy: s.y, vx: 0, vy: 0, m: 0, mv: 0, a: 0, av: 0, b: 0, bv: 0, out: false, still: true, age: 0, wait: 0, call: 1, turn: this.dice() * 1.4 - 0.7 }));
   }
 
-  loosen(b, wait) { b.out = true; b.still = false; b.age = 0; b.call = 0; b.wait = wait ?? 0.65 + 0.8 * this.dice(); }
+  loosen(b, wait) { if (!b.out) this.loose.push(b); b.out = true; b.still = false; b.age = 0; b.call = 0; b.wait = wait ?? 0.65 + 0.8 * this.dice(); }
 
   /** Something sweeps from (x0, y0) to (x1, y1), at (vx, vy) px/s, and takes along what it meets. */
   sweep(x0, y0, x1, y1, vx, vy, reach) {
@@ -119,7 +125,7 @@ export class Beads {
         // on the way home it does not fly straight, and it slows down before it arrives
         const v = Math.min(size * 4.2, far * 7.5), t = b.turn * Math.min(1, far / size), x = (dx * Math.cos(t) - dy * Math.sin(t)) / (far || 1), y = (dx * Math.sin(t) + dy * Math.cos(t)) / (far || 1), k = 1 - Math.exp(-11 * b.call * dt);
         b.vx += (x * v - b.vx) * k; b.vy += (y * v - b.vy) * k;
-        if (b.call === 1 && far < b.r * 0.9) b.out = false;
+        if (b.call === 1 && far < b.r * 0.9) { b.out = false; this.home.push(b); }
         if ((b.x < room.x + b.r && b.vx < 0) || (b.x > room.x + room.w - b.r && b.vx > 0)) b.vx *= -0.5;
         if ((b.y < room.y + b.r && b.vy < 0) || (b.y > room.y + room.h - b.r && b.vy > 0)) b.vy *= -0.5;
       } else { b.vx += (dx * 190 - b.vx * 25) * dt; b.vy += (dy * 190 - b.vy * 25) * dt; }

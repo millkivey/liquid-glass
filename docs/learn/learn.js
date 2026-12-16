@@ -38,7 +38,7 @@ function makeMap(w, h, radius, o) {
 const code = {
   bend: () => ['js', `// ${say('how high the glass is: t = 0 at the rim,', 'высота стекла: t = 0 у самого края,')}
 // ${say('1 where the flat top begins', '1 там, где начинается плоский верх')}
-const height = (t) => ${shape === 'lip' ? '1 + 0.15 * (1 - t) ** 2.5' : '(1 - (1 - t) ** 4) ** 0.25'};
+const height = (t) => ${shape === 'lip' ? '1 + 0.15 * (1 + Math.cos(Math.PI * t))' : '(1 - (1 - t) ** 4) ** 0.25'};
 
 // ${say('how far aside we see at d px from the rim', 'насколько вбок мы смотрим в d px от края')}
 function bend(d) {

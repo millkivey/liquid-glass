@@ -8,6 +8,8 @@
 import { Letters } from './letters.js';
 import { Beads, cutUp } from './beads.js';
 import { profiles } from './optics.js';
+import { inPortions } from './portions.js';
+import { Voice } from './voice.js';
 import { config, make, rgba, sourceOf } from './base.js';
 import { animate, stop, calm } from './spring.js';
 import { float, spill } from './mirror.js';
@@ -27,13 +29,13 @@ void main(){
   float k=melt.x,r=vb.x,m=vb.y;vec2 q=p-va.zw,x=(va.xy+q)/size;vec3 f=texture(F,x).xyz;
   float c=clamp(f.x/melt.z,0.,1.),l=f.x-(melt.y*max(.3,sqrt(c/(2.-c)))*dot(q,q)+texture(S,x).x)/k;if(m>1.)l=max(l,-1.5*r);
   vec2 u=q-vec2(vb.z*q.x+vb.w*q.y,vb.w*q.x-vb.z*q.y);float n=length(u);
-  vec2 g=n>1e-3?-u/n*smoothstep(0.,.55,n/r):vec2(0);
-  o=vec4(mix(f.yz,g,m),1,0)*exp(k*clamp(mix(l,r-n,m),-70.,50.));
+  vec2 g=-u/max(r,n);
+  o=vec4(mix(f.yz,g,m),1,clamp(m,0.,1.))*exp(k*clamp(mix(l,r-n,m),-70.,50.));
 }`];
 
 const GLASS = [`${HEAD}void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`,
 `${HEAD}uniform sampler2D M,L,A,B;   // all beads together, the profile of the edge, the picture now and the one before
-uniform vec4 view,area,pa,pb,lens,look,lamp,tint;uniform vec3 rest,melt;uniform vec2 has;uniform float fade;
+uniform vec4 view,area,pa,pb,lens,look,lamp,tint,torch;uniform vec3 rest,melt;uniform vec2 has;uniform float fade;
 out vec4 o;
 vec4 at(vec2 p){return texture(M,(p-area.xy)/area.zw);}
 float deep(vec4 m){return log(max(m.z,1e-7))/melt.x;}
@@ -43,25 +45,43 @@ vec4 pic(vec2 p){
 }
 float sq(float x){return x*x;}
 void main(){
-  float px=view.z;vec2 p=view.xy+vec2(gl_FragCoord.x,view.w-gl_FragCoord.y)*px;
+  float px=view.z,bezel=lens.x;vec2 p=view.xy+vec2(gl_FragCoord.x,view.w-gl_FragCoord.y)*px;
+  // sky: where the light comes from. Near the hand it turns towards the hand, so every gleam slides along as the hand moves
+  vec2 hand=torch.xy-p;float wide=rest.z*38.,near=torch.z*exp(-dot(hand,hand)/(wide*wide));
+  vec2 sky=normalize(mix(vec2(lamp.y,-lamp.x),hand/(length(hand)+wide*.12),near)+1e-5);
   vec4 f=at(p);float d=deep(f),dark=rest.y/(1.+exp(-1.75*deep(at(p-vec2(0,rest.z*.66)))/rest.z));
-  if(d<-px){o=vec4(0,0,0,dark*look.w);return;}
-  float cover=clamp(d/px+.5,0.,1.),bezel=lens.x;vec2 g=f.xy/f.z;float len=length(g),flat_=min(1.,len);vec2 n=len>1e-4?g/len:vec2(0);
-  // Snell's law, as in optics.js
+  // behind a drop lies the light that it has gathered
+  vec4 th=at(p+sky*bezel*.95);float own=clamp(th.w/max(th.z,1e-7),0.,1.),spot=smoothstep(.1,.95,deep(th)/bezel)*own*.6;
+  vec3 gold=spot>.003?(pic(p).rgb*1.15+.22)*spot:vec3(0);
+  if(d<-px){o=vec4(gold,dark*(1.-spot))*look.w;return;}
+  float cover=clamp(d/px+.5,0.,1.),m=clamp(f.w/f.z,0.,1.);vec2 g=f.xy/f.z;float len=min(1.,length(g));vec2 n=len>1e-4?normalize(g):vec2(0);
+  // how steep it is here, k: a letter has the profile of the edge, a drop is a dome
   vec2 h=texture(L,vec2(clamp(d/bezel,0.,1.)*(255./256.)+.5/256.,.5)).xy;
-  float slope=d<bezel?h.y*lens.y/bezel:0.,a=atan(slope),b=asin(sin(a)/lens.w),bend=(h.x*lens.y+lens.z)*tan(a-b)*flat_;
+  float top_=sqrt(1.-len*len*.97),k=mix((d<bezel?h.y*lens.y/bezel:0.)*len,len/top_,m),v=sqrt(k*k+1.);
+  // Snell's law, as in optics.js. Through a drop the page is seen small and upside down
+  float a=atan(k),b=asin(sin(a)/lens.w),bend=mix(h.x*lens.y+lens.z,bezel*(.8*top_+3.2),m)*tan(a-b);
   float t=clamp((d/(bezel*.5)-.68)/.32,0.,1.);vec2 q=p+n*bend,r=vec2(n.y,-n.x)*look.z*(1.-t*t*(3.-2.*t));
   vec4 c=pic(q);if(look.z>.05)c.rb=vec2(pic(q-r).r,pic(q+r).b);
   c.rgb=mix(vec3(dot(c.rgb,vec3(.213,.715,.072))),c.rgb,look.y);
   c=mix(c,vec4(tint.rgb,1),tint.a);
+  // what the surface mirrors: e to the lamp, s across
+  float lit=-dot(n,sky),tip=2.*k/(v*v),e=tip*lit,s=tip*dot(n,vec2(sky.y,-sky.x)),side=lit*mix(tip,len,m);
+  // a drop is dark towards the lamp and glows on the other side, where the light leaves it
+  c.rgb*=1.-.5*m*smoothstep(0.,1.,side);
+  c.rgb+=c.rgb*(1.6-c.rgb)*.9*mix(.22,1.,m)*smoothstep(.05,.95,-side);
+  // thin as a soap bubble: the colours follow the slope. They travel with a drop, and on a letter they come and go with the hand
+  vec3 film=cos(6.2832*(vec3(0,.33,.67)+.9*len+.2*lit+dot(p,vec2(.8,.5))*.035/rest.z));
+  c.rgb+=film*(.1*m+.18*near*torch.w*(1.-m))*len*len;
   // the lamp: a line on the edge and a gleam on the slope
-  float lit=n.y*lamp.x-n.x*lamp.y,far=max(0.,-lit),top=max(0.,lit),k=slope*flat_,m=1.7741,z=1.5736/m,v=sqrt(k*k+1.);
+  float far=max(0.,-lit),top=max(0.,lit),mm=1.7741,z=1.5736/mm;
   float line=exp(-sq((d/lamp.w-.6)/.62))*(.1+.9*pow(top,2.4)+.66*pow(far,2.6));
-  float soft=.4*max(0.,pow(max(0.,(k*lit*.8192+1.5736)/(v*m)),26.)-pow(z,26.))+.22*max(0.,pow(max(0.,(-k*lit*.8192+1.5736)/(v*m)),34.)-pow(z,34.));
-  float white=min(1.,(line+(d<bezel?soft:0.))*lamp.z),black=.5*rest.x*exp(-sq(max(d,0.)/.8))+.32*rest.x*exp(-max(d,0.)/(bezel*.3));
+  float soft=.4*max(0.,pow(max(0.,(k*lit*.8192+1.5736)/(v*mm)),26.)-pow(z,26.))+.22*max(0.,pow(max(0.,(-k*lit*.8192+1.5736)/(v*mm)),34.)-pow(z,34.));
+  // the lamp itself, mirrored small and sharp
+  float pane=smoothstep(0.,.06,.15-abs(e-.66))*smoothstep(0.,.1,.24-abs(s))*step(k,1.);
+  float white=min(1.,(line+(d<bezel?soft:0.))*lamp.z*(1.+.8*near)+pane*mix(.25,.95,m)),black=.5*rest.x*exp(-sq(max(d,0.)/.8))+.32*rest.x*exp(-max(d,0.)/(bezel*.3));
   float w=white+black*(1.-white);
   c=vec4(c.rgb*(1.-w)+white,c.a*(1.-w)+w)*cover;
-  o=vec4(c.rgb,c.a+dark*(1.-cover))*look.w;
+  o=vec4(c.rgb+gold*(1.-cover),c.a+dark*(1.-cover))*look.w;
 }`];
 
 /** The drawing half: a canvas, two programs and the pictures they read. */
@@ -76,6 +96,7 @@ class Wet {
     const { gl } = this; this.tex = {}; this.units = 0; this.most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     this.side = gl.getExtension('KHR_parallel_shader_compile'); this.able = false;
     this.melt = this.program(MELT, ['F', 'S']); this.glass = this.program(GLASS, ['M', 'L', 'A', 'B']);
+    this.blank(this.tex.C = { unit: this.units++ });           // the picture that comes next is taken in beside the two that may be seen
     this.target = gl.createFramebuffer(); this.sized = '';
     this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); this.buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     [[4, 0], [4, 16], [1, 32]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 36, at); gl.vertexAttribDivisor(i, 1); });
@@ -84,13 +105,15 @@ class Wet {
     const { gl } = this, p = gl.createProgram();
     [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach((type, i) => { const s = gl.createShader(type); gl.shaderSource(s, text[i]); gl.compileShader(s); gl.attachShader(p, s); });
     gl.linkProgram(p);
-    for (const n of textures) {
-      const t = this.tex[n] = { id: gl.createTexture(), unit: this.units++ };
-      gl.activeTexture(gl.TEXTURE0 + t.unit); gl.bindTexture(gl.TEXTURE_2D, t.id);
-      for (const [k, w] of [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[w]);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-    }
+    for (const n of textures) this.blank(this.tex[n] = { unit: this.units++ });
     return { p, textures, at: {} };
+  }
+  /** An empty texture, in the place of the one that was there. */
+  blank(t) {
+    const { gl } = this; if (t.id) gl.deleteTexture(t.id);
+    t.id = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + t.unit); gl.bindTexture(gl.TEXTURE_2D, t.id);
+    for (const [k, w] of [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR']]) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + k], gl[w]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
   /** Shaders are compiled beside the page, and whoever asks how it went has to wait for them. So the first question is only whether they are done. */
   get ready() {
@@ -115,8 +138,22 @@ class Wet {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, moving ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR); if (!moving) gl.generateMipmap(gl.TEXTURE_2D);
     return true;
   }
-  /** The picture in use becomes the previous one, and the one that was taken in beside it is used. */
-  turn() { const { gl, tex } = this, a = tex.A.id; tex.A.id = tex.B.id; tex.B.id = a; for (const n of ['A', 'B']) { gl.activeTexture(gl.TEXTURE0 + tex[n].unit); gl.bindTexture(gl.TEXTURE_2D, tex[n].id); } }
+  /** The same for a large photo that is unpacked already. It goes over in strips: all at once would hold up two or three pictures of an animation. */
+  *strips(map, name, rows = 128) {
+    const { gl } = this, { width: w, height: h } = map, on = () => gl.activeTexture(gl.TEXTURE0 + this.tex[name].unit);
+    on(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (let y = 0; y < h; y += rows) {
+      yield; on();
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, Math.min(rows, h - y), gl.RGBA, gl.UNSIGNED_BYTE, map); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    }
+    yield; on(); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.generateMipmap(gl.TEXTURE_2D);
+  }
+  /** The picture in use becomes the previous one, the one that was taken in beside them is used, and the oldest is thrown away. */
+  turn() {
+    const { gl, tex: { A, B, C } } = this; [A.id, B.id, C.id] = [C.id, A.id, B.id];
+    for (const t of [A, B]) { gl.activeTexture(gl.TEXTURE0 + t.unit); gl.bindTexture(gl.TEXTURE_2D, t.id); }
+    this.blank(C);
+  }
   set({ at }, values) { for (const n in values) { const v = [].concat(values[n]); if (at[n]) this.gl[`uniform${v.length}fv`](at[n], v); } }
 
   /** rows: 9 numbers for every bead. W, H: how finely the beads are added up. */
@@ -140,11 +177,11 @@ const smaller = (el, w, h) => { const k = Math.min(1, 4096 / Math.max(w, h)), c 
 export class Liquid extends Letters {
   build() {
     super.build();
-    const c = this.canvas = make('lg-wet', null, 'canvas'); this.off = []; this.fade = 1; this.sharp = 1; this.late = 0;
+    const c = this.canvas = make('lg-wet', null, 'canvas'); this.off = []; this.voice = new Voice(this); this.torch = { x: 0, y: 0, near: 0, fast: 0, at: null, here: 0, run: -1, due: false }; this.fade = 1; this.sharp = 1; this.late = 0;
     try { this.wet = new Wet(c); } catch { this.wet = null; return; }
     this.pane.appendChild(c);
     this.on(c, 'webglcontextlost', (e) => e.preventDefault());
-    this.on(c, 'webglcontextrestored', () => { this.wet.start(); this.taken = this.asked = null; this.refresh(true); });
+    this.on(c, 'webglcontextrestored', () => { this.coming?.off(); this.wet.start(); this.taken = this.asked = this.coming = this.beads = null; float.delete(this); this.refresh(true); });
     this.wire();
   }
   on(t, n, f, o) { t.addEventListener(n, f, o); this.off.push(() => t.removeEventListener(n, f, o)); }
@@ -153,31 +190,47 @@ export class Liquid extends Letters {
   get picture() { const s = this.wet && !this.blind && sourceOf(this.el, this.own.source); return s && PICTURES[s.tagName] ? s : null; }
 
   bend(b, o, dpr) {
-    const source = this.picture;
-    for (const e of [this.view, this.tint, this.pic, this.cast]) e.style.display = source ? 'none' : '';
-    this.canvas.style.display = source ? '' : 'none';
-    this.el.classList.toggle('lg-liquid', !!source);
-    if (!source) { this.beads = null; float.delete(this); return super.bend(b, o, dpr); }
+    const source = this.picture, wet = this.wet && !!source;
+    this.halt?.(); this.halt = null; this.flows = wet;
+    for (const e of [this.view, this.tint, this.pic, this.cast]) e.style.display = wet ? 'none' : '';
+    this.canvas.style.display = wet ? '' : 'none';
+    this.el.classList.toggle('lg-liquid', wet); this.el.classList.toggle('lg-letters', !wet || !!this.beads || !!this.due);
+    if (wet) { this.halt = inPortions(this.cutting(b, o, dpr)); return; }
+    this.beads = this.due = null; float.delete(this); super.bend(b, o, dpr);
+  }
+
+  /** Cuts the word into beads. What is on the screen stays as it is until the new ones are ready: first the plain text, later the old word. */
+  *cutting(b, o, dpr) {
     // the field is smooth, and exact between its pixels as well: 140 of them for the height of a letter are plenty
-    const k = Math.min(2, dpr, 140 / b.size, Math.sqrt(9e5 / (b.w * b.h))), { W, H, far, soft } = this.outline(b, o, k), data = new Float32Array(W * H * 4);
+    const k = Math.min(2, dpr, 140 / b.size, Math.sqrt(9e5 / (b.w * b.h))), { W, H, far, soft, opt: { bezel } } = yield* this.outline(b, o, k), data = new Float32Array(W * H * 4);
     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+      if (!x && !(y & 31)) yield;
       data[i * 4] = far[i];
       data[i * 4 + 1] = ((soft[x < W - 1 ? i + 1 : i] - soft[x ? i - 1 : i]) * k) / 2;
       data[i * 4 + 2] = ((soft[y < H - 1 ? i + W : i] - soft[y ? i - W : i]) * k) / 2;
     }
-    const deep = this.opt.bezel, cut = this.cut = cutUp((x, y) => data[(Math.min(H - 1, Math.floor(y * k)) * W + Math.min(W - 1, Math.floor(x * k))) * 4], b.w, b.h, deep);
+    const cut = yield* cutUp((x, y) => far[Math.min(H - 1, Math.floor(y * k)) * W + Math.min(W - 1, Math.floor(x * k))], b.w, b.h, bezel);
     const sum = new Float32Array(cut.sum.length * 4); cut.sum.forEach((v, i) => { sum[i * 4] = v; });
     const h = profiles[o.profile] || profiles.drop, table = new Float32Array(1024), e = 1e-3;
     for (let i = 0; i < 256; i++) { const t = Math.min(1 - e, Math.max(e, i / 255)); table[i * 4] = h(i / 255); table[i * 4 + 1] = (h(t + e) - h(t - e)) / (2 * e); }
+    yield;
+    const source = this.picture; if (!source) { this.refresh(true); return; }
+    this.halt = null; this.opt = { ...this.o, bezel }; this.b0 = b; this.cut = cut; this.beads = new Beads(cut.seeds, b.size, { x: 0, y: 0, w: b.w, h: b.h });
+    const xs = this.beads.list.map((o) => o.hx), ys = this.beads.list.map((o) => o.hy); this.ink = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
     this.wet.floats('F', W, H, data); this.wet.floats('S', cut.W, cut.H, sum); this.wet.floats('L', 256, 1, table);
-    this.b0 = b; this.beads = new Beads(cut.seeds, b.size, { x: 0, y: 0, w: b.w, h: b.h }); this.place(true); this.take(source); if (!this.blind) float.add(this);
+    this.place(true); this.take(source); if (this.blind) return;
+    this.el.classList.add('lg-letters'); float.add(this);
+    const then = this.due; this.due = null; if (then) then(); else this.draw();
   }
-  shine(...a) { if (!this.beads) super.shine(...a); }
-  apply(o) { if (!this.beads) return super.apply(o); this.opt = { ...o, bezel: this.opt.bezel }; this.draw(); }
+  shine(...a) { if (!this.flows) super.shine(...a); }
+  paint() { super.paint(); this.dye = null; }
+  apply(o) { if (!this.flows) return super.apply(o); if (this.beads) { this.opt = { ...o, bezel: this.opt.bezel }; this.swap(); this.draw(); } }
+  /** Has another picture taken the place of the one behind the letters? */
+  swap() { const s = this.picture; if (s && s !== this.source) { this.take(s); this.place(true); } }
 
   /** The canvas is larger than the text, so there is room to roll about, but no larger than the picture. */
   place(force) {
-    const s = this.picture; if (!s || !this.b0) return;
+    const s = this.picture; if (!s || !this.beads) return;
     const b = this.b0, p = this.pane.getBoundingClientRect(), r = s.getBoundingClientRect(), k = p.width / b.w || 1, room = b.size * 2.4;
     const box = { x: (r.left - p.left) / k, y: (r.top - p.top) / k, w: r.width / k, h: r.height / k }, was = this.over;
     if (!force && was && ['x', 'y', 'w', 'h'].every((n) => Math.abs(was[n] - box[n]) < 0.3)) return;
@@ -200,6 +253,8 @@ export class Liquid extends Letters {
       this.fresh = () => { if (!this.dead) { this.take(this.source); this.draw(); } };
       source.addEventListener('load', this.fresh); source.addEventListener('loadeddata', this.fresh);
       this.box2?.disconnect(); this.box2 = new ResizeObserver(() => this.place()); this.box2.observe(source);
+      // a page that fades one picture into another often puts a new element in the old one's place
+      this.nest?.disconnect(); this.nest = new MutationObserver(() => { if (!this.dead && this.beads) { this.swap(); this.draw(); } }); if (source.parentNode) this.nest.observe(source.parentNode, { childList: true });
     }
     if (source.tagName === 'VIDEO') {
       // a film brings its pictures by itself, and between two of them there is nothing to do
@@ -210,33 +265,44 @@ export class Liquid extends Letters {
     const pic = this.lent || source, key = pic.currentSrc || pic.src || 'canvas', [w, h] = PICTURES[pic.tagName](pic), film = pic.tagName === 'VIDEO'; let ok;
     if (!w || (key === this.taken && pic.tagName === 'IMG')) return;
     if (pic.complete === false) return;                                   // on a slow line its size is known long before the rest; 'load' calls again
-    const large = Math.max(w, h) > this.wet.most, bits = pic.tagName === 'IMG' && !large ? this.unpacked(key) : null; if (bits === undefined) return;
+    const large = Math.max(w, h) > this.wet.most, it = this.beside(pic) ? this.bring(key) : null;
+    if (it && it.ok === undefined) { it.wanted = true; return; }
     try {
-      ok = !large && this.wet.picture(bits || pic, film, 'B');
+      ok = !!it?.ok || (!large && this.wet.picture(pic, film, 'C'));
       // Safari says no while it is still unpacking the picture, and for a moment after that: ask again a little later
       if (!ok && !large && pic.decode) {
         this.tries = this.asked === key ? this.tries + 1 : 1; this.asked = key;
         if (this.tries < 7) { pic.decode().catch(() => {}).then(() => setTimeout(this.fresh, 40 * this.tries)); return; }
       }
-      ok ||= this.wet.picture(smaller(pic, w, h), film, 'B');
+      ok ||= this.wet.picture(smaller(pic, w, h), film, 'C');
     } catch { /* a picture from another site: no shader may look at it */ }
     if (!ok) { this.blind = true; this.refresh(true); return; }
-    bits?.close(); this.bits = null;
+    this.coming?.off(); this.coming = null;
     this.wet.turn(); if (this.taken || this.bare) { this.before = this.now; this.fade = 0; animate(this); }
     this.taken = key; this.asked = null; this.now = {}; this.bare = false;
   }
 
   /**
    * Unpacking a large photo takes fifty milliseconds, and the page stands still meanwhile. Chromium does it beside the
-   * page if it gets the file itself, which is in its cache by now. undefined: not done yet, null: not possible.
+   * page if it gets the file itself, which is in its cache by now.
    */
-  unpacked(key) {
-    if (config.engine !== 'live' || !window.createImageBitmap) return null;
-    if (this.bits?.key === key) return this.bits.map;
-    const bits = this.bits = { key };
-    fetch(key, { mode: 'same-origin', cache: 'only-if-cached' }).then((r) => (r.ok ? r.blob() : null)).then((b) => b && createImageBitmap(b, { premultiplyAlpha: 'none' })).catch(() => null)
-      .then((map) => { if (this.bits !== bits || this.dead) map?.close(); else { bits.map = map; this.fresh(); } });
+  beside(pic) { return config.engine === 'live' && !!window.createImageBitmap && pic.tagName === 'IMG' && Math.max(...PICTURES.IMG(pic)) <= this.wet.most; }
+  /** { ok }: undefined until it is there, false where that is not possible. */
+  bring(key) {
+    if (this.coming?.key === key) return this.coming;
+    this.coming?.off();
+    const it = this.coming = { key };
+    it.done = new Promise((end) => {
+      it.off = () => { it.halt?.(); end(false); };
+      fetch(key, { mode: 'same-origin', cache: 'only-if-cached' }).then((r) => (r.ok ? r.blob() : null)).then((b) => b && createImageBitmap(b, { premultiplyAlpha: 'none' })).catch(() => null).then((map) => {
+        if (!map || this.coming !== it || this.dead) { map?.close(); end(false); return; }
+        const { wet } = this; it.halt = inPortions((function* () { yield* wet.strips(map, 'C'); map.close(); end(true); })(), 3);
+      });
+    }).then((ok) => { it.ok = ok; if (it.wanted && this.coming === it && !this.dead) this.fresh(); });
+    return it;
   }
+  /** Gets the picture ready that will be behind the letters next, so that nothing has to wait once it is there. */
+  async ahead(pic) { await pic.decode?.().catch(() => {}); if (this.wet && !this.dead && pic.naturalWidth && this.beside(pic)) await this.bring(pic.currentSrc || pic.src).done; }
 
   /** Is there anything to draw with yet? If not, it is asked again in the next frame. */
   get compiled() {
@@ -247,16 +313,16 @@ export class Liquid extends Letters {
 
   draw() {
     const { beads, wet, area: a, opt: o, over, source: s } = this; if (!beads || this.dead || !this.compiled) return;
-    this.where = this.pane.getBoundingClientRect();
+    if (config.engine === 'copy') this.where = this.pane.getBoundingClientRect();      // asking makes the page lay itself out again, and only copies want to know
     this.bare ||= !this.now; const at = s && fitted(s, over.w, over.h, this.lent || s); if (this.now && at) this.now.box = [over.x + at.x, over.y + at.y, at.w, at.h];
-    const { size } = this.b0, { list } = beads, blur = size * 0.045, rows = this.rows?.length === list.length * 9 ? this.rows : (this.rows = new Float32Array(list.length * 9));
+    const { size } = this.b0, { list } = beads, { torch } = this, blur = size * 0.045, rows = this.rows?.length === list.length * 9 ? this.rows : (this.rows = new Float32Array(list.length * 9));
     list.forEach((b, i) => rows.set([b.hx, b.hy, b.x, b.y, b.r, b.m, b.a, b.b, Math.max(b.reach, b.r * 1.6) + blur * 3.4], i * 9));
-    const r = (o.light * Math.PI) / 180, t = rgba(getComputedStyle(this.tint).backgroundColor);
+    const r = (o.light * Math.PI) / 180, t = (this.dye ||= rgba(getComputedStyle(this.tint).backgroundColor));
     wet.draw(rows, {
       area: [a.x, a.y, a.w, a.h], view: [a.x, a.y, 1 / a.q, this.canvas.height], size: [this.b0.w, this.b0.h], melt: [30 / size, this.cut.soft, o.bezel],
       pa: this.now?.box || [0, 0, 1, 1], pb: this.before?.box || [0, 0, 1, 1], has: [this.now?.box ? 1 : 0, this.before?.box ? 1 : 0], fade: this.fade,
       lens: [o.bezel, o.depth, o.gap, o.ior], look: [Math.log2(1 + o.blur), o.saturate, o.rainbow, Math.max(0, Math.min(1, o.amount * (this.seen ?? 1)))], lamp: [Math.cos(r), Math.sin(r), o.shine, o.rim],
-      tint: [t[0] / 255, t[1] / 255, t[2] / 255, t[3]], rest: [o.shade, 0.42, blur],
+      tint: [t[0] / 255, t[1] / 255, t[2] / 255, t[3]], rest: [o.shade, 0.42, blur], torch: [torch.x, torch.y, torch.near, torch.fast],
     }, Math.round(a.w * a.m), Math.round(a.h * a.m));
     spill(this);
   }
@@ -294,26 +360,53 @@ export class Liquid extends Letters {
       const g = this.grip; if (!this.beads || calm() || (g ? e.pointerId !== g.id : e.pointerType === 'touch')) return;
       const p = this.point(e);
       if (g) { g.at = p; if (Math.abs(p.x - g.from.x) > 6 && Math.abs(p.x - g.from.x) > Math.abs(p.y - g.from.y)) g.slow = false; if (g.slow) return; }
-      if (!g && !mine(e)) { this.last = null; return; }
+      if (!g && !mine(e)) { this.last = null; this.beckon(null); return; }
+      this.beckon(p);
       if (this.last) { this.pass = { x: p.x, y: p.y, from: this.pass?.from || this.last }; animate(this); }
       this.last = p;
     }, { passive: true });
     const up = (e) => {
       const g = this.grip; if (!g || e.pointerId !== g.id) return;
-      clearTimeout(g.timer); this.grip = null; delete el.dataset.lgHeld; if (e.pointerType === 'touch') this.last = null;
+      clearTimeout(g.timer); this.grip = null; delete el.dataset.lgHeld; if (e.pointerType === 'touch') { this.last = null; this.beckon(null); }
       if (g.slow && e.type === 'pointerup') this.tap(g.at);
     };
     this.on(window, 'pointerup', up); this.on(window, 'pointercancel', up);
+    this.on(document, 'pointerleave', () => { if (!this.grip) { this.last = null; this.beckon(null); } });
     // Sideways, or after a short wait, the finger plays. Otherwise it scrolls the page.
     this.on(el, 'touchmove', (e) => { if (this.grip && !this.grip.slow && e.cancelable) e.preventDefault(); }, { passive: false });
     this.on(window, 'scroll', () => this.place(), { passive: true, capture: true });
   }
   tap({ x, y }) { this.splash(x, y); }
 
+  /** The light turns towards the hand, and back to where it was once the hand has gone. */
+  beckon(at) {
+    const h = this.torch, { x0, x1, y0, y1 } = this.ink, far = this.b0.size * 2.2;
+    if (at && (at.x < x0 - far || at.y < y0 - far || at.x > x1 + far || at.y > y1 + far)) at = null;      // too far away to be seen in the letters
+    if (!at && (!h.here || h.run >= 0)) return;
+    if (at && h.near < 0.02) { h.x = at.x; h.y = at.y; }
+    h.run = -1; h.here = at ? 1 : 0; if (at) h.at = at;
+    animate(this);
+  }
+  /** Is it still on its way? */
+  turning(dt) {
+    const h = this.torch, { size } = this.b0, { x0, x1, y0, y1 } = this.ink, from = x0 - size * 0.6, way = x1 - x0 + size * 1.2;
+    // a word that has come together with no hand near it: the light passes over it once
+    if (h.due && !this.beads.list.some((b) => b.out)) { h.due = false; if (!h.here) { h.run = 0; h.here = 1; h.near = 0; h.x = from; h.y = y0; } }
+    if (h.run >= 0) { const t = (h.run = Math.min(1, h.run + dt / 1.5)); h.at = { x: from + way * t * t * (3 - 2 * t), y: y0 + (y1 - y0) * t }; if (t === 1) { h.run = -1; h.here = 0; } }
+    if (!h.at) return h.due;
+    const dx = h.at.x - h.x, dy = h.at.y - h.y, k = 1 - Math.exp(-dt / 0.08);
+    h.x += dx * k; h.y += dy * k; h.near += (h.here - h.near) * (1 - Math.exp(-dt / (h.here ? 0.12 : 0.22)));
+    h.fast += (Math.min(1, (Math.hypot(dx, dy) / size) * 2.5) - h.fast) * (1 - Math.exp(-dt / 0.14));
+    if (h.run >= 0 || Math.abs(h.here - h.near) > 0.01 || h.fast > 0.01 || Math.hypot(dx, dy) > 0.3) return true;
+    h.near = h.here; h.fast = 0; h.at = null; return h.due;
+  }
+
+  /** Now, or as soon as the letters are ready for it. Where nothing can flow, or nobody wants it to, nothing happens. */
+  when(fn) { if (this.flows && !calm()) { if (this.beads) fn(); else this.due = fn; } return this; }
   /** The letters around (x, y), in px from the top left corner of the text, fly apart into drops. */
-  splash(x, y, reach = 1.1, power = 5.2) { if (this.beads && !calm()) { const s = this.b0.size; this.beads.burst(x, y, s * reach, s * power); animate(this); } return this; }
+  splash(x, y, reach = 1.1, power = 5.2) { return this.when(() => { const s = this.b0.size; this.beads.burst(x, y, s * reach, s * power); this.torch.due = true; this.voice.struck(); animate(this); }); }
   /** The word starts as scattered drops and comes together. */
-  gather() { if (this.beads && !calm()) { this.beads.scatter(); this.draw(); animate(this); } return this; }
+  gather() { this.el.classList.add('lg-letters'); return this.when(() => { this.beads.scatter(); this.torch.due = true; this.beads.loose = []; this.draw(); animate(this); }); }
 
   tick(dt) {
     const { beads, pass } = this; if (!beads || this.dead) return false;
@@ -321,15 +414,16 @@ export class Liquid extends Letters {
     if (!this.keepUp()) return false;
     if (pass) beads.sweep(pass.from.x, pass.from.y, pass.x, pass.y, (pass.x - pass.from.x) / dt, (pass.y - pass.from.y) / dt, this.b0.size * (this.grip ? 0.2 : 0.1));
     this.pass = null;
-    if (this.fade < 1) this.fade = Math.min(1, this.fade + dt / 0.5);
-    const more = beads.step(dt);
+    if (this.fade < 1 && (this.fade = Math.min(1, this.fade + dt / 0.5)) === 1) this.wet.blank(this.wet.tex.B);      // a photo takes up twenty megabytes
+    if (beads.loose.length) this.torch.due = true;
+    const more = [beads.step(dt), this.turning(dt)].includes(true); this.voice.step(dt);
     this.draw();
     this.busy = more || this.fade < 1; if (!this.busy) this.then = undefined;
     return this.busy;
   }
 
   destroy() {
-    stop(this); float.delete(this); this.off.forEach((f) => f()); this.box2?.disconnect(); clearTimeout(this.grip?.timer); cancelAnimationFrame(this.wait); this.reel?.();
+    stop(this); this.halt?.(); float.delete(this); this.off.forEach((f) => f()); this.box2?.disconnect(); this.nest?.disconnect(); this.coming?.off(); clearTimeout(this.grip?.timer); cancelAnimationFrame(this.wait); this.reel?.();
     this.source?.removeEventListener('load', this.fresh); this.source?.removeEventListener('loadeddata', this.fresh);
     this.wet?.gl.getExtension('WEBGL_lose_context')?.loseContext();
     this.el.classList.remove('lg-liquid'); delete this.el.dataset.lgHeld;

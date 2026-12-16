@@ -6,14 +6,19 @@ import { Lens } from './lens.js';
 import { Mirror } from './mirror.js';
 import { Spring, animate, stop, calm } from './spring.js';
 import { Glint } from './glint.js';
+import { Print, SPILL } from './print.js';
+import { Edge, pullOf } from './edge.js';
 import { Water } from './water.js';
-import { config, filterCss, make, setBackdrop, setLight } from './base.js';
+import { atRest } from './rest.js';
+import { config, filterCss, make, setBackdrop, setLight, sourceOf, visible } from './base.js';
 
 export const dropDefaults = {
-  // The rim is turned up, so near the edge the drop looks outwards: a strip of what lies
-  // around it is stretched along the rim, and the middle stays clear.
-  bezel: 22, depth: 23, gap: 8, ior: 1.5, profile: 'lip',
+  // A narrow rim that is turned up a little. It draws in what lies around it, and the rest of the drop is as flat as a window.
+  bezel: 14, depth: 9, gap: 22, ior: 1.5, profile: 'lip',
   zoom: 1.13,       // how much larger the label under it gets
+  smear: 1,         // how far the rim draws out a label or a badge it passes over
+  veil: 1,          // how much of its bar's colour stays in it
+  frost: 1,         // and how much of the bar's frost. Both 0: as clear as water
   blur: 0, saturate: 1,
   rainbow: 1.1,     // px the colours part along the rim while it is still
   rush: 2.4,        // times more than that at full speed
@@ -27,9 +32,52 @@ export const dropDefaults = {
   scale: 1,         // makes everything above that is in px larger
 };
 
-const STEP = 10, ROOM = 80, BLEED = 4;
+const STEP = 10, ROOM = 80, BLEED = 4, CLEAR = 0.4;
+const VIVID = 0.4;       // how much of its bar's brighter colours it takes over. With all of them the strip beside the bar would look painted
+const STRIP = 22;        // px: the rainbow stays near the rim, however wide that is
 const SPARE = 1.24;      // the copy must never be scaled up, so its lens is made this much larger than the drop at rest
 const dpr = () => Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+
+/**
+ * When a graphics card meets an effect for the first time it has to build a program for it, and the window stands
+ * still meanwhile. Chromium keeps the programs for the next visit, but on the first one every first flight would
+ * stumble. So a double of the drop, too faint to be seen, makes a short flight in a corner of the window while nothing
+ * else moves. Which programs are needed depends on the size of things as well, so the double has the real size.
+ */
+const flown = new Set();
+export function rehearse(drop, ink, night) {
+  if (config.engine !== 'live' || calm()) return;
+  const { o, host, pane } = drop, w = ink ? drop.w.to : 56, h = ink ? drop.h.to : 40, W = ink ? host.clientWidth : 200, H = ink ? host.clientHeight : 60;
+  const kind = [o.rainbow > 0, o.glint > 0, o.blur > 0, !!ink, !!night, w * h > 9e3, pane && [pane.o.blur * o.frost > 0, pane.o.rainbow > 0, pane.o.zoom !== 1]].join();
+  if (flown.has(kind)) return;
+  flown.add(kind);
+  atRest(() => {
+    const stage = make('lg-stage', document.documentElement), d = new Drop(stage, { ...o, scale: ink ? o.scale : 1 }), at = { x: ink ? drop.m.x.to - w / 2 : 24, y: ink ? drop.m.y.to - h / 2 : 10, w, h };
+    stage.setAttribute('aria-hidden', 'true'); Object.assign(stage.style, { width: W + 'px', height: H + 'px' });
+    const bar = pane && new pane.constructor(stage, { ...pane.o, radius: pane.b.r }); if (bar) d.lie(bar);
+    if (ink) { const p = ink.cloneNode(true); p.style.display = ''; d.print(p, night); }
+    d.aim(at, drop.radius ?? 20); d.lift(true);
+    setTimeout(() => d.aim({ ...at, x: at.x + (at.x + w * 2 < W ? w : -w) }, drop.radius ?? 20), 120);
+    setTimeout(() => { d.onrest = () => { d.destroy(); bar?.destroy(); stage.remove(); }; d.lift(false); }, 380);
+  });
+}
+
+/**
+ * A piece of the host seen through a window that moves over it: whatever the window does, what is in `space` stays where
+ * it is. Safari repaints a moving box by its own size, not by what sticks out of it, so there is ROOM px to spare on every
+ * side. And it is moved with left and top, because inside a filtered element Safari loses track of long translates.
+ */
+class Room {
+  constructor(window) { this.el = make('lg-room', window); this.space = make('lg-space', this.el); }
+  fit(host) {
+    const w = host.clientWidth, h = host.clientHeight;
+    Object.assign(this.space.style, { width: w + 'px', height: h + 'px' }); Object.assign(this.el.style, { width: w + ROOM * 2 + 'px', height: h + ROOM * 2 + 'px' });
+  }
+  /** The window has its middle at (cx, cy), and (x, y) from its own corner. It is stretched by sx and sy. */
+  stay(cx, cy, sx, sy, x, y) {
+    Object.assign(this.el.style, { left: (x - (cx + ROOM) / sx).toFixed(3) + 'px', top: (y - (cy + ROOM) / sy).toFixed(3) + 'px', transform: `scale(${(1 / sx).toFixed(5)},${(1 / sy).toFixed(5)})` });
+  }
+}
 
 export class Drop {
   /** onframe(rect, lift) is called whenever the drop is drawn. rect: { x, y, w, h, rx, ry }, in host px. */
@@ -37,14 +85,14 @@ export class Drop {
     this.host = host; this.o = { ...dropDefaults, ...options }; this.onframe = onframe;
     this.rest = make('lg-rest', host);                        // what it looks like lying down
     this.el = make('lg-drop', host);
-    this.view = make('lg-view', this.el); this.light = make('lg-light', this.el);
+    this.view = make('lg-view', this.el);
+    this.top = make('lg-top', host); this.light = make('lg-light', this.top);      // the light lies over everything, over the print as well
     // The glass itself is a little larger than its outline and cut to it: a browser hands a
     // lens nothing that lies beyond its own box, and at the rim it may look there.
     this.bent = make('lg-bent', this.view);
-    [this.rest, this.el].forEach((e) => e.setAttribute('aria-hidden', 'true'));
+    [this.rest, this.el, this.top].forEach((e) => e.setAttribute('aria-hidden', 'true'));
     if (config.engine === 'copy') {
-      this.room = make('lg-room', this.bent);
-      this.space = make('lg-space', this.room);               // host coordinates, whatever the drop does
+      this.room = new Room(this.bent); this.space = this.room.space;
       this.ghost = make('lg-ghost');                          // the resting look again, for copies that cover it
       this.fit();
     }
@@ -53,15 +101,52 @@ export class Drop {
     this.draw();
   }
 
-  // Safari repaints a moving box by its own size, not by what sticks out of it, so the
-  // copy gets a box with room to spare: the host plus ROOM px on every side. It is also
-  // moved with left/top: inside a filtered element Safari loses track of long translates.
-  fit() {
-    if (!this.space) return;
-    const w = this.host.clientWidth, h = this.host.clientHeight;
-    Object.assign(this.space.style, { width: w + 'px', height: h + 'px' });
-    Object.assign(this.room.style, { width: w + ROOM * 2 + 'px', height: h + ROOM * 2 + 'px' });
+  /**
+   * The pane of glass it lies in. Seen through one lens, the page and the edge of the pane would be bent alike, and the
+   * edge would cut what is bent in two. So each gets its own. The drop lies under the pane, and the pane opens above it:
+   * the drop bends the page itself, as frosted as the pane is. Above that comes the veil, the pane's colour with its
+   * edge, see edge.js. Where the drop has a copy of the page, it simply covers the pane.
+   */
+  lie(pane) {
+    this.pane = pane; this.veil = make('lg-veil'); this.edge = new Edge(this.veil);
+    if (config.engine === 'live') { this.el.style.zIndex = -2; this.rest.before(this.veil); } else this.el.after(this.veil);
   }
+  /** What stays in it of the glass of its pane. */
+  get glass() {
+    const { o, pane } = this, p = pane?.o;
+    return { blur: visible(o.blur * o.scale + (p ? p.blur * o.frost : 0)), saturate: o.saturate * (1 + ((p?.saturate ?? 1) - 1) * VIVID), bright: p?.bright ?? 1 };
+  }
+
+  /** Lying down it looks like the rest of the pane. It has its own look before it has grown over the edge of it. */
+  open(k, rect, hue) {
+    const { pane, now: s, veil, o } = this, t = Math.min(1, k / CLEAR), h = t * t * (3 - 2 * t);
+    // the veil is cut out in the same way as the hole it fills: a box that is moved and stretched would be off by half a pixel, and that is a line
+    veil.style.clipPath = rect ? `path("${boxPath({ ...rect, x: rect.x + SPILL, y: rect.y + SPILL })}")` : '';
+    if (rect) { veil.style.opacity = pane.tint.style.opacity; this.edge.wash.style.opacity = (1 - (1 - o.veil) * h).toFixed(3); this.edge.draw(pane, rect, s, o.scale, k, hue); }
+    if (this.room) return;
+    const { lens, tint, light, halo, b: { w, h: H } } = pane;
+    lens?.hole(s.lens?.map, s.W, s.H, rect, h); cut(tint, rect, 0, 0, w, H); cut(light, rect, -halo, -halo, w + halo * 2, H + halo * 2);
+  }
+
+  /**
+   * A layer of the host with something printed on it. It is seen only through the drop, and it lies right under the
+   * glass, so it bends in a way of its own, see print.js. `night`: the host is dark.
+   */
+  print(ink, night) {
+    this.ink?.remove(); this.ink = ink;
+    if (this.room) { if (!this.sheet) { this.sheet = make('lg-sheet'); this.top.prepend(this.sheet); this.desk = new Room(this.sheet); } this.desk.space.append(ink); this.fit(); }
+    else { this.host.insertBefore(ink, this.top); if (this.placed) rehearse(this, ink, night); }
+    const other = this.night !== night; this.night = night;
+    for (const s of this.shapes.values()) { if (other) { s.print?.destroy(); s.print = null; } this.paper(s); }
+    if (this.now) { (this.sheet || ink).style.filter = this.now.print?.url || ''; if (this.seen) this.draw(); }
+  }
+  /** The lens for what is printed. */
+  paper(s) {
+    if (s.print || !this.ink || !s.lens) return;
+    s.print = new Print(s, this.o.scale * s.z, this.night);
+  }
+
+  fit() { this.room?.fit(this.host); this.desk?.fit(this.host); }
 
   /** Where it should lie, in px from the host's top left corner. `inHand`: something carries it, so it goes along at once. */
   aim({ x, y, w, h }, radius, inHand) {
@@ -119,13 +204,13 @@ export class Drop {
     if (!s) {
       const a = this.o, q = a.scale * z, o = { ...a, bezel: Math.min(a.bezel * q, W / 2, H / 2), depth: a.depth * q, gap: a.gap * q }, lens = config.engine === 'none' ? null : new Lens(), k = a.fine || Math.min(2, dpr());
       // a copy with see-through parts cannot be split into colours and put together again
-      const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, o.bezel * 0.5, k, BLEED, !copy) : null;
+      const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, { bezel: Math.min(o.bezel, STRIP * q) }, k, BLEED, !copy) : null;
       const map = boxBend(W, H, R, { ...o, zoom: 1 }, k, BLEED, !copy);
       const pad = Math.ceil(map.out) + BLEED;                  // how far outside its outline the lens looks
-      lens?.set(map, W, H, { turn, pad, blur: copy && a.blur ? a.blur * q : null, melt: Math.max(0.4, a.melt / dpr()) });
-      s = { W, H, R, lens, pad, shaped: map.shaped, light: boxLight(W / z, H / z, R / z, a, dpr(), true), z, key };
-      this.shapes.set(key, s);
-      if (this.shapes.size > 40) { const [old] = this.shapes.keys(); if (old !== this.now?.key) { this.shapes.get(old).lens?.destroy(); this.shapes.delete(old); } }
+      lens?.set(map, W, H, { turn, pad, blur: copy && this.glass.blur ? this.glass.blur * z : null, melt: Math.max(0.4, a.melt / dpr()) });
+      s = { W, H, R, lens, pad, pull: pullOf(o), shaped: map.shaped, light: boxLight(W / z, H / z, R / z, a, dpr(), true), z, key };
+      this.shapes.set(key, s); this.paper(s);
+      if (this.shapes.size > 40) { const [old] = this.shapes.keys(); if (old !== this.now?.key) { this.drown(this.shapes.get(old)); this.shapes.delete(old); } }
     }
     return s;
   }
@@ -146,20 +231,21 @@ export class Drop {
   }
 
   use(s) {
-    if (this.now === s) return;
-    this.now = s;
-    Object.assign(this.el.style, { width: s.W + 'px', height: s.H + 'px', borderRadius: s.R + 'px' });
+    const g = this.glass, look = g.blur + ' ' + g.saturate + ' ' + g.bright;
+    if (this.now === s && this.look === look) return;
+    this.now = s; this.look = look;
+    for (const e of [this.el, this.top]) Object.assign(e.style, { width: s.W + 'px', height: s.H + 'px', borderRadius: s.R + 'px' });
+    if (this.ink) (this.sheet || this.ink).style.filter = s.print?.url || '';
     this.bent.style.inset = -s.pad + 'px'; this.view.classList.toggle('lg-shaped', !!(s.lens && s.shaped));
     setLight(this.light, s.light);
     if (s.z !== 1) {                                          // the light is not filtered, so it keeps its own size
       const { out } = s.light;
       Object.assign(this.light.style, { right: 'auto', bottom: 'auto', left: -out * s.z + 'px', top: -out * s.z + 'px', width: s.W / s.z + out * 2 + 'px', height: s.H / s.z + out * 2 + 'px', transformOrigin: '0 0', transform: `scale(${s.z})` });
     }
-    if (this.o.glint) (this.glint ||= new Glint(this.el)).fit(s.W / s.z, s.H / s.z, s.R / s.z, this.o.scale, dpr());
+    if (this.o.glint) (this.glint ||= new Glint(this.top)).fit(s.W / s.z, s.H / s.z, s.R / s.z, this.o.scale, dpr());
     this.k = -1; this.hue = -1;
-    const f = filterCss({ ...this.o, blur: this.o.blur * this.o.scale }, s.lens ? s.lens.url : '');
-    if (this.room) this.bent.style.filter = filterCss({ ...this.o, blur: 0 }, s.lens.url);
-    else setBackdrop(this.bent, f);
+    if (this.room) { s.lens?.frost(g.blur * s.z); this.bent.style.filter = filterCss({ blur: 0, saturate: this.o.saturate }, s.lens?.url || ''); }
+    else setBackdrop(this.bent, filterCss(g, s.lens?.url || ''));
   }
 
   draw() {
@@ -169,42 +255,49 @@ export class Drop {
     this.use(this.lensFor(w.to, h.to, this.radius ?? 1e3, w.x));
     const s = this.now, sx = ww / s.W, sy = hh / s.H;
     const put = (e, W, H) => { e.style.transform = `translate(${(cx - W / 2).toFixed(2)}px,${(cy - H / 2).toFixed(2)}px) scale(${(ww / W).toFixed(4)},${(hh / H).toFixed(4)})`; };
-    put(this.el, s.W, s.H); put(this.rest, w.to, h.to);
+    put(this.el, s.W, s.H); put(this.top, s.W, s.H); put(this.rest, w.to, h.to);
     if (this.lying !== s.key + this.radius) { this.lying = s.key + this.radius; Object.assign(this.rest.style, { width: w.to + 'px', height: h.to + 'px', borderRadius: (this.radius ?? 1e3) + 'px' }); }
-    // `holds`: the labels are printed inside the copy, so it stays until the drop has come to rest
-    const seen = k > 0.004 || !!(this.holds && this.busy);
+    const seen = k > 0.004;
     const woke = seen && !this.seen;
-    if (seen !== this.seen) { this.seen = seen; this.el.style.display = seen ? 'block' : 'none'; }
+    const pane = (this.mirror || config.engine === 'live') && this.pane, box = { x: cx - ww / 2, y: cy - hh / 2, w: ww, h: hh, rx: s.R * sx, ry: s.R * sy };
+    if (seen !== this.seen) {
+      this.seen = seen; for (const e of [this.el, this.top]) e.style.display = seen ? 'block' : 'none';
+      if (this.veil) Object.assign(this.veil.style, { display: seen && pane ? 'block' : 'none' });
+      if (!seen && pane) this.open(0, null);
+    }
+    const hue = o.rainbow * k * (1 + (o.rush - 1) * this.rush);
+    if (this.ink) s.print?.draw(box, this.host, o.smear * k);
     this.rest.style.opacity = (1 - k).toFixed(3);
     if (seen) {
       this.light.style.opacity = k.toFixed(3);
       this.el.style.setProperty('--lg-up', k.toFixed(3));
+      if (pane) this.open(k, box, hue * 2);
       if (Math.abs(k - this.k) > 0.004 || (k === 1 && this.k !== 1)) { this.k = k; s.lens?.strength(k); }
-      const hue = o.rainbow * o.scale * k * (1 + (o.rush - 1) * this.rush);
-      if (Math.abs(hue - this.hue) > 0.04) { this.hue = hue; s.lens?.part(hue * s.z); }
+      if (Math.abs(hue - this.hue) * o.scale > 0.04) { this.hue = hue; s.lens?.part(hue * o.scale * s.z); }
       this.glint?.draw(((m.x.x + m.y.x) * 0.4) / this.glint.rim + up * 0.12, o.glint * k * this.gleam);
-      if (this.room) {                                        // undoes the drop's own move and stretch
-        const r = this.room.style; r.left = (s.pad + s.W / 2 - (cx + ROOM) / sx).toFixed(3) + 'px'; r.top = (s.pad + s.H / 2 - (cy + ROOM) / sy).toFixed(3) + 'px';
-        r.transform = `scale(${(1 / sx).toFixed(5)},${(1 / sy).toFixed(5)})`;
+      this.desk?.stay(cx, cy, sx, sy, s.W / 2, s.H / 2);
+      if (this.room) {
+        this.room.stay(cx, cy, sx, sy, s.pad + s.W / 2, s.pad + s.H / 2);
         if (woke) this.mirror?.sync();
         if (this.mirror) Object.assign(this.ghost.style, { left: cx - ww / 2 + 'px', top: cy - hh / 2 + 'px', width: ww + 'px', height: hh + 'px', borderRadius: `${s.R * sx}px/${s.R * sy}px`, opacity: 1 - k });
       }
     }
-    this.onframe?.({ x: cx - ww / 2, y: cy - hh / 2, w: ww, h: hh, rx: s.R * sx, ry: s.R * sy }, k, s.pad);
+    this.onframe?.(box, k, s.pad);
   }
 
-  /** Safari and Firefox: a copy of the page under the drop, so it has something to bend. */
-  reflect(source, look) {
+  /** Safari and Firefox: a copy of the page under the drop, so it has something to bend. `own`: the source it was given, if any. */
+  reflect(source, look, own) {
     this.fit();
     if (!this.space || ((this.mirror?.source || null) === source && (!source || this.mirror.look === (look || '')))) return;
-    this.mirror?.destroy(); this.mirror = source ? new Mirror(source, this.space, look) : null;
+    this.mirror?.destroy(); this.mirror = source ? new Mirror(source, this.space, look, () => sourceOf(this.host, own), ROOM / 2) : null;
     this.ghost.style.display = source ? '' : 'none';
     this.forget(); this.draw(); this.mirror?.sync();
   }
 
-  forget() { this.shapes.forEach((s) => s.lens?.destroy()); this.shapes.clear(); this.now = null; }
+  drown(s) { s.lens?.destroy(); s.print?.destroy(); }
+  forget() { this.shapes.forEach((s) => this.drown(s)); this.shapes.clear(); this.now = null; }
   set(o) { Object.assign(this.o, o); this.forget(); this.draw(); }
-  destroy() { stop(this); clearTimeout(this.later); this.forget(); this.mirror?.destroy(); this.el.remove(); this.rest.remove(); }
+  destroy() { stop(this); clearTimeout(this.later); this.forget(); this.mirror?.destroy(); for (const e of [this.el, this.top, this.rest, this.ink, this.veil]) e?.remove(); }
 }
 
 /** SVG path of a rounded box with elliptical corners. */

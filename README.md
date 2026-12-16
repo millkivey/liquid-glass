@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://duskyr.com/glass/"><img src="docs/img/preview.webp" width="100%" alt="The words Liquid Glass, made of glass, burst into drops over a field of flowers and run together again. Then an ordinary tab bar turns into glass when one attribute is added to it."></a>
+  <a href="https://duskyr.com/glass/"><img src="docs/img/preview.webp" width="100%" alt="The words Liquid Glass, made of glass, burst into drops over a lagoon at sunset and run together again, and light passes over them. Then an ordinary tab bar turns into glass when one attribute is added to it."></a>
 </p>
 
 <h1 align="center">Liquid Glass</h1>
@@ -121,6 +121,9 @@ The drop in tabs, switches and sliders has the same variables under `--glass-dro
 | `--glass-drop-wide` | 1.33 | How many times more than that at its ends. |
 | `--glass-drop-speed` | 16.6 | How quickly it flies to another place: 10 is slow, 30 is snappy. |
 | `--glass-drop-stretch` | 1 | How much it gives on the way: 0 is a stone, 1 is water. |
+| `--glass-drop-smear` | 1 | How far its rim draws out a label or a badge it passes over, 0 to 1. |
+| `--glass-drop-veil` | 1 | How much of its bar’s colour stays in it, 0 to 1. |
+| `--glass-drop-frost` | 1 | How much of its bar’s frost stays in it. With both at 0 the drop is as clear as water. |
 
 And the colours:
 
@@ -176,11 +179,25 @@ The element keeps its place in the layout all the while. Panes, buttons and tab 
 <h1 data-glass="text" data-glass-source="#photo">Hello</h1>
 ```
 
-Name an `<img>`, a `<video>` or a `<canvas>` and the letters are liquid: touch them and they break into drops, leave them alone and they run together again. `glass.get(h1).splash(x, y)` does it from a script, `gather()` starts with scattered drops and brings the word together.
+Name an `<img>`, a `<video>` or a `<canvas>` and the letters are liquid: touch them and they break into drops, leave them alone and they run together again. `glass.get(h1).splash(x, y)` does it from a script, `gather()` starts with scattered drops and brings the word together. The light on the letters turns towards the pointer, and passes over a word once when it is whole again.
+
+Give the `<img>` another `src`, or put another picture in its place, and the letters fade over to it. A large photo takes a moment to unpack. `await glass.get(h1).ahead(img)` does that before you show it, and then nothing stumbles.
 
 The heading stays a heading. Search engines, translators and screen readers see ordinary text.
 
 The picture has to come from your own site or be sent with CORS, a shader may not look at others. Without a picture, or on a machine that is too slow for it, you get glass letters that lie still.
+
+## Sound
+
+```js
+LiquidGlass.config.sound = 0.6;            // 0 is silent, and that is how it starts; 1 is loud
+```
+
+It sounds like water. Letters break up with a small splash, the drops trickle on their way, and each of them can be heard as it comes home. At the end it is simply quiet. Tabs and switches let one drop fall when theirs has landed, but only if a person has sent it there and not a script.
+
+There are no audio files. What we hear of water are the bubbles in it, and a bubble is easy to work out: one clean tone, the smaller the higher, that climbs a little and is gone within a few hundredths of a second. Every drop is a new one, so no two of them sound quite the same. For things of your own there are `play('drop')`, `play('splash')` and `play('trickle')`.
+
+Browsers keep a page quiet until its reader has tapped, clicked or typed something, so whatever moves before that is silent. And give people a button to switch the sound off: `config.sound = 0`.
 
 ## React and Vue
 
@@ -223,7 +240,7 @@ The selected tab is found by `aria-selected`, `aria-current`, `data-state="activ
 
 **Safari and Firefox** do not let a page bend what is behind an element yet. Name the background in `data-glass-source` and the glass bends an exact copy of it. Without that you get frosted glass.
 
-Checked in Chromium 153 and 158, Firefox 144 and WebKit 26.5, the engine of Safari. If something looks off on your device, [an issue](https://github.com/millkivey/liquid-glass/issues) with a screenshot helps.
+Checked in Chromium 153 and 158, Chrome 157 on an Android phone, Firefox 144 and WebKit 26.5, the engine of Safari. If something looks off on your device, [an issue](https://github.com/millkivey/liquid-glass/issues) with a screenshot helps.
 
 People who ask their system for less motion get less motion, those who ask for less transparency get a solid colour, and in high contrast mode there are plain outlines.
 
@@ -247,9 +264,12 @@ Where to look in the code:
 | [src/paint.js](src/paint.js) | The maps and the light. |
 | [src/lens.js](src/lens.js) | The SVG filter. |
 | [src/water.js](src/water.js) | How the drop moves and stretches. No DOM. |
+| [src/print.js](src/print.js), [src/edge.js](src/edge.js) | What the drop does to the labels under it, and to the edge of its bar. |
 | [src/glint.js](src/glint.js) | The thin rainbow that runs round the knob of a slider. |
 | [src/mirror.js](src/mirror.js), [src/copy.js](src/copy.js) | The copy of the page for Safari and Firefox. |
 | [src/liquid.js](src/liquid.js), [src/beads.js](src/beads.js) | Letters that break into drops: the shader and the beads. |
+| [src/sound.js](src/sound.js), [src/voice.js](src/voice.js) | What water sounds like, and when it is heard. |
+| [src/portions.js](src/portions.js), [src/rest.js](src/rest.js) | Long sums in small portions, and work that waits until nothing moves. |
 
 ## Work on it
 

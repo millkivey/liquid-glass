@@ -1,5 +1,5 @@
 // What moves on this page by itself: pictures that are alive, and a hand that shows what can be done here.
-import { $$ } from './ui.js';
+import { $, $$ } from './ui.js';
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const idle = window.requestIdleCallback || ((f) => setTimeout(f, 120));
@@ -7,20 +7,37 @@ const idle = window.requestIdleCallback || ((f) => setTimeout(f, 120));
 /** When the page has settled. */
 export const soon = (fn) => { const go = () => idle(() => fn(), { timeout: 900 }); if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true }); };
 
-/** When nothing has been going on for a moment: nobody scrolls, points or types, and no hand is at work. */
+/** When nothing has been going on for a moment: nobody scrolls, points or types, no hand is at work and no letter flies. */
+const flying = () => window.LiquidGlass?.glass.get($('h1'))?.busy;
 export function quiet(fn, ms = 800) {
   let t = 0, n = 0; const kinds = ['scroll', 'wheel', 'pointermove', 'pointerdown', 'touchmove', 'keydown'], how = { passive: true, capture: true };
-  const go = () => { const at = n; idle(() => { if (at === n) { kinds.forEach((k) => removeEventListener(k, again, how)); fn(); } }); };      // something may have begun in the meantime
+  const go = () => { if (flying()) { t = setTimeout(go, 60); return; } const at = n; idle(() => { if (at === n) { kinds.forEach((k) => removeEventListener(k, again, how)); fn(); } }); };      // something may have begun in the meantime
   const again = () => { n++; clearTimeout(t); t = setTimeout(go, ms); };
   kinds.forEach((k) => addEventListener(k, again, how)); again();
 }
 
+// A press in the menu takes the page through thousands of px in a second. Glass that formed and films that started on the
+// way would cost the most just where nobody can look at them, so whatever comes into view waits until the page slows down.
+const SLOW = 1.5, waiting = new Set();                                          // window heights a second
+let top = scrollY, when = 0, fast = false, timer = 0;
+const land = () => { fast = false; const all = [...waiting]; waiting.clear(); all.forEach((fn) => fn()); };
+addEventListener('scroll', () => {
+  const now = performance.now(), dt = now - when, way = Math.abs(scrollY - top);
+  when = now; top = scrollY; clearTimeout(timer);
+  fast = way / innerHeight > (SLOW * Math.min(100, dt)) / 1000;
+  if (fast || waiting.size) timer = setTimeout(land, !fast ? 0 : 'onscrollend' in window ? 600 : 130);
+}, { passive: true });
+addEventListener('scrollend', () => { clearTimeout(timer); timer = setTimeout(land); });
+/** Calls fn at once, or when the page has stopped flying. Asked for again before that, it is still called once. */
+export const landed = (fn) => { if (fast) waiting.add(fn); else fn(); };
+
 /** fn(true) once a good part of the element can be seen, fn(false) when nothing of it can. */
 export function watch(el, fn, part = 0.55) {
-  let on = false;
+  let on = false, here = false; const come = () => { if (here && !on) fn((on = true)); };
   new IntersectionObserver((list) => {
     const e = list[list.length - 1], seen = e.intersectionRect.height, all = Math.min(e.boundingClientRect.height, innerHeight);
-    if (!on && all && seen >= all * part) fn((on = true)); else if (on && !e.isIntersecting) fn((on = false));
+    here = all > 0 && seen >= all * part;
+    if (here && !on) landed(come); else if (on && !e.isIntersecting) fn((on = false));
   }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) }).observe(el);
 }
 
@@ -32,7 +49,8 @@ const kinds = [['webm', 'video/webm; codecs="av01.0.08M.08"', '(min-width: 721px
 export function alive(video) {
   const path = `video/${video.dataset.loop}`, still = calm.matches || navigator.connection?.saveData, poster = () => { if (!video.poster) video.poster = path + '.webp'; };
   let wanted = !video.hasAttribute('data-wait'), seen = false, ready = false;
-  const go = () => { if (still) return; if (ready && seen && wanted) video.play().catch(() => {}); else video.pause(); };
+  const run = () => { if (ready && seen && wanted) video.play().catch(() => {}); };
+  const go = () => { if (still) return; if (ready && seen && wanted) landed(run); else video.pause(); };
   // The first picture of a film takes the browser a tenth of a second, so it is fetched while nothing moves.
   if (!still) soon(() => setTimeout(() => quiet(() => { poster(); if (ready) video.preload = 'auto'; }), 2400));
   const near = new IntersectionObserver(([e]) => {

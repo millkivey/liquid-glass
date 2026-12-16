@@ -23,7 +23,7 @@ export class Appear {
     if (now || calm()) { all.forEach((s) => s.jump(to)); this.draw(); if (now && !to) (window.requestIdleCallback || setTimeout)(() => this.pane.dead || this.grind()); return this.end(); }
     // How far the content starts from its place. Changed only where nothing would be seen to jump.
     if (to && this.ink.x < 0.03) this.far = 1; else if (!to && this.ink.x > 0.97) this.far = 0.12;
-    this.wait = to ? 0.1 : 0.05;
+    this.wait = to ? 0.04 : 0.02;
     this.look(); this.draw(); animate(this);
   }
 
@@ -51,7 +51,7 @@ export class Appear {
   tick(dt) {
     const { glass, size, ink, to } = this, gone = (this.wait -= dt) <= 0;
     if (to) { glass.to = size.to = 1; if (gone) ink.to = 1; } else { ink.to = 0; if (gone) glass.to = size.to = 0; }
-    glass.step(dt, to ? 19 : 12, 1); size.step(dt, to ? 13 : 8, to ? 0.74 : 1); ink.step(dt, to ? 13 : 25, 1);
+    glass.step(dt, to ? 34 : 26, 1); size.step(dt, to ? 23 : 17, to ? 0.76 : 1); ink.step(dt, to ? 26 : 44, 1);      // a third of a second, both ways
     const done = (to ? [glass, size, ink] : [glass, ink]).every((s) => s.to === to && s.still(0.004));      // once it cannot be seen its size does not matter
     if (done) [glass, size, ink].forEach((s) => s.jump(to));
     this.draw(); if (done) this.end();

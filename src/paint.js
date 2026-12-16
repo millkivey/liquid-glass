@@ -13,6 +13,17 @@ export function canvas(w, h) {
 // These pictures are read as soon as they are drawn. In the memory of the graphics card that would mean waiting for it every time.
 const pen = (c) => c.getContext('2d', { willReadFrequently: true });
 
+/**
+ * The same piece of glass is wanted again and again. Two buttons of one kind differ in their width, and that is not even
+ * in these pictures. So what has been drawn once is kept; what was asked for longest ago makes room.
+ */
+const shelf = new Map();
+function once(key, make) {
+  key = key.join(); const kept = shelf.get(key) || make();
+  shelf.delete(key); shelf.set(key, kept); if (shelf.size > 80) shelf.delete(shelf.keys().next().value);
+  return kept;
+}
+
 /** The smallest box with the same corners and edges as a w x h one. */
 function tileOf(w, h, r, edge) {
   const c = Math.ceil(Math.max(r, edge)) + 1;
@@ -21,24 +32,22 @@ function tileOf(w, h, r, edge) {
 }
 
 /**
- * Calls fn(index, depth, nx, ny) for the pixels of a rounded box that lie within `bezel` of
- * its rim. `m` px around the box are walked as well, there the depth is below zero.
+ * Calls fn(index, depth, q) for the pixels of a picture of a rounded box that lie within `edge` of its rim. q.x and q.y
+ * say which way is "in" there, q.round how far away the middle of the corner is. Outside the box the depth is below
+ * zero. `across` and `down` are the part of the box in the picture: where it begins, how long it is, and how many pixels.
  */
-function walkBox(w, h, r, bezel, k, fn, m = 0) {
-  const n = { x: 0, y: 0 }, q = { x: 0, y: 0 }, W = Math.round((w + m * 2) * k), H = Math.round((h + m * 2) * k);
+function walkBox(w, h, r, edge, [x0, X, W], [y0, Y, H], fn) {
   // Where the curved edge is wider than the corner, the direction comes from a rounder
   // box: otherwise the edge would meet itself in a hard diagonal crease.
-  const r2 = Math.min(Math.max(r, bezel), w / 2, h / 2);
-  const c = Math.max(r, bezel);
+  const r2 = Math.min(Math.max(r, edge), w / 2, h / 2), c = Math.max(r, edge), n = { x: 0, y: 0 }, q = { x: 0, y: 0, round: 0 };
   for (let j = 0; j < H; j++) {
-    const py = (j + 0.5) / k - m, flat = py > bezel && py < h - bezel;
-    for (let x = 0; x < W; x++) {
-      const px = (x + 0.5) / k - m;
-      if (flat && px > c && px < w - c) { x = Math.max(x, Math.floor((w - c + m) * k) - 1); continue; }   // flat top
-      const d = boxField(px, py, w, h, r, n);
-      if (d >= bezel) continue;
-      if (r2 > r) boxField(px, py, w, h, r2, q); else { q.x = n.x; q.y = n.y; }
-      fn(j * W + x, d, q.x, q.y);
+    const y = y0 + ((j + 0.5) * Y) / H, flat = y > edge && y < h - edge;
+    for (let i = 0; i < W; i++) {
+      const x = x0 + ((i + 0.5) * X) / W;
+      if (flat && x > c && x < w - c) { i = Math.max(i, Math.floor(((w - c - x0) * W) / X) - 1); continue; }   // flat top
+      const e = boxField(x, y, w, h, r2, q), d = r2 > r ? boxField(x, y, w, h, r, n) : e; if (d >= edge) continue;
+      q.round = q.x && q.y ? r2 - e : 1e9;                     // a straight edge is part of a very large circle
+      fn(j * W + i, d, q);
     }
   }
 }
@@ -51,17 +60,18 @@ const grain = (x, y) => { const v = 52.9829189 * ((0.06711056 * x + 0.00583715 *
 
 function bendImage(W, H, max, walk) {
   const c = canvas(W, H), x = pen(c);
-  x.fillStyle = 'rgb(128,128,128)'; x.fillRect(0, 0, W, H);
+  x.fillStyle = 'rgb(128,128,0)'; x.fillRect(0, 0, W, H);
   const img = x.getImageData(0, 0, W, H), p = img.data;
-  walk((i, bx, by, cover = 1) => {
+  walk((i, bx, by, cover = 1, near = 0) => {
     const g = grain(i % W, (i / W) | 0), q = grain((i % W) + 47, ((i / W) | 0) + 17);
     p[i * 4] = Math.floor(127.5 + (127.5 * bx) / max + g);
     p[i * 4 + 1] = Math.floor(127.5 + (127.5 * by) / max + q);
+    if (near) p[i * 4 + 2] = Math.round(255 * near);
     if (cover < 1) p[i * 4 + 3] = Math.round(255 * cover);
   });
   x.putImageData(img, 0, 0);
   // 128 is not quite the middle of 0..255; `scale` is chosen so the flat top stays put
-  return { c, parts: [{ x: ALL, y: ALL, url: c.toDataURL() }], scale: 2 * max, max };
+  return { parts: [{ x: ALL, y: ALL, url: c.toDataURL() }], scale: 2 * max };
 }
 
 const ALL = 0, START = 1, MID = 2, END = 3;
@@ -73,26 +83,29 @@ export const spanOf = (part, size, c, m) => (part === START ? [-m, c + m] : part
  * Chromium sends the maps of everything in sight to the graphics process again with every frame. A whole map of a
  * large pane is a megabyte, and that is what makes a page stutter. But the middle of a pane is flat and its
  * edges are the same all along. So only the corners are drawn, and one line across every edge, which the filter
- * draws out again. The lines reach 1 px under the corners, so no seam can open.
+ * draws out again. The lines reach 1 px under the corners, so no seam can open. A small map stays in one piece:
+ * every piece has its price, however small it is.
  */
-function cutBend(w, h, r, edge, k, m, max, at, cover = () => 1) {
-  const c = Math.ceil(Math.max(r, edge)) + 1, long = [w, h].map((v) => v > 2 * c + 8); if (!long[0] && !long[1]) return null;
-  const r2 = Math.min(Math.max(r, edge), w / 2, h / 2), n = { x: 0, y: 0 }, q = { x: 0, y: 0 }, v = { x: 0, y: 0 };
-  const draw = (x, y) => {
-    const [x0, X] = spanOf(x, w, c, m), [y0, Y] = spanOf(y, h, c, m), W = x === MID ? 1 : Math.ceil(X * k), H = y === MID ? 1 : Math.ceil(Y * k);
-    return bendImage(W, H, max, (put) => {
-      for (let i = 0; i < W * H; i++) {
-        const px = x0 + (((i % W) + 0.5) * X) / W, py = y0 + ((((i / W) | 0) + 0.5) * Y) / H, d = boxField(px, py, w, h, r, n); if (d >= edge) continue;
-        if (r2 > r) boxField(px, py, w, h, r2, q); else { q.x = n.x; q.y = n.y; }
-        at(d, q.x, q.y, v); put(i, v.x, v.y, cover(d));
-      }
-    }).parts[0].url;
-  };
-  const cols = long[0] ? [MID, START, END] : [ALL], rows = long[1] ? [MID, START, END] : [ALL], parts = [];
-  for (const y of rows) for (const x of cols) if (x !== MID || y !== MID) parts.push({ x, y, url: draw(x, y) });
+const SMALL = 16e3;
+function cutOf(w, h, r, edge, k) {
+  const c = Math.ceil(Math.max(r, edge)) + 1, long = [w, h].map((v) => v > 2 * c + 8);
+  return w * h * k * k > SMALL && (long[0] || long[1]) ? { c, long } : null;
+}
+/** The size of a box as far as its map shows it. */
+const sizeOf = (w, h, cut) => [cut?.long[0] ? 'long' : w, cut?.long[1] ? 'long' : h];
+
+/** Draws a map, whole or cut. at(d, q, v) puts into v where a pixel looks, cover(d) is how much of the pixel is glass, near(d) how near the rim it is. */
+function drawMap(cut, w, h, r, edge, k, m, max, at, cover = () => 1, near = () => 0) {
+  const { c = 0, long = [] } = cut || {}, v = { x: 0, y: 0 }, parts = [];
+  const span = (part, size) => { const [from, size2] = spanOf(part, size, c, m); return [from, size2, part === MID ? 1 : Math.max(1, Math.round(size2 * k))]; };
+  for (const y of long[1] ? [MID, START, END] : [ALL]) for (const x of long[0] ? [MID, START, END] : [ALL]) {
+    if (x === MID && y === MID) continue;
+    const across = span(x, w), down = span(y, h);
+    parts.push({ x, y, url: bendImage(across[2], down[2], max, (put) => walkBox(w, h, r, edge, across, down, (i, d, q) => { at(d, q, v); put(i, v.x, v.y, cover(d), near(d)); })).parts[0].url });
+  }
   // what lies underneath comes first
   parts.sort((a, b) => (b.x === MID || b.y === MID) - (a.x === MID || a.y === MID));
-  return { parts, c, flat: long[0] && long[1], scale: 2 * max, max };
+  return { m, parts, c, flat: long[0] && long[1], scale: 2 * max };
 }
 
 const fine = (w, h, dpr) => (w * h * dpr * dpr < 4e5 ? dpr : 1);
@@ -104,29 +117,45 @@ const ZOOMED = 0.5;   // a magnifying glass bends evenly everywhere, so two px o
  * little closer to the middle than it stands. The map is drawn `m` px larger all round.
  * `light`: as few pixels as will do. Then what is drawn around the box is also left see-through, and the lens ends
  * where the box does: Chromium forgets the round corners of a clip if there is another one around it.
+ * `aside`: how many px along the rim every pixel looks as well, see boxTwins.
+ * With `o.near` the blue of the map says where the rim is: all of it there, none of it where the flat top begins.
  */
-export function boxBend(w, h, r, o, dpr = 1, m = 0, light = false) {
-  const bend = bendTable(o), pull = 1 - 1 / (o.zoom || 1), k = light && pull ? ZOOMED : fine(w, h, dpr);
-  const max = bend.max + Math.abs(pull) * (Math.max(w, h) / 2 + m) || 1, W = Math.round((w + m * 2) * k), H = Math.round((h + m * 2) * k);
-  const shaped = !!(light && m), cover = shaped ? (d) => Math.max(0, Math.min(1, d * k + 0.5)) : undefined;
-  const cut = light && !pull && cutBend(w, h, r, o.bezel, k, m, max, (d, nx, ny, v) => { const s = bend.at(d); v.x = nx * s; v.y = ny * s; }, cover);
-  if (cut) return { m, shaped, out: bend.out, ...cut };
-  const px = (i) => w / 2 + m - ((i % W) + 0.5) / k, py = (i) => h / 2 + m - (((i / W) | 0) + 0.5) / k;
-  return { m, shaped, out: bend.out, ...bendImage(W, H, max, (put) => {
-    if (pull) for (let i = 0; i < W * H; i++) put(i, px(i) * pull, py(i) * pull);
-    walkBox(w, h, r, o.bezel, k, (i, d, nx, ny) => { const v = bend.at(d); put(i, nx * v + px(i) * pull, ny * v + py(i) * pull, cover?.(d)); }, m);
-  }) };
+export function boxBend(w, h, r, o, dpr = 1, m = 0, light = false, aside = 0) {
+  const pull = 1 - 1 / (o.zoom || 1), k = light && pull ? ZOOMED : fine(w, h, dpr), cut = light && !pull ? cutOf(w, h, r, o.bezel, k) : null;
+  return once(['bend', ...sizeOf(w, h, cut), r, k, m, light, aside, o.bezel, o.depth, o.gap, o.ior, o.profile, o.most, o.near, pull], () => {
+    const bend = bendTable(o), max = Math.hypot(bend.max, 2 * aside) + Math.abs(pull) * (Math.max(w, h) / 2 + m) || 1, band = bandOf(w, h, o);
+    const shaped = !!(light && m), cover = shaped ? (d) => Math.max(0, Math.min(1, d * k + 0.5)) : undefined, made = { m, shaped, out: bend.out };
+    const near = o.near && ((d) => { const t = Math.max(0, Math.min(1, (1 - d / o.bezel) / 0.35)); return t * t * (3 - 2 * t); });
+    if (!pull) return { ...made, ...drawMap(cut, w, h, r, o.bezel, k, m, max, (d, q, v) => {
+      const s = bend.at(d), t = aside && aside * fade(d, band) * Math.max(-2, Math.min(2, 1 - s / q.round));
+      v.x = q.x * s + q.y * t; v.y = q.y * s - q.x * t;
+    }, cover, near || undefined) };
+    const W = Math.round((w + m * 2) * k), H = Math.round((h + m * 2) * k), px = (i) => w / 2 + m - ((i % W) + 0.5) / k, py = (i) => h / 2 + m - (((i / W) | 0) + 0.5) / k;
+    return { ...made, ...bendImage(W, H, max, (put) => {
+      for (let i = 0; i < W * H; i++) put(i, px(i) * pull, py(i) * pull);
+      walkBox(w, h, r, o.bezel, [-m, w + m * 2, W], [-m, h + m * 2, H], (i, d, q) => { const s = bend.at(d); put(i, q.x * s + px(i) * pull, q.y * s + py(i) * pull, cover?.(d)); });
+    }) };
+  });
 }
 
 // How much the colours part at `d` px from the rim: fully near it, not at all `band` px further in.
 const fade = (d, band) => { const t = Math.max(0, Math.min(1, (d / band - 0.68) / 0.32)); return 1 - t * t * (3 - 2 * t); };
+const bandOf = (w, h, o) => Math.min(o.bezel * 0.5, w / 2, h / 2);
 
-/** Clockwise along the rim, gone `band` px further in. */
-export function boxTurn(w, h, r, band, dpr = 1, m = 0, light = false) {
-  const k = light ? 1 : fine(w, h, dpr), W = Math.round((w + m * 2) * k), H = Math.round((h + m * 2) * k), b = Math.min(band, w / 2, h / 2);
-  const cut = light && cutBend(w, h, r, b, k, m, 1, (d, nx, ny, v) => { const s = fade(d, b); v.x = ny * s; v.y = -nx * s; });
-  if (cut) return { m, ...cut };
-  return { m, ...bendImage(W, H, 1, (put) => walkBox(w, h, r, b, k, (i, d, nx, ny) => { const v = fade(d, b); put(i, ny * v, -nx * v); }, m)) };
+/** Clockwise along the rim, gone half a bezel further in. */
+export function boxTurn(w, h, r, o, dpr = 1, m = 0, light = false) {
+  const b = bandOf(w, h, o), k = light ? 1 : fine(w, h, dpr), cut = light ? cutOf(w, h, r, b, k) : null;
+  return once(['turn', ...sizeOf(w, h, cut), r, k, m, b], () => drawMap(cut, w, h, r, b, k, m, 1, (d, q, v) => { const s = fade(d, b); v.x = q.y * s; v.y = -q.x * s; }));
+}
+
+/**
+ * The bend and the rainbow in one: a map for red and a map for blue, each with its own step to the side in it. So the
+ * page is read twice, not three times, and green is half of either. On a phone that is a third of all the work. Where
+ * the glass is frosted at least as much as the colours part, it looks the same.
+ * (A step along a round rim also turns the bend a little, that is what `round` is for.)
+ */
+export function boxTwins(w, h, r, o, dpr, m, light) {
+  return { ...boxBend(w, h, r, o, dpr, m, light, -o.rainbow), blue: boxBend(w, h, r, o, dpr, m, light, o.rainbow) };
 }
 
 /** Direction "into the glass" at pixel i of a distance field. */
@@ -220,9 +249,11 @@ const HAIR = 1, EDGE = 9;     // px drawn outside the box, and how far in there 
  * picture. A drop is stretched and lies between the pixels, and there a browser draws the joints of a tile as dark dots.
  */
 export function boxLight(w, h, r, o, dpr, whole = false) {
-  const edge = EDGE * Math.max(1, o.scale || 1), t = whole ? { w, h, cx: 0, cy: 0 } : tileOf(w, h, r, edge), c = canvas(Math.round((t.w + HAIR * 2) * dpr), Math.round((t.h + HAIR * 2) * dpr));
-  const x = pen(c), img = x.createImageData(c.width, c.height);
-  walkBox(t.w, t.h, r, edge, dpr, (i, d, nx, ny) => putLight(img.data, i, lightAt(d, nx, ny, o), shadeAt(d, o)), HAIR);
-  x.putImageData(img, 0, 0);
-  return { url: c.toDataURL(), cx: t.cx + HAIR, cy: t.cy + HAIR, out: HAIR, dpr, whole };
+  const edge = EDGE * Math.max(1, o.scale || 1), t = whole ? { w, h, cx: 0, cy: 0 } : tileOf(w, h, r, edge);
+  return once(['light', t.w, t.h, r, dpr, whole, o.light, o.shine, o.glow, o.rim, o.shade, o.back, o.side, o.scale], () => {
+    const c = canvas(Math.round((t.w + HAIR * 2) * dpr), Math.round((t.h + HAIR * 2) * dpr)), x = pen(c), img = x.createImageData(c.width, c.height);
+    walkBox(t.w, t.h, r, edge, [-HAIR, t.w + HAIR * 2, c.width], [-HAIR, t.h + HAIR * 2, c.height], (i, d, q) => putLight(img.data, i, lightAt(d, q.x, q.y, o), shadeAt(d, o)));
+    x.putImageData(img, 0, 0);
+    return { url: c.toDataURL(), cx: t.cx + HAIR, cy: t.cy + HAIR, out: HAIR, dpr, whole };
+  });
 }

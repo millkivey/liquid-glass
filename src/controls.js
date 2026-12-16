@@ -1,7 +1,8 @@
 // A switch and a slider. Underneath they are the browser's own checkbox and range, so
 // forms, labels, keyboards and screen readers work without any help from here.
-import { Drop, cut } from './drop.js';
+import { Drop, cut, rehearse } from './drop.js';
 import { addStyle } from './style.js';
+import { play } from './sound.js';
 import { cssOptions, make, sourceOf, paneUnder, clean, listener, onSet } from './base.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -23,7 +24,7 @@ class Control {
     this.drop.rest.classList.add('lg-knob'); this.drop.ghost?.classList.add('lg-knob');
     this.off = []; this.listen = listener(this.off);
     this.size = new ResizeObserver(() => this.sync(true)); this.size.observe(el);
-    this.wire(); this.sync(true);
+    this.wire(); this.sync(true); rehearse(this.drop);
     this.listen(document, 'reset', (e) => { if (e.target === this.input.form) setTimeout(() => this.sync()); });
   }
 
@@ -40,12 +41,12 @@ class Control {
       cut(t, k > 0.004 ? rect : null, t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight);
     }
     this.show(f); this.onshow?.(f);
-    if (this.landing && this.drop.left < w * 0.12) { this.landing = false; if (!this.held) this.drop.lift(false); }
+    if (this.landing && this.drop.left < w * 0.12) { this.landing = false; if (!this.held) this.drop.lift(false); this.landed?.(); }
   }
   /** Asked at every lift, because the page may have got another picture or another theme since. On a panel of glass the copy is tinted like the panel. */
   soak() {
     const source = sourceOf(this.el, this.o.source), p = source && paneUnder(this.el), { space } = this.drop;
-    this.drop.reflect(source, p ? `saturate(${p.o.saturate})` : '');
+    this.drop.reflect(source, p ? `saturate(${p.o.saturate})` : '', this.o.source);
     if (p && !this.wash) { this.wash = make('lg-wash lg-flood'); space.insertBefore(this.wash, this.copy || null); }
     if (this.wash) Object.assign(this.wash.style, { display: p ? '' : 'none', background: p ? getComputedStyle(p.tint).backgroundColor : '', opacity: p?.tint.style.opacity || '' });
   }
@@ -74,6 +75,7 @@ export class Switch extends Control {
     const { el, input } = this, at = (e) => { const r = el.getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * el.offsetWidth; };
     this.listen(el, 'pointerdown', (e) => {
       if (e.button || input.disabled) return;
+      this.mine = e.isTrusted;
       this.held = { id: e.pointerId, from: at(e), x: this.drop.goal, was: this.drop.goal };
       this.drop.lift(true);
     });
@@ -95,11 +97,13 @@ export class Switch extends Control {
       else setTimeout(() => { if (this.landing) this.sync(); }, 30);      // the click that follows flips it first
     };
     this.listen(window, 'pointerup', let_go); this.listen(window, 'pointercancel', let_go);
-    this.listen(el, 'click', (e) => { if (!e.isTrusted) return; if (this.eat && performance.now() - this.eat < 80) { e.preventDefault(); e.stopPropagation(); } this.eat = 0; }, true);
-    this.listen(input, 'change', () => { if (!this.held) this.hop(); });
+    this.listen(el, 'click', (e) => { if (!e.isTrusted) return; if (this.eat && performance.now() - this.eat < 80) { e.preventDefault(); e.stopPropagation(); } else this.mine = true; this.eat = 0; }, true);
+    this.listen(input, 'change', () => { this.sent = !!this.mine; this.mine = false; if (!this.held) this.hop(); });
     // `checked` set from a script fires no event, but it does start this 1 ms CSS transition
     this.listen(input, 'transitionrun', () => { if (!this.held) this.hop(); });
   }
+  /** If somebody has turned it, and not the page itself, that can be heard. On is a little higher than off. */
+  landed() { if (this.sent) { this.sent = false; play('drop', { loud: 0.26, pitch: this.input.checked ? 1 : 0.84 }); } }
   hop() { if (this.drop.goal !== this.g.x0 + (this.g.x1 - this.g.x0) * this.value()) { this.drop.lift(true); this.landing = true; } this.sync(); }
 }
 

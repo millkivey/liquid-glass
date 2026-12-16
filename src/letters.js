@@ -3,6 +3,7 @@
 import { Pane } from './pane.js';
 import { canvas, fieldBend, fieldTurn, fieldLight } from './paint.js';
 import { outlineField, smooth } from './field.js';
+import { run } from './portions.js';
 import { config, make } from './base.js';
 
 // Letters are beads of water, not panes: one long curve from rim to rim, lit from the side.
@@ -37,8 +38,10 @@ export class Letters extends Pane {
   constructor(el, options = {}) {
     super(el, options);
     const again = (ms) => { clearTimeout(this.soon); this.soon = setTimeout(() => !this.dead && this.refresh(true), ms); }, fonts = document.fonts;
-    // a font that arrives later, or the part of it that another language needs
-    this.font = (e) => { const own = getComputedStyle(el).fontFamily; if ((e.fontfaces || []).some((f) => own.includes(f.family.replace(/["']/g, '')))) again(0); };
+    // A font that arrives later, or the part of it that another language needs. The news of those that are here
+    // already may still be on its way.
+    const here = new Set(fonts && [...fonts].filter((f) => f.status === 'loaded'));
+    this.font = (e) => { const own = getComputedStyle(el).fontFamily; if ((e.fontfaces || []).some((f) => !here.has(f) && own.includes(f.family.replace(/["']/g, '')))) again(0); };
     fonts?.addEventListener?.('loadingdone', this.font);
     if (fonts && fonts.status !== 'loaded') fonts.ready.then(() => again(0));
     this.words = new MutationObserver((l) => { if (l.some((m) => !this.pane.contains(m.target))) again(60); });
@@ -58,12 +61,13 @@ export class Letters extends Pane {
   }
   resized() { clearTimeout(this.later); this.later = setTimeout(() => this.refresh(), 60); }
 
-  /** The text as a picture, and for every pixel of it the distance to the nearest edge. */
-  outline(b, o, k) {
+  /** The text as a picture, and for every pixel of it the distance to the nearest edge. In portions, see portions.js. */
+  *outline(b, o, k) {
     const W = Math.round(b.w * k), H = Math.round(b.h * k);
     const c = canvas(W, H), x = c.getContext('2d', { willReadFrequently: true }), r = this.pane.getBoundingClientRect(), s = r.width / b.w || 1;
     x.fillStyle = '#000';
     if (s === 1) drawText(this.el, x, r.left, r.top, k); else { x.save(); x.scale(1 / s, 1 / s); drawText(this.el, x, r.left, r.top, k); x.restore(); }
+    yield;
     const img = x.getImageData(0, 0, W, H), px = img.data, alpha = new Uint8ClampedArray(W * H);
     for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3];
     // Water has no corners. Blurring the outline and cutting it again at one half is
@@ -71,20 +75,21 @@ export class Letters extends Pane {
     // (Three box blurs of radius `round` reach as far as one gaussian of that width.)
     const wide = (o.round ?? b.size * 0.0235) * k, round = Math.sqrt(wide * wide + 0.25) - 0.5; let a = alpha;
     if (round >= 0.4) {
-      a = smooth(alpha, W, H, round); const hard = Math.max(1, round * 0.9);
+      a = yield* smooth(alpha, W, H, round); const hard = Math.max(1, round * 0.9);
       for (let i = 0; i < a.length; i++) { alpha[i] = (a[i] - 127.5) * hard + 127.5; px[i * 4 + 3] = alpha[i]; }
       x.putImageData(img, 0, 0);
     }
-    const far = outlineField(a, W, H), d = new Float32Array(far.length); let deep = 0;
+    yield;
+    const far = yield* outlineField(a, W, H), d = new Float32Array(far.length); let deep = 0;
     for (let i = 0; i < d.length; i++) { const v = (far[i] /= k); if (v > 0) { d[i] = v; if (v > deep) deep = v; } }
-    const opt = this.opt = { ...o, bezel: o.bezel > 0 ? Math.min(o.bezel, deep) : Math.max(2, deep) };
+    const opt = { ...o, bezel: o.bezel > 0 ? Math.min(o.bezel, deep) : Math.max(2, deep) };
     // the raw distance has a crease along the spine of every stroke; a blur rounds it off
-    const soft = smooth(d, W, H, Math.max(1, opt.bezel * 0.16 * k));
-    return (this.shapeOf = { c, far, d, soft, alpha, W, H, k });
+    const soft = yield* smooth(d, W, H, Math.max(1, opt.bezel * 0.16 * k));
+    return { c, far, d, soft, alpha, W, H, k, opt };
   }
 
   bend(b, o, dpr) {
-    const { c, d, soft, W, H, k } = this.outline(b, o, Math.min(2, dpr, Math.sqrt(2.4e6 / (b.w * b.h)))), opt = this.opt;
+    const { c, d, soft, W, H, k, opt } = this.shapeOf = run(this.outline(b, o, Math.min(2, dpr, Math.sqrt(2.4e6 / (b.w * b.h))))); this.opt = opt;
     this.throwShadow(c, b, k);
     const mask = `url(${c.toDataURL()}) 0 0/100% 100% no-repeat`;
     for (const e of [this.view, this.tint]) { e.style.webkitMask = mask; e.style.mask = mask; }

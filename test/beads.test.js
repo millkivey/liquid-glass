@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cutUp, Beads } from '../src/beads.js';
+import { run } from '../src/portions.js';
 
 // two strokes 40 px thick that meet: an L with round ends, 220 x 180
 const arm = (x, y, x0, y0, x1, y1) => { const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy))); return 20 - Math.hypot(x - x0 - dx * t, y - y0 - dy * t); };
 const depth = (x, y) => Math.max(arm(x, y, 40, 30, 40, 150), arm(x, y, 40, 150, 180, 150)), W = 220, H = 180, DEEP = 20;
-const cut = cutUp(depth, W, H, DEEP);
+const cut = run(cutUp(depth, W, H, DEEP));
 
 test('the shares of all beads add up to one everywhere inside the letters', () => {
   for (let x = 25; x < 195; x += 7) for (let y = 15; y < 168; y += 7) {
@@ -24,7 +25,7 @@ test('together the beads have as much glass as the letters', () => {
 });
 
 test('the same word is always cut in the same way', () => {
-  assert.deepEqual(cutUp(depth, W, H, DEEP).seeds, cut.seeds);
+  assert.deepEqual(run(cutUp(depth, W, H, DEEP)).seeds, cut.seeds);
 });
 
 const room = { x: -100, y: -100, w: W + 200, h: H + 200 };

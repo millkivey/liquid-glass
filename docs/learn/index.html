@@ -28,6 +28,7 @@
   <div class="menu side" data-glass>
     <a href="../"><span lang="en">Liquid Glass</span><span lang="ru">Liquid Glass</span></a>
     <button type="button" data-lang aria-label="Русский / English"><span lang="en">RU</span><span lang="ru">EN</span></button>
+    <button type="button" class="icon" data-sound aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><use class="on" href="../img/icons.svg#f-sound"/><use class="off" href="../img/icons.svg#f-mute"/></svg></button>
     <a class="icon" href="https://github.com/millkivey/liquid-glass" aria-label="GitHub"><svg viewBox="0 0 24 24"><use href="../img/icons.svg#i-github"/></svg></a>
   </div>
 </header>
@@ -100,7 +101,7 @@
 <section class="step" id="move">
   <h2><span lang="en">Let the browser <i>move the pixels</i></span><span lang="ru">Дайте браузеру <i>передвинуть пиксели</i></span></h2>
   <div class="stage tall" data-glass-source=".wall">
-    <img class="wall" src="../img/citrus.webp" srcset="../img/citrus-1280.webp 1280w, ../img/citrus.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+    <img class="wall" src="../img/citrus.webp" srcset="../img/citrus-1280.webp 1280w, ../img/citrus.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy" decoding="async">
     <div class="pane" id="movePane"></div>
   </div>
   <div class="ctl">
@@ -118,7 +119,7 @@
 <section class="step" id="rainbow">
   <h2><span lang="en">Part the colours <i>along the rim</i></span><span lang="ru">Разведите цвета <i>вдоль края</i></span></h2>
   <div class="stage tall" data-glass-source=".wall">
-    <img class="wall" src="../img/blossom.webp" srcset="../img/blossom-1280.webp 1280w, ../img/blossom.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+    <img class="wall" src="../img/blossom.webp" srcset="../img/blossom-1280.webp 1280w, ../img/blossom.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy" decoding="async">
     <div class="pane" id="bowPane"></div>
   </div>
   <div class="ctl">
@@ -141,7 +142,7 @@
 <section class="step" id="light">
   <h2><span lang="en">Add light, <i>on both sides</i></span><span lang="ru">Добавьте свет, <i>с двух сторон</i></span></h2>
   <div class="stage tall" id="lamp" data-glass-source=".wall">
-    <img class="wall" src="../img/ridges.webp" srcset="../img/ridges-1280.webp 1280w, ../img/ridges.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+    <img class="wall" src="../img/ridges.webp" srcset="../img/ridges-1280.webp 1280w, ../img/ridges.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy" decoding="async">
     <div class="pane" id="lightPane"></div>
     <button type="button" class="bulb" id="bulb" aria-label="Lamp, drag it around the glass"></button>
   </div>
@@ -200,7 +201,7 @@
 <section class="step" id="form">
   <h2><span lang="en">Let it form <i>out of the light</i></span><span lang="ru">Пусть собирается <i>прямо из света</i></span></h2>
   <div class="stage tall forms on" id="forms" data-glass-source=".wall">
-    <img class="wall" src="../img/fields.webp" srcset="../img/fields-1280.webp 1280w, ../img/fields.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+    <img class="wall" src="../img/fields.webp" srcset="../img/fields-1280.webp 1280w, ../img/fields.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy" decoding="async">
     <div class="keys">
       <button type="button" aria-label="Back 5 seconds"><span class="glyph"><svg viewBox="0 0 100 100"><path d="M50 27a24 24 0 1 1-20.8 12"/><path d="M52.5 19.5v15L42 27z" fill="currentColor"/><path class="five" d="M55 42.7h-8.6l-.9 7.5c1.4-1 3-1.5 4.7-1.5 3.4 0 5.8 2.2 5.8 5.4 0 3.3-2.6 5.5-6.1 5.5-2.5 0-4.5-1-5.7-2.7"/></svg></span></button>
       <button type="button" aria-label="Pause" class="big"><span class="glyph"><svg viewBox="0 0 100 100"><g fill="currentColor" stroke="none"><rect x="32.7" y="27" width="14" height="46" rx="3.4"/><rect x="53.3" y="27" width="14" height="46" rx="3.4"/></g></svg></span></button>
@@ -220,7 +221,7 @@
 <section class="step" id="melt">
   <h2><span lang="en">Break letters <i>into drops</i></span><span lang="ru">Рассыпьте буквы <i>на капли</i></span></h2>
   <div class="stage tall" id="soup" data-glass-source=".wall">
-    <img class="wall" src="../img/ridges.webp" srcset="../img/ridges-1280.webp 1280w, ../img/ridges.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+    <img class="wall" src="../img/ridges.webp" srcset="../img/ridges-1280.webp 1280w, ../img/ridges.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy" decoding="async">
     <p class="word" id="word">Liquid</p>
     <canvas id="beads" aria-hidden="true"></canvas>
   </div>
@@ -238,7 +239,7 @@
 <section class="step" id="safari">
   <h2><span lang="en">Safari and Firefox: <i>bend a copy</i></span><span lang="ru">Safari и Firefox: <i>преломляем копию</i></span></h2>
   <div class="stage tall" id="carry">
-    <img class="wall" src="../img/houses.webp" srcset="../img/houses-1280.webp 1280w, ../img/houses.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy">
+    <img class="wall" src="../img/houses.webp" srcset="../img/houses-1280.webp 1280w, ../img/houses.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy" decoding="async">
     <div class="pane carried" id="carried"><div class="bent"></div></div>
   </div>
   <div class="ctl">
@@ -278,7 +279,7 @@
 
 <footer>
   <p><span lang="en">Free and open source under the MIT licence. Not affiliated with Apple: Liquid Glass is the name of its design language, and this is an independent take on the idea.</span><span lang="ru">Бесплатно, открытый код, лицензия MIT. Проект не связан с Apple: Liquid Glass — название их дизайн-языка, а здесь независимое воплощение идеи.</span></p>
-  <p><a href="../"><span lang="en">Demo</span><span lang="ru">Демо</span></a><a href="https://github.com/millkivey/liquid-glass">GitHub</a><button type="button" data-lang><span lang="en">Русский</span><span lang="ru">English</span></button></p>
+  <p><a href="../"><span lang="en">Demo</span><span lang="ru">Демо</span></a><a href="https://github.com/millkivey/liquid-glass">GitHub</a><button type="button" data-lang><span lang="en">Русский</span><span lang="ru">English</span></button><button type="button" data-sound><span class="on"><span lang="en">Turn the sound off</span><span lang="ru">Выключить звук</span></span><span class="off"><span lang="en">Turn the sound on</span><span lang="ru">Включить звук</span></span></button></p>
 </footer>
 
 <script src="../lib/liquid-glass.min.js"></script>

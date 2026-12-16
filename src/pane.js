@@ -1,5 +1,5 @@
 // A pane of glass behind an element's content.
-import { boxBend, boxTurn, boxLight } from './paint.js';
+import { boxBend, boxTurn, boxTwins, boxLight } from './paint.js';
 import { Lens } from './lens.js';
 import { Mirror } from './mirror.js';
 import { addStyle } from './style.js';
@@ -33,6 +33,11 @@ export const defaults = {
 
 const THIN = 0.5;   // what is left of an opaque background when it becomes glass
 const needsMap = ['bezel', 'depth', 'gap', 'ior', 'profile', 'radius', 'zoom', 'source'];
+// In the frost nobody sees whether green is read in one place or half of it on either side of that, see boxTwins.
+const twins = (o) => o.rainbow > 0 && o.rainbow <= o.blur && o.zoom === 1;
+// and behind a px of frost there is nothing so fine that a finer map would show it
+const frosted = (o) => o.blur >= 1;
+const kind = (o) => [twins(o) && o.rainbow, !o.rainbow, frosted(o)].join();
 const needsLight = ['light', 'shine', 'glow', 'rim', 'scale', 'shade', 'back', 'side', 'radius'];
 
 export class Pane {
@@ -113,7 +118,7 @@ export class Pane {
     const opt = { ...o, bezel: Math.min(o.bezel, b.w / 2, b.h / 2) }, dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
     const fresh = force || !this.b || this.b.w !== b.w || this.b.h !== b.h || this.b.r !== b.r || dpr !== this.dpr;
     const changed = (list) => fresh || list.some((k) => was[k] !== o[k]);
-    if (changed(needsMap) || !was.rainbow !== !o.rainbow) this.bend(b, opt, dpr);
+    if (changed(needsMap) || kind(was) !== kind(o)) this.bend(b, opt, dpr);
     if (changed(needsLight)) this.shine(b, opt, dpr);
     this.b = b; this.dpr = dpr;
     this.apply(o);
@@ -122,14 +127,15 @@ export class Pane {
 
   bend(b, o, dpr) {
     if (!this.lens) return;
-    const k = Math.min(2, dpr), copy = config.engine === 'copy', s = copy && o.zoom !== 1 && sourceOf(this.el, o.source);
+    const copy = config.engine === 'copy', k = !copy && frosted(o) ? 1 : Math.min(2, dpr), s = copy && o.zoom !== 1 && sourceOf(this.el, o.source);
     this.pad = copy ? Math.ceil(o.blur * 3) : 0;
     // The copy of a picture can simply be laid out larger. That is sharper than magnifying what is on the screen.
     this.near = s && /^(IMG|VIDEO|CANVAS)$/.test(s.tagName) && /cover|contain|fill/.test(getComputedStyle(s).objectFit) ? o.zoom : 1;
-    this.lens.set(boxBend(b.w, b.h, b.r, this.near === 1 ? o : { ...o, zoom: 1 }, k, 0, !copy), b.w, b.h, { turn: o.rainbow ? boxTurn(b.w, b.h, b.r, o.bezel * 0.5, k, 0, !copy) : null, pad: this.pad, blur: copy ? o.blur : null, melt: this.near === 1 ? 0.4 + 0.6 * Math.min(1, Math.abs(o.zoom - 1)) : 0.4 });
+    const size = [b.w, b.h, b.r], rest = [k, 0, !copy], two = twins(o), map = two ? boxTwins(...size, o, ...rest) : boxBend(...size, this.near === 1 ? o : { ...o, zoom: 1 }, ...rest);
+    this.lens.set(map, b.w, b.h, { turn: o.rainbow && !two ? boxTurn(...size, o, ...rest) : null, pad: this.pad, blur: copy ? o.blur : null, melt: this.near === 1 ? 0.4 + 0.6 * Math.min(1, Math.abs(o.zoom - 1)) : 0.4 });
   }
 
-  shine(b, o, dpr) { setLight(this.light, boxLight(b.w, b.h, b.r, o, dpr)); }
+  shine(b, o, dpr) { const t = boxLight(b.w, b.h, b.r, o, dpr); this.halo = t.out; setLight(this.light, t); }
 
   apply(o) {
     const k = Math.max(0, Math.min(1, o.amount)) * (this.seen ?? 1), z = this.zoom = 1 / (1 - (1 - 1 / (this.near || 1)) * k);
@@ -147,7 +153,7 @@ export class Pane {
   reflect(source, f) {
     if (!this.bent) this.bent = make('lg-bent', this.view);
     this.bent.style.inset = -this.pad + 'px';
-    if (this.mirror?.source !== source) { this.mirror?.destroy(); this.mirror = new Mirror(source, this.bent); }
+    if (this.mirror?.source !== source) { this.mirror?.destroy(); this.mirror = new Mirror(source, this.bent, '', () => sourceOf(this.el, this.o.source)); }
     this.mirror.zoom = this.zoom; this.mirror.sync();
     this.lens.frost(f.blur);
     this.bent.style.filter = filterCss({ ...f, blur: 0 }, this.lens.url);

@@ -1,6 +1,6 @@
 // The shape: for every pixel, how deep inside the glass it is and which way is "in".
 // Rounded rectangles have a formula. Anything else (letters, logos) goes through a
-// distance transform of its picture.
+// distance transform of its picture. That takes time, so it is done in portions: see portions.js.
 
 /** Distance to the rim of a rounded box, positive inside; `out` gets the inward normal. */
 export function boxField(x, y, w, h, r, out) {
@@ -24,9 +24,10 @@ const FAR = 1e12, HALF = 127.5;
  * of them. Then every pixel looks for the nearest of those points (Felzenszwalb & Huttenlocher, 2012). Counting in
  * whole pixels would leave little steps in the light on the rim.
  */
-export function outlineField(a, w, h) {
+export function* outlineField(a, w, h) {
   const out = new Float32Array(w * h), near = new Int32Array(w * h).fill(-1), X = [], Y = [], nx = [], ny = [];
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    if (!x && !(y & 31)) yield;
     const v = a[i] - HALF, r = x < w - 1 ? a[i + 1] - HALF : v, l = x ? a[i - 1] - HALF : v, d = y < h - 1 ? a[i + w] - HALF : v, u = y ? a[i - w] - HALF : v, up = v > 0;
     const R = r > 0 !== up, L = l > 0 !== up, D = d > 0 !== up, U = u > 0 !== up; if (!R && !L && !D && !U) continue;
     const g = Math.hypot(r - l, d - u) || 1, gx = (r - l) / g, gy = (d - u) / g;
@@ -37,10 +38,12 @@ export function outlineField(a, w, h) {
   // down and up every column: the nearest of them in it
   const pass = (i, from, y) => { const o = near[from], m = near[i]; if (o >= 0 && (m < 0 || Math.abs(Y[o] - y) < Math.abs(Y[m] - y))) near[i] = o; };
   for (let y = 1, i = w; y < h; y++) for (let x = 0; x < w; x++, i++) pass(i, i - w, y);
+  yield;
   for (let y = h - 2; y >= 0; y--) for (let x = 0, i = y * w; x < w; x++, i++) pass(i, i + w, y);
   // and along every row: whose turn it is, and from where on
   const f = new Float64Array(w), v = new Int32Array(w), z = new Float64Array(w + 1);
   for (let y = 0, i = 0; y < h; y++) {
+    if (!(y & 15)) yield;
     let k = -1;
     for (let q = 0; q < w; q++) {
       const o = near[y * w + q]; if (o < 0) continue;
@@ -64,22 +67,30 @@ export function outlineField(a, w, h) {
 }
 
 /** Three box blurs, close enough to a gaussian. The radius may be a fraction: a shape must not change with the size it is drawn at. */
-export function smooth(src, w, h, radius) {
-  let a = Float32Array.from(src), b = new Float32Array(src.length);
-  for (let pass = 0; pass < 3; pass++) {
-    for (let y = 0; y < h; y++) run(a, b, y * w, 1, w, radius);
-    for (let x = 0; x < w; x++) run(b, a, x, w, h, radius);
-  }
+export function* smooth(src, w, h, radius) {
+  const a = new Float32Array(src), b = new Float32Array(src.length);
+  for (let pass = 0; pass < 3; pass++) { across(a, b, w, h, radius); yield; down(b, a, w, h, radius); yield; }
   return a;
 }
 
-function run(src, dst, at, step, n, radius) {
-  const r = Math.floor(radius), part = radius - r, k = 1 / (2 * radius + 1), end = n - 1;
-  let sum = 0;
-  for (let i = -r; i <= r; i++) sum += src[at + Math.min(end, Math.max(0, i)) * step];
-  for (let i = 0; i < n; i++) {
-    const next = src[at + Math.min(end, i + r + 1) * step];
-    dst[at + i * step] = (sum + part * (next + src[at + Math.max(0, i - r - 1) * step])) * k;
-    sum += next - src[at + Math.max(0, i - r) * step];
+function across(src, dst, w, h, radius) {
+  const r = Math.floor(radius), part = radius - r, k = 1 / (2 * radius + 1), end = w - 1;
+  for (let at = 0; at < w * h; at += w) {
+    let sum = 0; for (let i = -r; i <= r; i++) sum += src[at + Math.min(end, Math.max(0, i))];
+    for (let i = 0; i < w; i++) {
+      const next = src[at + Math.min(end, i + r + 1)];
+      dst[at + i] = (sum + part * (next + src[at + Math.max(0, i - r - 1)])) * k;
+      sum += next - src[at + Math.max(0, i - r)];
+    }
+  }
+}
+
+/** The same for all columns at once, a row at a time: going down one column after the other, a processor waits for its memory at every step. */
+function down(src, dst, w, h, radius) {
+  const r = Math.floor(radius), part = radius - r, k = 1 / (2 * radius + 1), row = (y) => Math.min(h - 1, Math.max(0, y)) * w, sum = new Float64Array(w);
+  for (let i = -r; i <= r; i++) for (let x = 0, at = row(i); x < w; x++) sum[x] += src[at + x];
+  for (let y = 0; y < h; y++) {
+    const at = y * w, next = row(y + r + 1), before = row(y - r - 1), last = row(y - r);
+    for (let x = 0; x < w; x++) { const n = src[next + x]; dst[at + x] = (sum[x] + part * (n + src[before + x])) * k; sum[x] += n - src[last + x]; }
   }
 }

@@ -79,7 +79,7 @@ export class Scrubber {
   tick(dt) {
     const { at, grip, pull, held } = this;
     if (calm()) { at.jump(at.to); grip.jump(grip.to); pull.jump(0); } else {
-      at.step(dt, held ? 55 : 24, 1); grip.step(dt, held ? 24 : 17, held ? 0.7 : 0.85); pull.step(dt, held ? 40 : 17, held ? 1 : 0.42);
+      at.step(dt, held ? 55 : 32, 1); grip.step(dt, held ? 34 : 28, held ? 0.72 : 0.9); pull.step(dt, held ? 40 : 17, held ? 1 : 0.42);
     }
     const done = at.still(0.0004) && grip.still(0.004) && pull.still(0.05);
     if (done) [at, grip, pull].forEach((s) => s.jump(s.to));

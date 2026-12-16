@@ -6,6 +6,7 @@ import { Button } from './button.js';
 import { Clear } from './clear.js';
 import { Liquid } from './liquid.js';
 import { config } from './base.js';
+import { play } from './sound.js';
 
 const kinds = { panel: Pane, tabs: Tabs, switch: Switch, slider: Slider, scrubber: Scrubber, button: Button, clear: Clear, text: Liquid };
 const made = new WeakMap(), waiting = new Set();
@@ -79,4 +80,4 @@ export function auto(root = document) {
   return () => seen.disconnect();
 }
 
-export { config, defaults };
+export { config, defaults, play };

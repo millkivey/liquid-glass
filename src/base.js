@@ -5,9 +5,9 @@ export function engineOf() {
   if (typeof navigator === 'undefined' || typeof CSS === 'undefined') return 'none';
   return /Chrom(e|ium)\//.test(navigator.userAgent) && CSS.supports('backdrop-filter', 'url(#a)') ? 'live' : 'copy';
 }
-export const config = { engine: engineOf(), source: null, speed: 1 };
+export const config = { engine: engineOf(), source: null, speed: 1 };      // and `sound`, see sound.js
 
-const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'scale', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'bright', 'round', 'grow', 'wide', 'rush', 'glint', 'speed', 'stretch', 'bar'];
+const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'scale', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'bright', 'round', 'grow', 'wide', 'rush', 'glint', 'speed', 'stretch', 'bar', 'smear', 'veil', 'frost'];
 
 /** Options can also be written in CSS: --glass-blur: 6; --glass-depth: 40; ... `--glass-drop-*` are the drop's own. */
 export function cssOptions(el, prefix = '--glass-') {

@@ -66,6 +66,12 @@ export interface DropOptions extends Omit<GlassOptions, 'radius' | 'tint' | 'ton
   speed?: number;
   /** How much it gives on the way: 0 is a stone, 1 is water. Default 1. */
   stretch?: number;
+  /** 0..1, how far its rim draws out a label or a badge it passes over. Default 1. */
+  smear?: number;
+  /** 0..1, how much of its bar's colour stays in it. Default 1. */
+  veil?: number;
+  /** 0..1, how much of its bar's frost. With both at 0 the drop is as clear as water. Default 1. */
+  frost?: number;
 }
 
 export interface TextOptions extends GlassOptions {
@@ -128,6 +134,8 @@ export interface GlassText extends Glass<TextOptions> {
   splash(x: number, y: number, reach?: number, power?: number): this;
   /** The word starts as scattered drops and runs together. */
   gather(): this;
+  /** Unpacks the picture that will be behind the letters next, so that nothing has to wait once it is shown. */
+  ahead(picture: HTMLImageElement): Promise<void>;
 }
 
 type Target = string | Element | Iterable<Element>;
@@ -157,7 +165,15 @@ export const config: {
   source: Element | string | null;
   /** 1 is normal, 0.1 is slow motion: handy while you tune. */
   speed: number;
+  /** 0 is silent, and that is how it starts. 0.6 is pleasant, 1 is loud. Browsers allow sound only after the reader's first tap. */
+  sound: number;
 };
+
+/**
+ * The sounds of the glass, for things of your own. Nothing is heard while `config.sound` is 0.
+ * loud: 0..1, pitch: 2 is an octave higher, pan: -1 left .. 1 right, after: in so many seconds.
+ */
+export function play(name: 'drop' | 'splash' | 'trickle', options?: { loud?: number; pitch?: number; pan?: number; after?: number }): void;
 
 export const defaults: Required<GlassOptions>;
 

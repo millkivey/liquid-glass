@@ -52,23 +52,37 @@ word.style.opacity = 0;
 Promise.race([Promise.all([document.fonts.ready, $('#heroWall').decode().catch(() => {})]), new Promise((f) => setTimeout(f, 2500))])
   .then(() => new Promise((f) => setTimeout(f, 120))).then(() => {
     gather(word);
-    if (!calm.matches) { const bar = glass.get($('.walls')); bar.hide(true); setTimeout(() => bar.show(), 1250); }
-    if (!calm.matches) watch(hero, (here) => { if (here) finger.play(async (hand) => { await hand.wait(2300); if (!word.matches(':hover')) await sweep(hand); }); else finger.stop(); }, 0.6);
+    if (!calm.matches) { const foot = $$('.walls,.ear').map((el) => glass.get(el)); foot.forEach((g) => g.hide(true)); setTimeout(() => foot.forEach((g) => g.show()), 1250); }
+    if (!calm.matches) watch(hero, (here) => { if (here) finger.play(async (hand) => { await hand.wait(4800); if (!word.matches(':hover')) await sweep(hand); }); else finger.stop(); }, 0.6);
   });
 
 /* ---- wallpaper ---- */
-const wall = $('#heroWall');
-async function paper(img, name) {
-  const next = new Image(); next.sizes = img.sizes; next.srcset = `img/${name}-1280.webp 1280w, img/${name}.webp 2560w`; next.src = `img/${name}.webp`;
-  img.dataset.want = name;
-  try { await next.decode(); } catch { /* shown when it arrives */ }
-  if (img.dataset.want !== name) return;
-  const old = img.cloneNode(); old.removeAttribute('id'); old.className = 'was';
-  old.style.cssText += ';position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .5s';
-  img.after(old); img.srcset = next.srcset; img.src = next.src;
-  requestAnimationFrame(() => requestAnimationFrame(() => { old.style.opacity = 0; })); setTimeout(() => old.remove(), 560);
+// Unpacking such a photo takes as long as ten pictures of an animation, so nothing is shown before it is ready, and that
+// begins while the button is still being pressed. Every photo is an element of its own and stays one: with a new address
+// in the same <img>, or with a copy of the old one, the browser would have to unpack it all over again.
+let wall = $('#heroWall'), wanted = wall, covered;
+const papers = new Map([[hero.dataset.wall, wall]]), walls = $('.walls');
+function photo(name) {
+  let img = papers.get(name);
+  if (!img) { papers.set(name, img = new Image()); img.alt = ''; img.fetchPriority = 'low'; img.sizes = wall.sizes; img.srcset = `img/${name}-1280.webp 1280w, img/${name}.webp 2560w`; img.src = `img/${name}.webp`; }
+  return img;
 }
-$('.walls').addEventListener('glass:change', (e) => { hero.dataset.wall = e.detail.item.dataset.wall; paper(wall, hero.dataset.wall); });
+// The browser keeps what it has unpacked for a quarter of a second only.
+const unpack = (img) => (img.ready ||= glass.get(word).ahead(img).then(() => { setTimeout(() => { img.ready = null; }, 200); }));
+async function paper(name) {
+  const img = wanted = photo(name);
+  if (img !== wall && img.isConnected) await covered;                            // it is still lying at the bottom, under the one that has just come
+  if (wanted === img) await unpack(img);
+  if (wanted !== img || wall === img) return;
+  const under = $$(':scope > :is(.wall,.was)', hero);                       // not the copies that lie in the glass in Safari and Firefox
+  wall.className = 'was'; img.className = 'wall'; wall = img; hero.dataset.wall = name;
+  under.at(-1).after(img);
+  covered = img.animate({ opacity: [0, 1] }, { duration: 500, easing: 'ease' }).finished.then(() => under.forEach((e) => e.remove()));
+}
+const near = (e) => { const b = e.target.closest('button'); return b && photo(b.dataset.wall); };
+walls.addEventListener('pointerover', near);                                     // it may have to be fetched first
+walls.addEventListener('pointerdown', (e) => { const img = near(e); if (img && img !== wall) unpack(img); });
+walls.addEventListener('glass:change', (e) => paper(e.detail.item.dataset.wall));
 
 /* ---- the pond: the drop is carried along the bar ---- */
 document.addEventListener('click', (e) => { if (e.target.closest?.('.bar a')) e.preventDefault(); });
@@ -135,7 +149,12 @@ const last = $('#last'), ready = () => { if (!last.dataset.glass) { last.style.o
 new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); ready(); } }, { rootMargin: '60% 0px' }).observe(last);
 soon(() => setTimeout(() => quiet(ready), 3200));
 // The same goes for pictures: the browser gets them ready to be shown while nothing moves.
-if (!navigator.connection?.saveData) soon(() => setTimeout(() => quiet(() => $$('img[loading=lazy]').forEach((i) => { i.loading = 'eager'; })), 2400));
+const line = navigator.connection;
+if (!line?.saveData) soon(() => setTimeout(() => quiet(() => {
+  $$('img[loading=lazy]').forEach((i) => { i.loading = 'eager'; });
+  if (!/[23]g/.test(line?.effectiveType)) $$('[data-wall]', walls).forEach((b) => photo(b.dataset.wall));
+  wall.animate({ opacity: [1, 0.99, 1] }, 90);                                   // nobody sees it, but after that the graphics card knows how to fade a picture
+}), 2400));
 watch($('#end'), (here) => { if (here) gather(last); else last.style.opacity = 0; }, 0.45);
 
 /* ---- settings ---- */
@@ -143,11 +162,12 @@ const knobs = $('#knobs'), slab = $('#slab'), result = $('#result code');
 const start = { depth: 24, bezel: 21, ior: 1.5, profile: 'soft', blur: 1, rainbow: 0, zoom: 1, light: 0 };      // what the library begins with
 const state = { depth: 46, bezel: 44, ior: 1.5, profile: 'soft', blur: 0, rainbow: 1.5, zoom: 1, light: 340 };
 const units = { depth: 'px', bezel: 'px', blur: 'px', rainbow: 'px', light: '°' };
-glass(slab, { type: 'panel', gap: 22, shine: 0.9, glow: 0.3, side: 0.2, back: 0.8, saturate: 1.1, shade: 0.26, ...state });
+const cast = () => glass(slab, { type: 'panel', gap: 22, shine: 0.9, glow: 0.3, side: 0.2, back: 0.8, saturate: 1.1, shade: 0.26, ...state });
+soon(cast);
 let due = 0;
 function turn(name, value) {
   state[name] = value;
-  if (!due) due = requestAnimationFrame(() => { due = 0; glass(slab, state); });
+  if (!due) due = requestAnimationFrame(() => { due = 0; cast(); });
   tell();
 }
 function tell() {

@@ -1,9 +1,10 @@
 // A bar of tabs, links, buttons or radio labels. The selected one lies under a drop of
 // glass: tap another and the drop flies there, or pick the drop up and drag it.
 import { Pane } from './pane.js';
-import { Drop, boxPath, cut, dropDefaults } from './drop.js';
+import { Drop, cut, dropDefaults } from './drop.js';
 import { inkOf } from './copy.js';
 import { Spring, animate, stop, calm } from './spring.js';
+import { play } from './sound.js';
 import { config, cssOptions, make, rectIn, isOurs, isDark, sourceOf, radiusOf, onTheme, clean, keepStyle, nudge } from './base.js';
 
 const ITEMS = '[data-glass-item],[role=tab],[role=radio],a,button,label';
@@ -23,10 +24,10 @@ class Give {
     animate(this);
   }
   tick(dt) {
-    const { up } = this, { el, bar, wash } = this.tabs;
+    const { up } = this, { el, bar } = this.tabs;
     if (up.to) up.step(dt, 45, 1); else up.step(dt, 14.4, 0.355);
     const done = up.still(0.002); if (done) up.jump(up.to);
-    for (const e of [bar.tint, wash]) e?.style.setProperty('--lg-held', Math.max(0, up.x).toFixed(3));
+    for (const e of [bar.tint, this.tabs.drop.edge.wash]) e.style.setProperty('--lg-held', Math.max(0, up.x).toFixed(3));
     // Not in Safari and Firefox: there everything on the bar would have to be copied again.
     if (config.engine === 'live') {
       const k = 1 + (Math.min(10 * this.tabs.drop.o.scale, el.offsetWidth * 0.026) * up.x) / el.offsetWidth;
@@ -48,8 +49,8 @@ export class Tabs {
     el.classList.add('lg-tabs');
     this.give = this.bar ? new Give(this) : null;
     this.drop = new Drop(el, this.dropLook(rest), (rect, k) => this.frame(rect, k));
+    if (this.bar) this.drop.lie(this.bar);
     this.drop.rest.classList.add('lg-pill'); this.drop.ghost?.classList.add('lg-pill');
-    this.drop.holds = !!this.drop.space;
     this.drop.onrest = () => { if (!this.p?.on && !this.drop.lifted) this.settle(); };
     this.wire();
     this.read(); this.go(this.marked(), true);
@@ -89,7 +90,7 @@ export class Tabs {
     const own = cs.getPropertyValue('--glass-accent').trim(), s = this.el.style;
     s.setProperty('--lg-idle', idle); s.setProperty('--lg-accent', own || colour(on) || idle);
     this.el.toggleAttribute('data-lg-accent', !!own);
-    s.setProperty('--lg-pill', isDark(idle) ? 'rgba(0,0,0,.1)' : 'rgba(0,0,0,.28)');
+    this.night = !isDark(idle); s.setProperty('--lg-pill', isDark(idle) ? 'rgba(0,0,0,.1)' : 'rgba(0,0,0,.28)');
   }
 
   marked() {
@@ -115,10 +116,10 @@ export class Tabs {
     this.on = i;
     this.items.forEach((t, n) => t.el.toggleAttribute('data-lg-on', n === i));
     const r = this.roundness(it);
-    if (instant || calm()) { this.drop.aim(it, r); this.drop.jump(); this.settle(); return; }
+    if (instant || calm()) { this.drop.aim(it, r); this.drop.jump(); this.settle(); this.heard(); return; }
     this.live();
     this.drop.aim(it, r);
-    if (this.thrown) { this.landing = 0; this.drop.lift(false); }          // let go after a drag: it lies down on the way
+    if (this.thrown) { this.landing = 0; this.land(); }                    // let go after a drag: it lies down on the way
     else { if (far) this.drop.lift(true); this.landing = Math.max(1.5, this.drop.left * 0.13); }      // sent there: it lies down when it has almost arrived
   }
 
@@ -126,29 +127,20 @@ export class Tabs {
   print() {
     if (this.ink && !this.stale) return;
     const d = this.el.dataset, coming = d.lgComing;
-    this.ink?.remove(); this.stale = false;
+    this.stale = false;
     delete d.lgComing; this.ink = inkOf(this.items); if (coming !== undefined) d.lgComing = coming;      // a bar that is just forming is printed as it is going to be
-    this.ink.style.display = 'none';
-    // under the drop and under the labels: the lens sees the coloured print, not the labels
-    if (this.drop.space) this.drop.space.appendChild(this.ink); else this.el.insertBefore(this.ink, this.drop.el);
+    this.ink.style.display = 'none'; this.drop.print(this.ink, this.night);
   }
 
   /** From here until settle() the print is seen under the drop, and follows it. */
   live() {
     if (this.el.dataset.lgLive === '') return;
     this.print();
-    const home = this.drop.space || this.el;
     if (this.drop.space) {
-      const src = sourceOf(this.el, this.bar?.o.source);
-      this.drop.reflect(src, this.bar ? `saturate(${this.bar.o.saturate})` : '');
-      if (src && this.bar) {
-        this.wash ||= make('lg-wash', this.drop.space);
-        Object.assign(this.wash.style, { width: this.el.clientWidth + 'px', height: this.el.clientHeight + 'px', borderRadius: this.bar.box().r + 'px', background: getComputedStyle(this.bar.tint).backgroundColor });
-        this.wash.style.setProperty('--lg-more', this.bar.tint.style.getPropertyValue('--lg-more'));
-        home.insertBefore(this.wash, this.ink);
-      }
+      const { saturate, bright } = this.drop.glass;
+      this.drop.reflect(sourceOf(this.el, this.bar?.o.source), this.bar ? `saturate(${saturate}) brightness(${bright})` : '', this.bar?.o.source);
+      this.drop.space.append(this.drop.ghost);
     }
-    if (this.drop.ghost) home.insertBefore(this.drop.ghost, this.ink);
     this.ink.style.display = '';
     this.el.dataset.lgLive = '';
   }
@@ -169,14 +161,16 @@ export class Tabs {
   frame(rect, k) {
     if (this.el.dataset.lgLive !== '') return;
     this.ink.style.setProperty('--lg-big', (1 + (this.drop.o.zoom - 1) * k).toFixed(3));
-    if (!this.drop.space) this.ink.style.clipPath = `path("${boxPath(rect)}")`;      // the print shows under the drop only
     for (const t of this.items) {
       const hit = t.x < rect.x + rect.w && t.x + t.w > rect.x && t.y < rect.y + rect.h && t.y + t.h > rect.y;
       if (hit) cut(t.el, rect, t.x, t.y, t.w, t.h); else if (t.was) cut(t.el, null);
       t.was = hit;
     }
-    if (this.landing && !this.p?.on && this.drop.left <= this.landing) { this.landing = 0; this.drop.lift(false); }
+    if (this.landing && !this.p?.on && this.drop.left <= this.landing) { this.landing = 0; this.land(); }
   }
+  land() { this.drop.lift(false); this.heard(); }
+  /** It has reached another tab. If somebody has sent it there, and not the page itself, that can be heard. */
+  heard() { if (this.sent) { this.sent = false; play('drop', { loud: 0.3 }); } }
 
   /* ---- hands ---- */
 
@@ -230,7 +224,7 @@ export class Tabs {
       if (e.button || this.p || !this.items.length) return;
       const at = this.point(e), i = this.nearest(at);
       if (i < 0) return;
-      this.p = { id: e.pointerId, i, at, from: at, trail: [[performance.now(), at]] };
+      this.p = { id: e.pointerId, i, at, from: at, trail: [[performance.now(), at]] }; this.mine = e.isTrusted;
       this.grab();
     });
     on(window, 'pointermove', (e) => {
@@ -254,7 +248,7 @@ export class Tabs {
     });
     on(window, 'pointercancel', (e) => { const p = this.p; if (p && e.pointerId === p.id) { this.p = null; this.give?.to(false); if (p.on) this.go(this.on); } });
     // after a drag the browser still sends a click to whatever is under the finger
-    on(el, 'click', (e) => { if (!e.isTrusted) return; if (this.eat && performance.now() - this.eat < 80) { e.stopPropagation(); e.preventDefault(); } this.eat = 0; }, true);
+    on(el, 'click', (e) => { if (!e.isTrusted) return; if (this.eat && performance.now() - this.eat < 80) { e.stopPropagation(); e.preventDefault(); } else this.mine = true; this.eat = 0; }, true);
     on(el, 'click', (e) => {
       const i = this.items.findIndex((t) => t.el.contains(e.target));
       if (i >= 0) this.pick(i);
@@ -267,7 +261,7 @@ export class Tabs {
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], n = this.items.length;
       const at = this.items.findIndex((t) => t.el === document.activeElement);
       const to = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : step && at >= 0 ? (at + step + n) % n : -1;
-      if (to >= 0) { e.preventDefault(); this.items[to].el.focus(); this.items[to].el.click(); }
+      if (to >= 0) { e.preventDefault(); this.mine = e.isTrusted; this.items[to].el.focus(); this.items[to].el.click(); }
     });
     this.seen = new MutationObserver((list) => {
       if (list.every((m) => isOurs(m.target) || (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every((n) => n.localName === 'lg-layer')))) return;
@@ -283,6 +277,7 @@ export class Tabs {
 
   pick(i) {
     const was = this.on;
+    this.sent = i !== was && !!this.mine; this.mine = false;
     this.go(i);
     requestAnimationFrame(() => { if (this.items[i] && this.marked() !== i) this.mark(i); });
     if (i !== was) this.el.dispatchEvent(new CustomEvent('glass:change', { bubbles: true, detail: { index: i, item: this.items[i].el } }));
@@ -322,7 +317,7 @@ export class Tabs {
     this.dead = true; this.off.forEach((f) => f()); this.seen.disconnect(); this.size.disconnect(); this.offTheme();
     clearTimeout(this.later); clearTimeout(this.early); clearTimeout(this.lost);
     this.items.forEach((t) => { cut(t.el, null); if (!t.el.getAttribute('style')) t.el.removeAttribute('style'); delete t.el.dataset.lgItem; delete t.el.dataset.lgOn; });
-    this.give?.destroy(); this.drop.destroy(); this.ink?.remove(); this.bar?.destroy();
+    this.give?.destroy(); this.drop.destroy(); this.bar?.destroy();
     this.el.classList.remove('lg-host', 'lg-tabs'); for (const k of ['lgLive', 'lgAccent']) delete this.el.dataset[k];
     this.restore();
   }

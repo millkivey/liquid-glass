@@ -41,8 +41,12 @@ function original(source) {
 }
 
 export class Mirror {
-  constructor(source, frame, look = '') {
-    this.source = source; this.frame = frame; this.look = look; this.over = new Map(); this.zoom = 1;
+  /**
+   * find() names the source anew. A page that fades one picture into another often puts a new element in the old one's place.
+   * `more`: what looks at the copy reaches this many px out of the frame. Only a film has to know that.
+   */
+  constructor(source, frame, look = '', find = null, more = 0) {
+    this.frame = frame; this.look = look; this.more = more; this.over = new Map(); this.zoom = 1;
     if (!wired) {
       wired = true;
       addEventListener('scroll', syncSoon, { capture: true, passive: true });
@@ -50,13 +54,24 @@ export class Mirror {
       addEventListener('pointermove', (e) => { if (e.buttons) syncSoon(); }, { capture: true, passive: true });
       for (const n of ['transitionrun', 'animationstart']) addEventListener(n, follow, { capture: true, passive: true });
     }
+    this.size = new ResizeObserver(() => this.sync());
+    this.nest = new MutationObserver(() => {
+      const s = find?.(); if (!s || s === this.source) return;
+      clearTimeout(this.later);                               // while the old one is still fading away, half way is the moment nobody notices
+      this.later = setTimeout(() => { if (live.has(this) && find() === s && s !== this.source) { this.leave(); this.join(s); } }, this.source.isConnected ? 240 : 0);
+    });
+    live.add(this); this.join(source);
+  }
+  join(source) {
+    this.source = source;
     const o = this.o = original(source);
     if (!o.users.size) o.watch.observe(source, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'src', 'style', 'hidden'] });
-    o.users.add(this); live.add(this);
-    this.size = new ResizeObserver(() => this.sync()); this.size.observe(source);
+    o.users.add(this); this.size.observe(source); if (source.parentNode) this.nest.observe(source.parentNode, { childList: true });
     this.copy();
   }
+  leave() { this.o.users.delete(this); if (!this.o.users.size) this.o.watch.disconnect(); this.size.disconnect(); this.nest.disconnect(); }
   copy() {
+    if (this.el && !this.source.isConnected) return;          // taken off the page it has no look of its own any more
     const film = this.source.tagName === 'VIDEO', page = film ? null : (this.o.copy ||= pageOf(this.source)), next = film ? make('lg-film', null, 'canvas') : page.copy.cloneNode(true);
     this.films?.forEach((f) => f.end());
     this.film = film;
@@ -76,6 +91,7 @@ export class Mirror {
   /** Nobody sees it: melted away, or off the screen. */
   get hidden() { const f = this.frame.getBoundingClientRect(); return !f.width || f.bottom < -60 || f.top > innerHeight + 60 || !!this.frame.closest('[data-lg-away]'); }
   place() {
+    if (!this.source.isConnected) return;                     // another one is about to take its place
     const s = this.source.getBoundingClientRect(), f = this.frame.getBoundingClientRect();
     const k = f.width / (this.frame.offsetWidth || f.width || 1) || 1, z = this.zoom;     // the frame may be scaled, and the copy with it: undo that
     const from = (a, size) => (size / 2 + (a - size / 2) * z) / k;                        // zoom: larger, around the middle of the frame
@@ -84,11 +100,10 @@ export class Mirror {
     const own = getComputedStyle(this.source).filter, look = `${own === 'none' ? '' : own} ${this.look}`.trim(); if (look !== this.seen) this.el.style.filter = this.seen = look;
     if (this.film) {                                          // only the part under the glass is drawn
       if (this.hidden) return;
-      const c = this.el, d = Math.min(2, window.devicePixelRatio || 1), W = Math.round(this.frame.offsetWidth * d), H = Math.round(this.frame.offsetHeight * d);
-      for (const p of ['left', 'top']) c.style.setProperty(p, '0', 'important');
-      c.style.setProperty('width', '100%', 'important'); c.style.setProperty('height', '100%', 'important');
+      const c = this.el, m = this.more, d = Math.min(2, window.devicePixelRatio || 1), w = this.frame.offsetWidth + m * 2, h = this.frame.offsetHeight + m * 2, W = Math.round(w * d), H = Math.round(h * d);
+      for (const [p, v] of [['left', -m], ['top', -m], ['width', w], ['height', h]]) c.style.setProperty(p, v + 'px', 'important');
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-      return shoot(this.source, c.getContext('2d'), put.left * d, put.top * d, put.width * d, put.height * d);
+      return shoot(this.source, c.getContext('2d'), (put.left + m) * d, (put.top + m) * d, put.width * d, put.height * d);
     }
     if (!picture) { this.el.style.transformOrigin = '0 0'; this.el.style.scale = Math.abs(k - 1) < 1e-4 ? '' : 1 / k; }
     for (const p in put) this.el.style.setProperty(p, put[p].toFixed(2) + 'px', 'important');      // not a transform: see Drop.fit()
@@ -106,7 +121,6 @@ export class Mirror {
   }
   forget(it) { this.over.get(it)?.remove(); this.over.delete(it); }
   destroy() {
-    this.over.forEach((c) => c.remove()); this.films.forEach((f) => f.end()); live.delete(this); this.o.users.delete(this); if (!this.o.users.size) this.o.watch.disconnect();
-    this.size.disconnect(); this.el.remove();
+    this.over.forEach((c) => c.remove()); this.films.forEach((f) => f.end()); live.delete(this); clearTimeout(this.later); this.leave(); this.el.remove();
   }
 }
