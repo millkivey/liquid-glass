@@ -18,8 +18,8 @@ addEventListener('scroll', () => requestAnimationFrame(spy), { passive: true });
 
 /* ---- things that can be picked up ---- */
 loose($('#lens'), $('.hero')); loose($('#slab'), $('#bench'));
+addEventListener('load', () => { if (glass.get($('#lens'))?.way === 'live') $('#lens').style.zIndex = 1; });      // glass over glass; a copy of the wallpaper would hide what is written there
 if (config.engine === 'live') {
-  $('#lens').style.zIndex = 1;                                    // glass over glass; a copy of the wallpaper would hide what is written there
   // Chromium hands a bare film to a layer of the screen itself, only to take it back when glass comes over it. Each change is a stumble.
   $$('video.wall').forEach((v) => { v.style.filter = 'brightness(1)'; });
 }
@@ -60,29 +60,34 @@ Promise.race([Promise.all([document.fonts.ready, $('#heroWall').decode().catch((
 // Unpacking such a photo takes as long as ten pictures of an animation, so nothing is shown before it is ready, and that
 // begins while the button is still being pressed. Every photo is an element of its own and stays one: with a new address
 // in the same <img>, or with a copy of the old one, the browser would have to unpack it all over again.
-let wall = $('#heroWall'), wanted = wall, covered;
-const papers = new Map([[hero.dataset.wall, wall]]), walls = $('.walls');
-function photo(name) {
-  let img = papers.get(name);
-  if (!img) { papers.set(name, img = new Image()); img.alt = ''; img.fetchPriority = 'low'; img.sizes = wall.sizes; img.srcset = `img/${name}-1280.webp 1280w, img/${name}.webp 2560w`; img.src = `img/${name}.webp`; }
-  return img;
+function album(stage, pane) {
+  let wall = $('.wall', stage), wanted = wall, covered; const all = new Map([[stage.dataset.wall, wall]]);
+  const photo = (name) => {
+    let img = all.get(name);
+    if (!img) { all.set(name, img = new Image()); img.alt = ''; img.fetchPriority = 'low'; img.sizes = wall.sizes; img.srcset = `img/${name}-1280.webp 1280w, img/${name}.webp 2560w`; img.src = `img/${name}.webp`; }
+    return img;
+  };
+  // The browser keeps what it has unpacked for a quarter of a second only.
+  const unpack = (img) => (img.ready ||= (glass.get(pane)?.ahead?.(img) || img.decode().catch(() => {})).then(() => { setTimeout(() => { img.ready = null; }, 200); }));
+  return {
+    photo, unpack, get wall() { return wall; },
+    async show(name) {
+      const img = wanted = photo(name);
+      if (img !== wall && img.isConnected) await covered;                        // it is still lying at the bottom, under the one that has just come
+      if (wanted === img) await unpack(img);
+      if (wanted !== img || wall === img) return;
+      const under = $$(':scope > :is(.wall,.was)', stage);                     // not the copies that lie in the glass in Safari and Firefox
+      wall.className = 'was'; img.className = 'wall'; wall = img; stage.dataset.wall = name;
+      under.at(-1).after(img);
+      covered = img.animate({ opacity: [0, 1] }, { duration: 500, easing: 'ease' }).finished.then(() => under.forEach((e) => e.remove()));
+    },
+  };
 }
-// The browser keeps what it has unpacked for a quarter of a second only.
-const unpack = (img) => (img.ready ||= glass.get(word).ahead(img).then(() => { setTimeout(() => { img.ready = null; }, 200); }));
-async function paper(name) {
-  const img = wanted = photo(name);
-  if (img !== wall && img.isConnected) await covered;                            // it is still lying at the bottom, under the one that has just come
-  if (wanted === img) await unpack(img);
-  if (wanted !== img || wall === img) return;
-  const under = $$(':scope > :is(.wall,.was)', hero);                       // not the copies that lie in the glass in Safari and Firefox
-  wall.className = 'was'; img.className = 'wall'; wall = img; hero.dataset.wall = name;
-  under.at(-1).after(img);
-  covered = img.animate({ opacity: [0, 1] }, { duration: 500, easing: 'ease' }).finished.then(() => under.forEach((e) => e.remove()));
-}
-const near = (e) => { const b = e.target.closest('button'); return b && photo(b.dataset.wall); };
+const papers = album(hero, word), walls = $('.walls');
+const near = (e) => { const b = e.target.closest('button'); return b && papers.photo(b.dataset.wall); };
 walls.addEventListener('pointerover', near);                                     // it may have to be fetched first
-walls.addEventListener('pointerdown', (e) => { const img = near(e); if (img && img !== wall) unpack(img); });
-walls.addEventListener('glass:change', (e) => paper(e.detail.item.dataset.wall));
+walls.addEventListener('pointerdown', (e) => { const img = near(e); if (img && img !== papers.wall) papers.unpack(img); });
+walls.addEventListener('glass:change', (e) => papers.show(e.detail.item.dataset.wall));
 
 /* ---- the pond: the drop is carried along the bar ---- */
 document.addEventListener('click', (e) => { if (e.target.closest?.('.bar a')) e.preventDefault(); });
@@ -93,6 +98,33 @@ soon(() => scene($('.pond'), ['.bar'], async (hand) => {
   await hand.wait(1000);
   if (!tabs[0].matches('.active')) { await hand.tap(tabs[0]); await hand.wait(1100); }
   for (;;) { await carry(0, 3, 1); await hand.wait(3600); await carry(1, 3, 2); await hand.wait(3000); await hand.tap(tabs[0]); await hand.wait(3600); }
+}));
+
+/* ---- a button that turns into a menu ---- */
+const app = $('#app'), dots = $('#dots'), loupe = $('#loupe'), does = (name) => $(`[data-do=${name}]`, dots), tick = (name, on) => does(name).setAttribute('aria-checked', on);
+const views = album(app, loupe), order = ['parasols', 'tiles', 'pool', 'houses'], slowly = $('#slow');
+const following = () => order[(order.indexOf(app.dataset.wall) + 1) % order.length];
+const pace = (on) => { config.speed = on ? 0.16 : 1; if (slowly.checked !== on) slowly.checked = on; tick('slow', on); };
+dots.addEventListener('glass:open', () => views.photo(following()));            // it may have to be fetched first
+dots.addEventListener('click', (e) => {
+  const what = e.target.closest('[data-do]')?.dataset.do;
+  if (what === 'photo') views.show(following());
+  else if (what === 'slow') pace(config.speed === 1);
+  else if (what === 'dark') { const on = app.classList.toggle('dark'); tick('dark', on); [dots, loupe].forEach((el) => glass.get(el).refresh()); }
+});
+soon(() => scene(app, ['.more', '.bar'], async (hand) => {
+  const key = dots.firstElementChild, tabs = $$('a', loupe);
+  // Pressed, and without letting go on to an item
+  const choose = async (name, late) => { hand.down(key); await hand.wait(late); await hand.to(does(name), 560); await hand.wait(240); hand.up(); };
+  const carry = async (from, to) => { hand.down(tabs[from]); await hand.wait(260); await hand.to(tabs[to], 1150); await hand.wait(140); hand.up(); };
+  await hand.wait(900);
+  for (;;) {
+    await choose('dark', 620); await hand.wait(2000);
+    await carry(tabs.findIndex((a) => a.matches('.active')), 2); await hand.wait(1800);
+    await choose('photo', 620); await hand.wait(2600);
+    await choose('dark', 620); await hand.wait(2000);
+    await carry(2, 0); await hand.wait(2600);
+  }
 }));
 
 /* ---- one attribute: it is typed, and the bar is glass ---- */
@@ -134,7 +166,7 @@ night.addEventListener('change', () => {
 });
 $('#frost').addEventListener('change', (e) => { room.style.setProperty('--glass-blur', e.target.checked ? 9 : ''); panes().forEach((g) => g.refresh()); });
 lamp.addEventListener('input', () => { day.style.filter = dusk.style.filter = `brightness(${(+lamp.value).toFixed(3)})`; });
-$('#slow').addEventListener('change', (e) => { config.speed = e.target.checked ? 0.16 : 1; });
+slowly.addEventListener('change', () => pace(slowly.checked));
 soon(() => scene(room, ['.seg', '.card'], async (hand) => {
   if (toured) return; toured = true;
   await hand.wait(1100); await hand.tap($$('.seg button', room)[2]);
@@ -152,8 +184,8 @@ soon(() => setTimeout(() => quiet(ready), 3200));
 const line = navigator.connection;
 if (!line?.saveData) soon(() => setTimeout(() => quiet(() => {
   $$('img[loading=lazy]').forEach((i) => { i.loading = 'eager'; });
-  if (!/[23]g/.test(line?.effectiveType)) $$('[data-wall]', walls).forEach((b) => photo(b.dataset.wall));
-  wall.animate({ opacity: [1, 0.99, 1] }, 90);                                   // nobody sees it, but after that the graphics card knows how to fade a picture
+  if (!/[23]g/.test(line?.effectiveType)) $$('[data-wall]', walls).forEach((b) => papers.photo(b.dataset.wall));
+  papers.wall.animate({ opacity: [1, 0.99, 1] }, 90);                                   // nobody sees it, but after that the graphics card knows how to fade a picture
 }), 2400));
 watch($('#end'), (here) => { if (here) gather(last); else last.style.opacity = 0; }, 0.45);
 

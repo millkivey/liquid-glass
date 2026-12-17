@@ -12,6 +12,10 @@ const NEAR = 6, DEEP = 16;                         // px from the rim: so far it
 const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const ROUND = [5.8, 4.9, 4.2, 3.7, 3.3, 2.9, 2.4, 1.9, 1.1];      // px: the soft light in the edge of white glass, one stroke inside the other
 
+// A page has rules for its own pictures, and these must not get any of that: what is said here is said in `style`.
+export function sheet(parent) { const el = node('svg', { 'aria-hidden': 'true' }, parent); el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;max-width:none;margin:0;padding:0;overflow:visible;display:block;transform:none;transition:none;animation:none'; return el; }
+export function line(parent, style) { const el = node('path', {}, parent); el.style.cssText = 'fill:none;stroke:none;stroke-linejoin:round;stroke-dasharray:none;transition:none;animation:none;' + style; return el; }
+
 /**
  * A lens says where it looks at every place. Here it is needed the other way round: what lies d px from the rim, how many
  * px further in is it seen? Four answers for every px; in between lies what is in between.
@@ -26,12 +30,9 @@ export class Edge {
   /** veil: a layer of the bar that is cut to the outline of the drop. */
   constructor(veil) {
     this.skin = make('lg-skin', veil); this.wash = make('lg-wash', this.skin); this.id = nextId();
-    this.soft = this.sheet(this.skin); this.lines = this.sheet(veil);
+    this.soft = sheet(this.skin); this.lines = sheet(veil);
     this.X = []; this.Y = []; this.N = []; this.M = [];
   }
-  // A page has rules for its own pictures, and these must not get any of that: what is said here is said in `style`.
-  sheet(parent) { const el = node('svg', { 'aria-hidden': 'true' }, parent); el.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;max-width:none;margin:0;padding:0;overflow:visible;display:block;transform:none;transition:none;animation:none'; return el; }
-  line(parent, style) { const el = node('path', {}, parent); el.style.cssText = 'fill:none;stroke:none;stroke-linejoin:round;stroke-dasharray:none;transition:none;animation:none;' + style; return el; }
 
   /** Takes its look from the pane: the same colour, the same light. */
   fit({ o, b, tint }) {
@@ -47,12 +48,12 @@ export class Edge {
     let all = 0; this.strokes = [];
     if (glow) for (const e of ROUND) {
       const want = glow * Math.exp(-((Math.max(0, e - 1.1) / 2.8) ** 2)), a = 1 - (1 - want) / (1 - all); all = want;
-      this.strokes.push(this.line(this.soft, `${light}stroke-opacity:${a.toFixed(3)};stroke-width:${(e * 2 * S).toFixed(2)}px`));
+      this.strokes.push(line(this.soft, `${light}stroke-opacity:${a.toFixed(3)};stroke-width:${(e * 2 * S).toFixed(2)}px`));
     }
-    this.hair = this.line(this.lines, `stroke:#000;stroke-opacity:${o.shade};stroke-width:${(1.1 * S).toFixed(2)}px`);
+    this.hair = line(this.lines, `stroke:#000;stroke-opacity:${o.shade};stroke-width:${(1.1 * S).toFixed(2)}px`);
     const a = glow ? 0.55 : 0.4;
-    this.hues = ['255,84,70', '96,226,255', '84,120,255', '255,208,72'].map((c) => this.line(this.lines, `fill:rgb(${c});fill-opacity:${a}`));
-    this.thin = shine ? this.line(this.lines, `${light}stroke-opacity:${Math.min(1, shine * 1.6).toFixed(3)};stroke-width:${(1.15 * o.rim * S).toFixed(2)}px`) : null; this.at = 0.75 * o.rim * S;
+    this.hues = ['255,84,70', '96,226,255', '84,120,255', '255,208,72'].map((c) => line(this.lines, `fill:rgb(${c});fill-opacity:${a}`));
+    this.thin = shine ? line(this.lines, `${light}stroke-opacity:${Math.min(1, shine * 1.6).toFixed(3)};stroke-width:${(1.15 * o.rim * S).toFixed(2)}px`) : null; this.at = 0.75 * o.rim * S;
   }
 
   /** The outline of the bar as points, with the way in at each of them. Far from the drop only as many as will do. */

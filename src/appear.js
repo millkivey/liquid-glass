@@ -4,7 +4,7 @@
 import { Spring, animate, stop, calm } from './spring.js';
 import { Lens } from './lens.js';
 import { boxBend } from './paint.js';
-import { config, rectIn, rgba, visible } from './base.js';
+import { rectIn, rgba, visible } from './base.js';
 
 const part = (v) => Math.max(0, Math.min(1, v));
 const LARGER = 0.16, NEAR = 1.75;
@@ -32,7 +32,7 @@ export class Appear {
    */
   grind() {
     const { el } = this.pane, kids = [...el.children].filter((e) => e.localName !== 'lg-layer' && getComputedStyle(e).position !== 'absolute'), one = this.one = kids.length === 1 && !kids[0].querySelector('input') && kids[0];
-    if (config.engine !== 'live') return;
+    if (this.pane.way !== 'live') return;
     const b = one && this.pane.box(), at = one && rectIn(el, one), key = one && [b.w, b.h, at.x, at.y, at.w, at.h].map(Math.round).join();
     if (!one || b.w < 4) { this.lens?.destroy(); this.lens = this.key = null; return; }
     if (this.key !== key) {
@@ -65,7 +65,7 @@ export class Appear {
     const clear = part(i * 1.3 - 0.06), blur = visible(this.to ? soft * (1 - i) ** 1.6 : soft * 0.9 * (1 - i)).toFixed(2);
     if (lens) { lens.strength(away); lens.melt(blur); }
     s.setProperty('--lg-ink-o', clear.toFixed(3));
-    s.setProperty('--lg-ink-f', lens ? lens.url : +blur || config.engine === 'live' ? `blur(${blur}px)` : 'none');
+    s.setProperty('--lg-ink-f', lens ? lens.url : +blur || pane.way === 'live' ? `blur(${blur}px)` : 'none');
     s.setProperty('--lg-ink-s', lens ? 1 : (one ? 1 / (1 - (1 - 1 / NEAR) * away) : 1 + 0.1 * away).toFixed(4));
     if (this.text) { const [r, g, b, a] = this.text; s.setProperty('--lg-ink-c', `rgba(${r},${g},${b},${(a * clear).toFixed(3)})`); }
   }

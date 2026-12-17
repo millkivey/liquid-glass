@@ -3,7 +3,6 @@
 // it is drawn out towards the rim and folds back there, and its colours part.
 import { boxBend, spanOf } from './paint.js';
 import { node, nextId, pictures, shelf } from './lens.js';
-import { config } from './base.js';
 
 /** The print has this much room around the bar, px, because the drop is larger than the bar. The same as in style.js. */
 export const SPILL = 60;
@@ -28,8 +27,8 @@ export class Print {
    * sits on a window as large as the drop, which moves, and the print is kept in its place behind that. That window is
    * laid out smaller, `size` times, and drawn larger again: so it has fewer pixels.
    */
-  constructor({ W, H, R, z = 1 }, scale, night) {
-    const dpr = window.devicePixelRatio || 1; this.window = config.engine === 'copy';
+  constructor({ W, H, R, z = 1 }, scale, night, asWindow) {
+    const dpr = window.devicePixelRatio || 1; this.window = asWindow;
     const k = this.small = this.window ? Math.min(1, FINE / dpr / z) : 1; W *= k; H *= k; R *= k; scale *= k;
     const inset = INSET * scale, size = this.size = { W: W - inset * 2, H: H - inset * 2, inset }, o = glass(scale, Math.min(size.W, size.H) / 2);
     const id = nextId(), kids = document.createDocumentFragment(), set = (tag, a) => node(tag, a, kids), matrix = (from, values, result) => set('feColorMatrix', { in: from, values, result });

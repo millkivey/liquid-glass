@@ -3,7 +3,7 @@
 // glass looks in every place, and which colour lies there.
 import { Shader, HEAD, LENS, QUAD, grid, px } from './shader.js';
 import { atRest } from './rest.js';
-import { make, rgba } from './base.js';
+import { make, pocket, rgba } from './base.js';
 
 const KNOB = [QUAD, `${HEAD}${LENS}uniform Glass g;
 uniform vec4 view,bar,base,on; // the canvas, and how fine it is; the track: its middle and half its size; its two colours
@@ -17,7 +17,7 @@ void main(){
   o=c/8.;
 }`];
 
-const MOST = 3;            // so many knobs can be in the hand, or on their way home, at the same time
+const MOST = pocket ? 1 : 3;      // so many knobs can be in the hand, or on their way home, at the same time
 const idle = [];
 let able = typeof WebGL2RenderingContext !== 'undefined', made = 0;
 

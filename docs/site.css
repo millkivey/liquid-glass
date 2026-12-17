@@ -17,6 +17,7 @@ code,pre{font-family:var(--mono);font-variant-ligatures:none}
 /* the bar at the top */
 .top{position:fixed;z-index:10;left:0;right:0;top:max(14px,env(safe-area-inset-top));display:flex;justify-content:center;gap:10px;padding:0 14px;pointer-events:none}
 .menu{pointer-events:auto;display:flex;align-items:center;padding:4px;border-radius:30px;--glass-tint:rgba(246,246,248,.7);--glass-blur:6;--glass-accent:var(--blue)}
+.bends .menu{--glass-tint:rgba(250,250,252,.44);--glass-contrast:.56;--glass-bright:1.27;--glass-saturate:1.8;--glass-blur:.4;--glass-bezel:24;--glass-depth:24;--glass-gap:0;--glass-profile:dome;--glass-glow:0;--glass-shine:.5;--glass-accent:#0f5bd3}
 .menu a,.menu button{display:flex;align-items:center;justify-content:center;height:42px;padding:0 18px;border:0;border-radius:26px;background:none;color:#111317;font-size:15px;font-weight:600;white-space:nowrap;cursor:pointer}
 .side a,.side button{padding:0 13px}
 .side .icon{padding:0 10px}
@@ -31,7 +32,7 @@ h1,.word{position:relative;margin:0;font-weight:760;line-height:1;letter-spacing
 h1{--word:min(14.6vw,30vh,300px);padding-top:max(96px,12.5vh);font-size:var(--word)}
 .for{position:relative;margin:calc(var(--word,min(14.6vw,30vh,300px))*.13) 0 0;font-size:clamp(26px,3.1vw,56px);line-height:1.15;font-weight:680;letter-spacing:-.042em;color:var(--ink);transition:color .5s}
 .hero:is([data-wall=lagoon],[data-wall=koi],[data-wall=houses],[data-wall=ridges]) .for{color:#fff;text-shadow:0 0 26px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.3)}
-.lens{position:absolute;left:calc(50% + min(26vw,390px));top:65%;width:min(23vh,200px);aspect-ratio:1;border-radius:50%;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;--glass-profile:drop;--glass-bezel:90;--glass-depth:60;--glass-gap:10;--glass-saturate:1.08;--glass-rainbow:1.2;--glass-zoom:1.3;--glass-blur:0;--glass-shine:.7;--glass-side:.2;--glass-shade:.35;--glass-tint:transparent;box-shadow:0 14px 40px rgba(0,0,0,.2),0 2px 8px rgba(0,0,0,.12)}
+.lens{position:absolute;left:calc(50% + min(26vw,390px));top:65%;width:min(23vh,200px);aspect-ratio:1;border-radius:50%;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;--glass-profile:drop;--glass-bezel:90;--glass-depth:60;--glass-gap:10;--glass-saturate:1.08;--glass-rainbow:1.2;--glass-zoom:1.3;--glass-blur:0;--glass-shine:.7;--glass-side:.2;--glass-shade:.35;--glass-tint:transparent;--glass-sway:1;box-shadow:0 14px 40px rgba(0,0,0,.2),0 2px 8px rgba(0,0,0,.12)}
 .lens:active{cursor:grabbing}
 .go{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:clamp(22px,3vh,34px)}
 .button,.copy{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:50px;padding:0 26px;border:0;border-radius:25px;background:var(--blue);color:#fff;font-size:17px;font-weight:620;letter-spacing:-.015em;white-space:nowrap;cursor:pointer}
@@ -70,6 +71,17 @@ video.wall::-webkit-media-controls-start-playback-button{display:none!important;
 .pond,.plainstage{--glass-drop-frost:0;--glass-drop-veil:.85}
 .pond .bar{margin-top:-3%}
 
+/* a button that turns into a menu, and a bar with a loupe in it */
+.app{aspect-ratio:16/9;display:flex;align-items:flex-end;justify-content:center;padding-bottom:26px;background:#c9b6dc;--glass-scale:1.42}
+.more{--k:var(--glass-scale,1);position:absolute;right:26px;top:26px;background:#fff;color:#111317}
+.more>button{width:100%;height:100%;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.more>button svg{width:calc(22px*var(--k));height:calc(22px*var(--k))}
+.more>div{font-weight:500;letter-spacing:-.01em}
+.tick{margin-left:auto;stroke-width:2.2}[aria-checked=false] .tick{opacity:0}
+.app .bar{background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.1);--glass-drop-kind:loupe}
+.app.dark .more{background:#1c1c20;color:#fff}
+.app.dark .bar{color:#fff;--glass-tint:rgba(24,24,28,.46);--glass-saturate:1;--glass-bright:.9;--glass-accent:#6ab2f0}
+
 .plainstage{height:clamp(300px,36vw,430px);display:grid;place-items:center;--glass-scale:1.42}
 .plainstage .bar{box-shadow:0 8px 28px rgba(0,0,0,.12)}
 .plainstage .bar:not(.lg-host) a.active{background:rgba(0,0,0,.07)}
@@ -83,6 +95,7 @@ video.wall::-webkit-media-controls-start-playback-button{display:none!important;
 
 /* a film, and clear glass over it */
 .film{aspect-ratio:16/9;background:#0c1a18;color:#f2f2f2;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;--glass-accent:#f2f2f2;--glass-bright:1.42}
+.film.ready{background:var(--pale)}      /* otherwise it looks out as a dark line where the film ends between two pixels */
 .film video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(1);transition:filter .22s}
 .film.on video{filter:brightness(.64)}
 .film:not(.ready) :is(.pill,.keys){visibility:hidden}      /* until the glass is there the browser shows its own player */
@@ -131,7 +144,7 @@ video.wall::-webkit-media-controls-start-playback-button{display:none!important;
 
 .tune{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:44px;align-items:stretch}
 #bench{min-height:560px}
-.slab{position:absolute;left:50%;top:50%;width:min(380px,74%);height:236px;margin:-118px 0 0 max(-190px,-37%);border-radius:76px;cursor:grab;touch-action:none;box-shadow:0 22px 50px rgba(0,0,0,.26),0 2px 8px rgba(0,0,0,.14);--glass-tint:transparent;--glass-blur:0}
+.slab{position:absolute;left:50%;top:50%;width:min(380px,74%);height:236px;margin:-118px 0 0 max(-190px,-37%);border-radius:76px;cursor:grab;touch-action:none;box-shadow:0 22px 50px rgba(0,0,0,.26),0 2px 8px rgba(0,0,0,.14);--glass-tint:transparent;--glass-blur:0;--glass-sway:1}
 .slab:active{cursor:grabbing}
 .knobs{display:flex;flex-direction:column;justify-content:space-between;gap:12px}
 .knob{display:grid;grid-template-columns:1fr auto;align-items:baseline;row-gap:6px;font-size:16px;font-weight:520}
@@ -165,10 +178,11 @@ video.wall::-webkit-media-controls-start-playback-button{display:none!important;
 footer{max-width:1120px;width:calc(100% - 48px);margin:clamp(56px,7vw,84px) auto 0;padding:30px 0 60px;font-size:14.5px;line-height:1.5;color:var(--soft);border-top:1px solid var(--faint)}
 footer p{max-width:760px;margin:0 0 10px}
 footer a,footer button{margin-right:22px;padding:0;border:0;background:none;color:var(--ink);font-weight:540;cursor:pointer}
+footer span a{margin-right:0;font-weight:inherit;color:inherit;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
 
-@media (max-width:1180px){.pond{--glass-scale:1.5}.plainstage{--glass-scale:1.3}.room{--glass-scale:1.06}}
+@media (max-width:1180px){.pond{--glass-scale:1.5}.plainstage,.app{--glass-scale:1.3}.room{--glass-scale:1.06}}
 @media (max-width:980px){
-  .pond{--glass-scale:1.24}.plainstage{--glass-scale:1.16}
+  .pond{--glass-scale:1.24}.plainstage,.app{--glass-scale:1.16}
   .room{--glass-scale:1;justify-content:center}
   .tune{grid-template-columns:minmax(0,1fr);gap:30px}
   #bench{min-height:420px}
@@ -191,9 +205,9 @@ footer a,footer button{margin-right:22px;padding:0;border:0;background:none;colo
   .walls button{width:min(60px,(100vw - 124px)/6);padding:8px 0}.walls img{width:min(38px,100% - 3px);height:auto;aspect-ratio:1;margin:0 auto}
   .ear{display:grid;place-items:center}
   .block{padding-left:18px;padding-right:18px}
-  .pond,.plainstage{--glass-scale:1}
-  .pond,.end{aspect-ratio:4/5}.plainstage{height:min(86vw,340px)}
-  .bar a{width:min(84px,19.6vw);height:60px;font-size:12.5px}
+  .pond,.plainstage,.app{--glass-scale:1}
+  .pond,.end,.app{aspect-ratio:4/5}.app{padding-bottom:18px}.app .wall{object-position:96% 50%}.more{right:18px;top:18px}.plainstage{height:min(86vw,340px)}
+  .bar a{width:min(84px,19.6vw);height:60px;font-size:12.5px}.app .bar a{width:min(106px,26.5vw)}
   .room{aspect-ratio:auto;padding:min(30vw,120px) 16px 22px}#dusk{object-position:8% 50%}
   .word{padding-top:13%;font-size:25vw}.end .wall{object-position:14% 50%}
   .home{margin-top:18px}

@@ -11,7 +11,7 @@ import { profiles } from './optics.js';
 import { inPortions } from './portions.js';
 import { Voice } from './voice.js';
 import { config, make, rgba, sourceOf } from './base.js';
-import { Shader, HEAD, LENS, smaller } from './shader.js';
+import { Shader, HEAD, LENS, smaller, unpack } from './shader.js';
 import { bedAhead, above } from './bed.js';
 import { animate, stop, calm } from './spring.js';
 import { float, spill } from './mirror.js';
@@ -97,16 +97,6 @@ class Wet extends Shader {
     this.target = gl.createFramebuffer(); this.sized = '';
     this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); this.buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     [[4, 0], [4, 16], [1, 32]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 36, at); gl.vertexAttribDivisor(i, 1); });
-  }
-  /** The same for a large photo that is unpacked already. It goes over in strips: all at once would hold up two or three pictures of an animation. */
-  *strips(map, name, rows = 128) {
-    const { gl } = this, { width: w, height: h } = map, on = () => gl.activeTexture(gl.TEXTURE0 + this.tex[name].unit);
-    on(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    for (let y = 0; y < h; y += rows) {
-      yield; on();
-      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, Math.min(rows, h - y), gl.RGBA, gl.UNSIGNED_BYTE, map); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
-    }
-    yield; on(); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.generateMipmap(gl.TEXTURE_2D);
   }
   /** The picture in use becomes the previous one, the one that was taken in beside them is used, and the oldest is thrown away. */
   turn() {
@@ -257,7 +247,7 @@ export class Liquid extends Letters {
     it.done = new Promise((end) => {
       it.off = () => { it.halt?.(); end(false); };
       if (!this.beside(pic)) { pic.decode().catch(() => {}).then(() => end(false)); return; }
-      fetch(key, { mode: 'same-origin', cache: 'only-if-cached' }).then((r) => (r.ok ? r.blob() : null)).then((b) => b && createImageBitmap(b, { premultiplyAlpha: 'none' })).catch(() => null).then((map) => {
+      unpack(key).then((map) => {
         if (!map || this.coming !== it || this.dead) { map?.close(); end(false); return; }
         const { wet } = this; it.halt = inPortions((function* () { yield* wet.strips(map, 'C'); map.close(); end(true); })(), 3);
       });
@@ -317,7 +307,7 @@ export class Liquid extends Letters {
       const on = (x0, y0, x1, y1) => Math.max(0, Math.min(x + w, x1) - Math.max(x - w, x0)) * Math.max(0, Math.min(y + h, y1) - Math.max(y - h, y0)), much = on(i.x0, i.y0, i.x1, i.y1) * 1e3 + on(a.x, a.y, a.x + a.w, a.y + a.h);
       if (much > most && above(g.el, this.el)) { most = much; lid = { ...g, x, y, sx: g.sx / k, sy: g.sy / k, blur: g.blur / k }; }
     }
-    const key = lid && [lid.x, lid.y, lid.sx * lid.w, lid.sy * lid.h, lid.k * 50, lid.saturate * 50, lid.bright * 50, lid.blur * 5].map((v) => Math.round(v * 20)).join();
+    const key = lid && [lid.x, lid.y, lid.sx * lid.w, lid.sy * lid.h, lid.k * 50, lid.saturate * 50, lid.bright * 50, lid.blur * 5, ...(lid.sway || [])].map((v) => Math.round(v * 20)).join();
     if (key === this.lying) return;
     this.lying = key; this.lid = lid; if (!this.busy) this.draw();
   }

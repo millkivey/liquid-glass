@@ -41,11 +41,20 @@ export function slopeAt(d, { bezel, depth, profile }) {
  */
 export function bendAt(d, o) {
   if (d >= o.bezel) return 0;
+  if (o.profile in answers) return o.depth * answers[o.profile](Math.max(0, d) / o.bezel);
   const h = profiles[o.profile] || profiles.soft;
   const a = Math.atan(slopeAt(d, o));
   const b = Math.asin(Math.sin(a) / o.ior);
   return (h(Math.max(0, d) / o.bezel) * o.depth + o.gap) * Math.tan(a - b);
 }
+
+/** These are not surfaces but the answer itself: at the very rim the glass looks `depth` px further in, and from there on that dies away. */
+const answers = {
+  /** Along a quarter of a circle. This is how Kyant's AndroidLiquidGlass bends, see NOTICE. */
+  dome: (t) => 1 - Math.sqrt(1 - (1 - t) ** 2),
+  /** Along a parabola: less steep at the rim, so it can look far in and still show a clear picture. */
+  bowl: (t) => (1 - t) ** 2,
+};
 
 /**
  * `bendAt` sampled every half pixel, plus the biggest value: the map needs both.
@@ -54,14 +63,15 @@ export function bendAt(d, o) {
  * 256 steps for all of it, so what nobody sees there would take them from everything else.
  */
 export function bendTable(o) {
-  const n = Math.max(2, Math.ceil(o.bezel * 2) + 1);
+  const fine = o.profile === 'dome' ? 16 : 2;                  // a dome falls away steeply at the rim
+  const n = Math.max(2, Math.ceil(o.bezel * fine) + 1);
   const table = new Float32Array(n), most = o.most || Infinity;
   let max = 0, out = 0;
   for (let i = 0; i < n; i++) {
-    table[i] = Math.max(-most, Math.min(most, bendAt(i / 2, o)));
-    max = Math.max(max, Math.abs(table[i])); out = Math.max(out, -table[i] - i / 2);
+    table[i] = Math.max(-most, Math.min(most, bendAt(i / fine, o)));
+    max = Math.max(max, Math.abs(table[i])); out = Math.max(out, -table[i] - i / fine);
   }
-  return { table, max, out, at: (d) => lerpTable(table, d * 2) };
+  return { table, max, out, at: (d) => lerpTable(table, d * fine) };
 }
 
 function lerpTable(table, x) {

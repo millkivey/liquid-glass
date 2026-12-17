@@ -5,9 +5,11 @@ export function engineOf() {
   if (typeof navigator === 'undefined' || typeof CSS === 'undefined') return 'none';
   return /Chrom(e|ium)\//.test(navigator.userAgent) && CSS.supports('backdrop-filter', 'url(#a)') ? 'live' : 'copy';
 }
+/** A telephone or a tablet with Chromium. It can do the same as a computer, only not as often, see wayOf in bed.js. */
+export const pocket = engineOf() === 'live' && /Android/.test(navigator.userAgent);
 export const config = { engine: engineOf(), source: null, speed: 1 };      // and `sound`, see sound.js
 
-const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'scale', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'bright', 'round', 'grow', 'wide', 'rush', 'glint', 'speed', 'stretch', 'bar', 'smear', 'veil', 'frost'];
+const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'contrast', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'scale', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'bright', 'round', 'grow', 'wide', 'rush', 'glint', 'speed', 'stretch', 'bar', 'smear', 'veil', 'frost', 'sway'];
 
 /** Options can also be written in CSS: --glass-blur: 6; --glass-depth: 40; ... `--glass-drop-*` are the drop's own. */
 export function cssOptions(el, prefix = '--glass-') {
@@ -16,8 +18,7 @@ export function cssOptions(el, prefix = '--glass-') {
     const v = parseFloat(cs.getPropertyValue(prefix + k));
     if (!Number.isNaN(v)) out[k] = v;
   }
-  const p = cs.getPropertyValue(prefix + 'profile').trim();
-  if (p) out.profile = p;
+  for (const k of ['profile', 'kind']) { const v = cs.getPropertyValue(prefix + k).trim(); if (v) out[k] = v; }
   return out;
 }
 
@@ -47,7 +48,7 @@ export const isDark = (colour) => { const [r, g, b] = rgba(colour); return (0.3 
 export const visible = (blur) => (blur * (window.devicePixelRatio || 1) < 0.7 ? 0 : blur);
 
 export function filterCss(o, url) {
-  return `${o.blur > 0 ? `blur(${o.blur}px) ` : ''}${url ? url + ' ' : ''}saturate(${o.saturate})${(o.bright ?? 1) !== 1 ? ` brightness(${o.bright})` : ''}`;
+  return `${o.blur > 0 ? `blur(${o.blur}px) ` : ''}${url ? url + ' ' : ''}${(o.contrast ?? 1) !== 1 ? `contrast(${o.contrast}) ` : ''}saturate(${o.saturate})${(o.bright ?? 1) !== 1 ? ` brightness(${o.bright})` : ''}`;
 }
 
 export function setBackdrop(el, value) {

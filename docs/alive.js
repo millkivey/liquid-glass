@@ -74,7 +74,8 @@ export class Hand {
     this.run = 0; this.at = null; this.held = null;
     for (const n of ['pointerdown', 'keydown']) stage.addEventListener(n, (e) => { if (e.isTrusted) this.stop(); }, true);
   }
-  stop() { this.run++; this.up(); }
+  /** Somebody else takes over: whatever is being held is put down, and nothing is chosen by that. */
+  stop() { this.run++; this.up('pointercancel'); }
 
   /** A script made of wait, down, to, up, tap and slide. It ends where it is when stop() is called. */
   async play(script) {
@@ -93,7 +94,7 @@ export class Hand {
     };
     try { await script(hand); } catch (e) { if (e !== STOP) throw e; } finally { if (this.run === id) this.up(); }
   }
-  up() { const el = this.held; if (!el) return; this.held = null; this.fire('pointerup', el); }
+  up(how = 'pointerup') { const el = this.held; if (!el) return; this.held = null; this.fire(how, el); }
 
   /** [element, how far across, how far down]; without an element these are px in the window. */
   spot([el, x = 0.5, y = 0.5]) { if (!el) return { x, y }; const r = el.getBoundingClientRect(); return { x: r.left + r.width * x, y: r.top + r.height * y }; }

@@ -1,11 +1,12 @@
 // A bar of tabs, links, buttons or radio labels. The selected one lies under a drop of
 // glass: tap another and the drop flies there, or pick the drop up and drag it.
 import { Pane } from './pane.js';
-import { Drop, cut, dropDefaults } from './drop.js';
+import { Drop, cut } from './drop.js';
+import { Loupe } from './loupe.js';
 import { inkOf } from './copy.js';
 import { Spring, animate, stop, calm } from './spring.js';
 import { play } from './sound.js';
-import { config, cssOptions, make, rectIn, isOurs, isDark, sourceOf, radiusOf, onTheme, clean, keepStyle, nudge } from './base.js';
+import { config, cssOptions, filterCss, make, rectIn, isOurs, isDark, sourceOf, radiusOf, onTheme, clean, keepStyle, nudge } from './base.js';
 
 const ITEMS = '[data-glass-item],[role=tab],[role=radio],a,button,label';
 // the ways a page may say "this one is selected", most explicit first
@@ -14,6 +15,8 @@ const matches = (el, sel) => { try { return el.matches(sel); } catch { return fa
 const mid = (i) => ({ x: i.x + i.w / 2, y: i.y + i.h / 2 });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, f) => a + (b - a) * f;
+/** There are two kinds of drop: one of water, and a loupe. */
+const kindOf = (look) => (look.kind === 'loupe' ? Loupe : Drop);
 
 /** A held bar gives way a little: it swells at once, its glass gets denser, and when it is let go it springs back. */
 class Give {
@@ -27,9 +30,9 @@ class Give {
     const { up } = this, { el, bar } = this.tabs;
     if (up.to) up.step(dt, 45, 1); else up.step(dt, 14.4, 0.355);
     const done = up.still(0.002); if (done) up.jump(up.to);
-    for (const e of [bar.tint, this.tabs.drop.edge.wash]) e.style.setProperty('--lg-held', Math.max(0, up.x).toFixed(3));
+    const held = Math.max(0, up.x); this.tabs.drop.held = held; for (const e of [bar.tint, ...this.tabs.drop.washes]) e.style.setProperty('--lg-held', held.toFixed(3));
     // Not in Safari and Firefox: there everything on the bar would have to be copied again.
-    if (config.engine === 'live') {
+    if (this.tabs.way === 'live') {
       const k = 1 + (Math.min(10 * this.tabs.drop.o.scale, el.offsetWidth * 0.026) * up.x) / el.offsetWidth;
       (this.hand ||= nudge(el)).put(0, 0, k, k);
       if (done && !up.to) { this.hand.end(); this.hand = null; }
@@ -44,16 +47,22 @@ export class Tabs {
     const { drop, bar, ...rest } = options;
     this.el = el; this.on = -1; this.items = []; this.own = clean(drop);
     this.restore = keepStyle(el, ['touch-action', 'translate', 'scale', '--lg-idle', '--lg-accent', '--lg-pill']);
-    this.bar = bar === false ? null : new Pane(el, rest);
+    const look = this.dropLook(rest);
+    this.bar = bar === false ? null : new Pane(el, rest, kindOf(look).bar);
+    this.way = this.bar?.way ?? config.engine;
     if (!this.bar) el.classList.add('lg-host');
     el.classList.add('lg-tabs');
     this.give = this.bar ? new Give(this) : null;
-    this.drop = new Drop(el, this.dropLook(rest), (rect, k) => this.frame(rect, k));
-    if (this.bar) this.drop.lie(this.bar);
-    this.drop.rest.classList.add('lg-pill'); this.drop.ghost?.classList.add('lg-pill');
-    this.drop.onrest = () => { if (!this.p?.on && !this.drop.lifted) this.settle(); };
+    this.pour(look);
     this.wire();
     this.read(); this.go(this.marked(), true);
+  }
+
+  pour(look) {
+    const { el } = this, d = this.drop = new (kindOf(look))(el, look, (rect, k) => this.frame(rect, k), this.way);
+    if (this.bar) d.lie(this.bar);
+    d.rest.classList.add('lg-pill'); d.ghost?.classList.add('lg-pill');
+    d.onrest = () => { if (!this.p?.on && !d.lifted) this.settle(); };
   }
 
   /* ---- what is on the page ---- */
@@ -71,6 +80,8 @@ export class Tabs {
     this.axis = same('y') ? 'x' : same('x') ? 'y' : '';
     el.style.touchAction = this.axis === 'y' ? 'pan-x' : 'pan-y';
     this.sorted = this.axis ? [...this.items].sort((a, b) => a[this.axis] - b[this.axis]) : this.items;
+    const b = this.bar?.b, gap = (p, s, all) => (b ? Math.min(...this.items.map((t) => Math.min(t[p], all - t[p] - t[s]))) : 0);
+    this.drop.axis = this.axis; this.drop.inset = { x: gap('x', 'w', b?.w), y: gap('y', 'h', b?.h) };
     this.colours(); this.stale = true;
     clearTimeout(this.early); this.early = setTimeout(() => { if (!this.dead && this.stale !== 'all' && this.el.dataset.lgLive !== '') this.print(); }, 160);
     this.drop.warm(this.items.map((t) => ({ w: t.w, h: t.h, r: this.roundness(t) })));
@@ -90,7 +101,7 @@ export class Tabs {
     const own = cs.getPropertyValue('--glass-accent').trim(), s = this.el.style;
     s.setProperty('--lg-idle', idle); s.setProperty('--lg-accent', own || colour(on) || idle);
     this.el.toggleAttribute('data-lg-accent', !!own);
-    this.night = !isDark(idle); s.setProperty('--lg-pill', isDark(idle) ? 'rgba(0,0,0,.1)' : 'rgba(0,0,0,.28)');
+    this.night = !isDark(idle); s.setProperty('--lg-pill', (this.bar?.wear?.pills || this.drop.constructor.pills)[+this.night]);
   }
 
   marked() {
@@ -128,8 +139,8 @@ export class Tabs {
     if (this.ink && !this.stale) return;
     const d = this.el.dataset, coming = d.lgComing;
     this.stale = false;
-    delete d.lgComing; this.ink = inkOf(this.items); if (coming !== undefined) d.lgComing = coming;      // a bar that is just forming is printed as it is going to be
-    this.drop.print(this.ink, this.night); this.drop.printed(false);
+    delete d.lgComing; this.ink = inkOf(this.items); this.drop.print(this.ink, this.night, this.items); if (coming !== undefined) d.lgComing = coming;      // a bar that is just forming is printed as it is going to be
+    this.drop.printed(false);
   }
 
   /** From here until settle() the print is seen under the drop, and follows it. */
@@ -137,8 +148,7 @@ export class Tabs {
     if (this.el.dataset.lgLive === '') return;
     this.print();
     if (this.drop.space && !this.drop.deep) {
-      const { saturate, bright } = this.drop.glass;
-      this.drop.reflect(sourceOf(this.el, this.bar?.o.source), this.bar ? `saturate(${saturate}) brightness(${bright})` : '', this.bar?.o.source);
+      this.drop.reflect(sourceOf(this.el, this.bar?.o.source), this.bar ? filterCss({ ...this.drop.glass, blur: 0 }) : '', this.bar?.o.source);
       this.drop.space.append(this.drop.ghost);
     }
     this.drop.printed(true);
@@ -148,9 +158,9 @@ export class Tabs {
   settle() {
     if (this.el.dataset.lgLive !== '') return;
     this.items.forEach((t) => { cut(t.el, null); t.was = false; });
-    this.drop.printed(false);
     // one more frame under our colours: otherwise the page's own colour transition would replay
     this.el.dataset.lgLive = 'done';
+    this.drop.printed(false);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (this.el.dataset.lgLive !== 'done') return;
       delete this.el.dataset.lgLive;
@@ -302,7 +312,9 @@ export class Tabs {
   dropLook(bar = this.bar?.own) { return { scale: bar?.scale ?? cssOptions(this.el).scale ?? 1, ...cssOptions(this.el, '--glass-drop-'), ...this.own }; }
   look() {
     const o = this.dropLook(), key = JSON.stringify(o);
-    if (this.key !== undefined && this.key !== key) this.drop.set({ ...dropDefaults, ...o });
+    if (this.key !== undefined && this.key !== key) {
+      if (this.drop.constructor !== kindOf(o)) { this.drop.destroy(); if (this.bar) { this.bar.suit = kindOf(o).bar; this.bar.refresh(); } this.pour(o); this.ink = null; } else this.drop.set({ ...this.drop.constructor.defaults, ...o });
+    }
     this.key = key;
   }
 

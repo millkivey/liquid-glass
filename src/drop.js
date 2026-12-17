@@ -9,6 +9,7 @@ import { Glint } from './glint.js';
 import { Print, SPILL, INSET } from './print.js';
 import { Edge, pullOf } from './edge.js';
 import { Water } from './water.js';
+import { Sway, reachOf } from './sway.js';
 import { atRest } from './rest.js';
 import { config, filterCss, make, setBackdrop, setLight, sourceOf, visible } from './base.js';
 
@@ -28,15 +29,17 @@ export const dropDefaults = {
   wide: 1.33,       // and this many times more at its ends
   speed: 16.6,      // how quickly it flies to another place
   stretch: 1,       // how much it gives on the way: 0 for a stone, 1 for water
+  sway: 1,          // how much the page sways in it while it travels, and after that
   fine: 0, melt: 0, // px of map per px of glass, and the last blur in px of the screen: a rim that bends hard needs more of both
   scale: 1,         // makes everything above that is in px larger
 };
 
-const STEP = 10, ROOM = 80, BLEED = 4, CLEAR = 0.4;
+export const BLEED = 4;
+const STEP = 10, ROOM = 80, CLEAR = 0.4;
 const VIVID = 0.4;       // how much of its bar's brighter colours it takes over. With all of them the strip beside the bar would look painted
 const STRIP = 22;        // px: the rainbow stays near the rim, however wide that is
 const SPARE = 1.24;      // the copy must never be scaled up, so its lens is made this much larger than the drop at rest
-const dpr = () => Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+export const dpr = () => Math.min(3, Math.max(1, window.devicePixelRatio || 1));
 
 /**
  * When a graphics card meets an effect for the first time it has to build a program for it, and the window stands
@@ -46,13 +49,13 @@ const dpr = () => Math.min(3, Math.max(1, window.devicePixelRatio || 1));
  */
 const flown = new Set();
 export function rehearse(drop, ink, night) {
-  if (config.engine !== 'live' || calm()) return;
+  if (drop.way !== 'live' || calm()) return;
   const { o, host, pane } = drop, w = ink ? drop.w.to : 56, h = ink ? drop.h.to : 40, W = ink ? host.clientWidth : 200, H = ink ? host.clientHeight : 60;
   const kind = [o.rainbow > 0, o.glint > 0, o.blur > 0, !!ink, !!night, w * h > 9e3, pane && [pane.o.blur * o.frost > 0, pane.o.rainbow > 0, pane.o.zoom !== 1]].join();
   if (flown.has(kind)) return;
   flown.add(kind);
   atRest(() => {
-    const stage = make('lg-stage', document.documentElement), d = new Drop(stage, { ...o, scale: ink ? o.scale : 1 }), at = { x: ink ? drop.m.x.to - w / 2 : 24, y: ink ? drop.m.y.to - h / 2 : 10, w, h };
+    const stage = make('lg-stage', document.documentElement), d = new drop.constructor(stage, { ...o, scale: ink ? o.scale : 1 }), at = { x: ink ? drop.m.x.to - w / 2 : 24, y: ink ? drop.m.y.to - h / 2 : 10, w, h };
     stage.setAttribute('aria-hidden', 'true'); Object.assign(stage.style, { width: W + 'px', height: H + 'px' });
     const bar = pane && new pane.constructor(stage, { ...pane.o, radius: pane.b.r }); if (bar) d.lie(bar);
     if (ink) { const p = ink.cloneNode(true); p.style.display = ''; d.print(p, night); }
@@ -82,9 +85,11 @@ class Room {
 }
 
 export class Drop {
-  /** onframe(rect, lift) is called whenever the drop is drawn. rect: { x, y, w, h, rx, ry }, in host px. */
-  constructor(host, options, onframe) {
-    this.host = host; this.o = { ...dropDefaults, ...options }; this.onframe = onframe;
+  static defaults = dropDefaults;
+  static pills = ['rgba(0,0,0,.1)', 'rgba(0,0,0,.28)'];      // what it looks like lying down, on a light bar and on a dark one
+  /** onframe(rect, lift) is called whenever the drop is drawn. rect: { x, y, w, h, rx, ry }, in host px. `way`: how it is drawn, the same as its pane, see bed.js. */
+  constructor(host, options, onframe, way = config.engine) {
+    this.host = host; this.way = way; this.o = { ...this.constructor.defaults, ...options }; this.onframe = onframe;
     this.rest = make('lg-rest', host);                        // what it looks like lying down
     this.el = make('lg-drop', host);
     this.view = make('lg-view', this.el);
@@ -93,13 +98,13 @@ export class Drop {
     // lens nothing that lies beyond its own box, and at the rim it may look there.
     this.bent = make('lg-bent', this.view);
     [this.rest, this.el, this.top].forEach((e) => e.setAttribute('aria-hidden', 'true'));
-    if (config.engine === 'copy') {
+    if (way === 'copy') {
       this.room = new Room(this.bent); this.space = this.room.space;
       this.ghost = make('lg-ghost');                          // the resting look again, for copies that cover it
       this.fit();
     }
     this.shapes = new Map(); this.inks = []; this.rush = this.gleam = 0;
-    this.m = new Water(); this.w = new Spring(); this.h = new Spring(); this.up = new Spring();
+    this.m = new Water(); this.flow = new Sway(); this.w = new Spring(); this.h = new Spring(); this.up = new Spring();
     this.draw();
   }
 
@@ -109,7 +114,7 @@ export class Drop {
    * the drop bends the page itself, as frosted as the pane is. Above that comes the veil, the pane's colour with its
    * edge, see edge.js. Where the drop has a copy of the page, it simply covers the pane.
    */
-  lie(pane) { this.pane = pane; pane.drop = this; this.veil = make('lg-veil'); this.edge = new Edge(this.veil); this.arrange(); }
+  lie(pane) { this.pane = pane; pane.drop = this; pane.paint(); this.veil = make('lg-veil'); this.edge = new Edge(this.veil); this.arrange(); }
   /** Is its glass drawn by a shader, together with that of its pane, see bed.js, or by itself, see groove.js? */
   get drawn() { return !!this.lent || !!this.pane?.bed; }
   lend(on) {
@@ -118,19 +123,19 @@ export class Drop {
     this.forget(); this.draw();
   }
   /** Does it lie under its pane? In Chromium, and where the glass is drawn on the picture, see bed.js. */
-  get deep() { return config.engine === 'live' || !!this.pane?.bed; }
+  get deep() { return this.way === 'live' || !!this.pane?.bed; }
   /** The pane may go from one way to the other. */
   arrange() {
     if (!this.veil) return;
     const { deep } = this; this.el.style.zIndex = deep ? -2 : ''; if (deep) this.rest.before(this.veil); else this.el.after(this.veil);
-    if (config.engine === 'live') return;
+    if (this.way === 'live') return;
     this.bent.style.display = deep ? 'none' : ''; this.mirror?.destroy(); this.mirror = null; this.spot = null;
     this.forget(); this.draw();
   }
   /** What stays in it of the glass of its pane. */
   get glass() {
     const { o, pane } = this, p = pane?.o;
-    return { blur: visible(o.blur * o.scale + (p ? p.blur * o.frost : 0)), saturate: o.saturate * (1 + ((p?.saturate ?? 1) - 1) * VIVID), bright: p?.bright ?? 1 };
+    return { blur: visible(o.blur * o.scale + (p ? p.blur * o.frost : 0)), contrast: p?.contrast ?? 1, saturate: o.saturate * (1 + ((p?.saturate ?? 1) - 1) * VIVID), bright: p?.bright ?? 1 };
   }
 
   /** Lying down it looks like the rest of the pane. It has its own look before it has grown over the edge of it. */
@@ -142,7 +147,7 @@ export class Drop {
     if (!this.deep) return;
     const { lens, tint, light, halo, b: { w, h: H } } = pane;
     if (pane.bed) { if (this.spot) this.spot.there = h; } else lens?.hole(s.lens?.map, s.W, s.H, rect, h);
-    cut(tint, rect, 0, 0, w, H); cut(light, rect, -halo, -halo, w + halo * 2, H + halo * 2);
+    cut(tint, rect, 0, 0, w, H); cut(light, rect, -halo, -halo, w + halo * 2, H + halo * 2); if (pane.cast) cut(pane.cast, rect, 0, 0, w, H, 400);
   }
 
   /**
@@ -175,8 +180,8 @@ export class Drop {
   }
   /** The lens for what is printed. */
   paper(s) {
-    if (s.print || !this.inks.length || config.engine === 'none') return;
-    s.print = new Print(s, this.o.scale * s.z, this.night);
+    if (s.print || !this.inks.length || this.way === 'none') return;
+    s.print = new Print(s, this.o.scale * s.z, this.night, !!this.room);
   }
 
   fit() { this.room?.fit(this.host); this.desks?.forEach((d) => d.fit(this.host)); }
@@ -213,8 +218,9 @@ export class Drop {
     // the glints come with the movement, lifting off included, and stay a moment longer
     const go = o.glint ? 1 - Math.exp(-(m.v + Math.abs(up.v) * 24 * o.scale) / (170 * o.scale)) : 0;
     this.gleam += (go - this.gleam) * (1 - Math.exp(-dt * (go > this.gleam ? 20 : 5)));
-    const rest = m.still() && w.still() && h.still() && up.still(0.002) && ((this.rush < 0.02 && this.gleam < 0.01) || !up.to);
-    if (rest) { m.jump(m.x.to, m.y.to); for (const s of [w, h, up]) s.jump(s.to); this.rush = this.gleam = 0; }
+    const { flow } = this; if (o.sway > 0) flow.step(dt, m.v * m.wx, m.v * m.wy, Math.min(w.x, h.x), o.sway);
+    const rest = m.still() && w.still() && h.still() && up.still(0.002) && ((this.rush < 0.02 && this.gleam < 0.01 && flow.still()) || !up.to);
+    if (rest) { m.jump(m.x.to, m.y.to); for (const s of [w, h, up]) s.jump(s.to); this.rush = this.gleam = 0; flow.calm(); }
     this.busy = !rest;
     this.draw();
     if (rest && !up.still(0.002)) this.busy = true;           // while it was drawn it was told to lie down
@@ -223,7 +229,10 @@ export class Drop {
   }
 
   /** What it gains on each side when it is up, px. */
-  get gain() { const y = this.h.to * this.o.grow; return { x: y * this.o.wide, y }; }
+  get gain() { return this.gainOf(this.h.to); }
+  gainOf(h) { const y = h * this.o.grow; return { x: y * this.o.wide, y }; }
+  /** Layers that get brighter together with the bar when it is held. */
+  get washes() { return this.edge ? [this.edge.wash] : []; }
 
   /**
    * Makes the lens for a drop that is w x h when it is up, or takes it from the shelf.
@@ -231,17 +240,17 @@ export class Drop {
    * flat. Items of different widths get a lens for every STEP px between them.
    */
   shape(w, h, radius) {
-    const copy = config.engine === 'copy', z = copy ? SPARE : 1;
+    const copy = this.way === 'copy', z = copy ? SPARE : 1;
     const W = Math.ceil((w * z) / 2) * 2, H = Math.ceil((h * z) / 2) * 2, R = Math.min(radius * z, W / 2, H / 2), key = W + 'x' + H + 'x' + R.toFixed(1);
     let s = this.shapes.get(key);
     if (!s) {
       const a = this.o, q = a.scale * z, o = { ...a, bezel: Math.min(a.bezel * q, W / 2, H / 2), depth: a.depth * q, gap: a.gap * q }, strip = { bezel: Math.min(o.bezel, STRIP * q) };
-      const lens = config.engine === 'none' || this.drawn ? null : new Lens(), k = a.fine || Math.min(2, dpr()); let pad = BLEED, shaped = false;
+      const lens = this.way === 'none' || this.drawn ? null : new Lens(copy), k = a.fine || Math.min(2, dpr()); let pad = BLEED, shaped = false;
       if (lens) {
         // a copy with see-through parts cannot be split into colours and put together again
-        const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, strip, k, BLEED, !copy) : null, map = boxBend(W, H, R, { ...o, zoom: 1 }, k, BLEED, !copy);
+        const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, strip, k, BLEED, !copy) : null, sways = !copy && o.sway > 0, map = boxBend(W, H, R, { ...o, zoom: 1, least: sways ? reachOf(Math.min(W, H), o.sway) : 0 }, k, BLEED, !copy);
         pad += Math.ceil(map.out); shaped = map.shaped;        // how far outside its outline the lens looks
-        lens.set(map, W, H, { turn, pad, blur: copy && this.glass.blur ? this.glass.blur * z : null, melt: Math.max(0.4, a.melt / dpr()) });
+        lens.set(map, W, H, { turn, pad, blur: copy && this.glass.blur ? this.glass.blur * z : null, melt: Math.max(0.4, a.melt / dpr()), sways });
       }
       s = { W, H, R, o, lens, pad, band: bandOf(W, H, strip), pull: pullOf(o), shaped, light: boxLight(W / z, H / z, R / z, a, dpr(), true), z, key };
       this.shapes.set(key, s); this.paper(s);
@@ -252,13 +261,14 @@ export class Drop {
 
   /** The lens for an item. `now` is the width the drop has while it comes from a wider or a narrower one. */
   lensFor(w, h, r, now = w) {
-    const y = h * this.o.grow;
-    return this.shape((Math.abs(now - w) < 1 ? w : Math.ceil(now / STEP) * STEP) + y * this.o.wide * 2, h + y * 2, r + y);
+    const { x, y } = this.gainOf(h);
+    return this.shape(this.step(w, now) + x * 2, h + y * 2, r + y);
   }
+  step(w, now) { return Math.abs(now - w) < 1 ? w : Math.ceil(now / STEP) * STEP; }
 
   /** Makes the lenses a flight will need before it starts. */
   warm(sizes) {
-    const list = sizes.map((s) => [s.w, s.h, s.r]), all = sizes.map((s) => s.w), least = Math.min(...all), most = Math.max(...all);
+    const list = sizes.map((s) => [s.w, s.h, s.r]), all = sizes.map((s) => s.w), least = Math.min(...all), most = this.widest = Math.max(...all);
     if (most - least > 1) for (let k = Math.ceil(least / STEP) * STEP; k < most + STEP - 1; k += STEP) list.push([sizes[0].w, sizes[0].h, sizes[0].r, k]);
     clearTimeout(this.later);
     const next = () => { const t = performance.now(); while (list.length && performance.now() - t < 6) this.lensFor(...list.shift()); if (list.length) this.later = setTimeout(next, 30); };
@@ -266,7 +276,7 @@ export class Drop {
   }
 
   use(s) {
-    const g = this.glass, look = g.blur + ' ' + g.saturate + ' ' + g.bright;
+    const g = this.glass, look = [g.blur, g.contrast, g.saturate, g.bright].join(' ');
     if (this.now === s && this.look === look) return;
     this.now = s; this.look = look;
     for (const e of [this.el, this.top]) Object.assign(e.style, { width: s.W + 'px', height: s.H + 'px', borderRadius: s.R + 'px' });
@@ -284,8 +294,11 @@ export class Drop {
     else setBackdrop(this.bent, filterCss(g, s.lens?.url || ''));
   }
 
-  draw() {
-    if (!this.placed) return;
+  /** How far the page has been taken along in it, in px of the lens: that is stretched by sx and sy. */
+  swayed(sx, sy) { const [a, b, c, d] = this.flow.at; return [a / sx, b / sy, c / sx, d / sy]; }
+
+  /** Puts everything where it belongs now, and tells where that is: cx and cy are its middle, sx and sy how far it is stretched, k is how far it is up. */
+  put() {
     const { m, w, h, o } = this, up = Math.max(0, this.up.x), k = Math.min(1, up), g = this.gain;
     const { x: cx, y: cy, w: ww, h: hh } = m.box(w.x + g.x * 2 * up, h.x + g.y * 2 * up, o.scale);
     this.use(this.lensFor(w.to, h.to, this.radius ?? 1e3, w.x));
@@ -293,9 +306,15 @@ export class Drop {
     const put = (e, W, H) => { e.style.transform = `translate(${(cx - W / 2).toFixed(2)}px,${(cy - H / 2).toFixed(2)}px) scale(${(ww / W).toFixed(4)},${(hh / H).toFixed(4)})`; };
     put(this.el, s.W, s.H); put(this.top, s.W, s.H); put(this.rest, w.to, h.to);
     if (this.lying !== s.key + this.radius) { this.lying = s.key + this.radius; Object.assign(this.rest.style, { width: w.to + 'px', height: h.to + 'px', borderRadius: (this.radius ?? 1e3) + 'px' }); }
+    return { s, up, k, cx, cy, sx, sy, box: { x: cx - ww / 2, y: cy - hh / 2, w: ww, h: hh, rx: s.R * sx, ry: s.R * sy } };
+  }
+
+  draw() {
+    if (!this.placed) return;
+    const { s, up, k, cx, cy, sx, sy, box } = this.put(), { m, o } = this, { w: ww, h: hh } = box;
     const seen = k > 0.004;
     const woke = seen && !this.seen;
-    const pane = (this.mirror || this.deep) && this.pane, bed = pane?.bed, box = { x: cx - ww / 2, y: cy - hh / 2, w: ww, h: hh, rx: s.R * sx, ry: s.R * sy };
+    const pane = (this.mirror || this.deep) && this.pane, bed = pane?.bed;
     if (seen !== this.seen) {
       this.seen = seen; this.el.style.display = seen ? 'block' : 'none';
       if (this.veil) Object.assign(this.veil.style, { display: seen && pane ? 'block' : 'none' });
@@ -306,7 +325,7 @@ export class Drop {
     const open = seen || !!(this.desks && this.inked);
     if (open !== this.wide) { this.wide = open; this.top.style.display = open ? 'block' : 'none'; }
     const hue = o.rainbow * k * (1 + (o.rush - 1) * this.rush);
-    if (bed) { const { blur, saturate, bright } = this.glass; this.spot = seen ? { box, shape: s, k, hue: hue * o.scale * s.z, blur, saturate, bright, there: 0 } : null; bed.soon(); }
+    if (bed) { this.spot = seen ? { ...this.glass, box, shape: s, k, sway: this.swayed(sx, sy), hue: hue * o.scale * s.z, there: 0 } : null; bed.soon(); }
     s.print?.draw(box, this.host, o.smear * k);
     this.rest.style.opacity = (1 - k).toFixed(3);
     if (seen) {
@@ -314,6 +333,7 @@ export class Drop {
       this.el.style.setProperty('--lg-up', k.toFixed(3));
       if (pane) this.open(k, box, hue * 2);
       if (Math.abs(k - this.k) > 0.004 || (k === 1 && this.k !== 1)) { this.k = k; s.lens?.strength(k); }
+      s.lens?.sway(this.swayed(sx, sy));
       if (Math.abs(hue - this.hue) * o.scale > 0.04) { this.hue = hue; s.lens?.part(hue * o.scale * s.z); }
       this.glint?.draw(((m.x.x + m.y.x) * 0.4) / this.glint.rim + up * 0.12, o.glint * k * this.gleam);
       if (this.room && !this.drawn) {
@@ -347,7 +367,7 @@ export function boxPath({ x, y, w, h, rx, ry }) {
   return `M${n(x + rx)} ${n(y)}h${n(w - 2 * rx)}${a}${n(rx)} ${n(ry)}v${n(h - 2 * ry)}${a}${n(-rx)} ${n(ry)}h${n(2 * rx - w)}${a}${n(-rx)} ${n(-ry)}v${n(2 * ry - h)}${a}${n(rx)} ${n(-ry)}z`;
 }
 
-/** Cuts the drop's outline out of an element that lies at (x, y) in the host. */
-export function cut(el, rect, x = 0, y = 0, w = 0, h = 0) {
-  el.style.clipPath = rect ? `path(evenodd,"M-99-99h${(w + 198).toFixed(0)}v${(h + 198).toFixed(0)}h${(-w - 198).toFixed(0)}z${boxPath({ ...rect, x: rect.x - x, y: rect.y - y })}")` : '';
+/** Cuts the drop's outline out of an element that lies at (x, y) in the host, and is seen so far around its own box. */
+export function cut(el, rect, x = 0, y = 0, w = 0, h = 0, far = 99) {
+  el.style.clipPath = rect ? `path(evenodd,"M${-far}${-far}h${(w + far * 2).toFixed(0)}v${(h + far * 2).toFixed(0)}h${(-w - far * 2).toFixed(0)}z${boxPath({ ...rect, x: rect.x - x, y: rect.y - y })}")` : '';
 }

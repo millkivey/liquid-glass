@@ -22,9 +22,12 @@ export function lookOn() { stay(LONG); lookSoon(); }
 // A script moves things, or hides them, and tells nobody. So somebody looks now and then, even when it is quiet.
 function patrol() { clearTimeout(rounds); if (lookers.size && !document.hidden) { lookSoon(); rounds = setTimeout(patrol, 280); } }
 
-/** fn is called whenever something may have moved, and returns true if it has. */
+/** fn is called whenever something may have moved, and returns true if it has. Returns how to stop that. */
 export function onMove(fn) {
-  lookers.add(fn); if (wired) return;
+  lookers.add(fn); wire(); return () => lookers.delete(fn);
+}
+function wire() {
+  if (wired) return;
   wired = true;
   addEventListener('scroll', lookSoon, { capture: true, passive: true });
   addEventListener('resize', lookSoon, { passive: true });

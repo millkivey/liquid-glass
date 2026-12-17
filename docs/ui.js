@@ -25,7 +25,7 @@ export function loose(el, room, moved) {
   let x = 0, y = 0, vx = 0, vy = 0, p = null, frame = 0, last = 0, limits;
   const put = () => {
     el.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
-    if (config.engine === 'copy') glass.get(el)?.pose();                 // Safari, Firefox: what is seen through the glass is drawn anew
+    glass.get(el)?.pose();                                              // where the glass is drawn on a picture, what is seen through it is drawn anew
     moved?.(x, y);
   };
   const measure = () => {

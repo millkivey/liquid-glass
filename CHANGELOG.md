@@ -1,5 +1,14 @@
 # Changes
 
+## 1.4.0
+
+- **New: `menu`, a button that turns into a menu.** It is one piece of glass all the time: a drop comes out of the button, grows into the menu and takes the button along. It opens as soon as it is pressed, and the same finger can go right on to an item and let go there. On a picture that the page has named it is clear and bends what lies under it, anywhere else it is frosted. Arrow keys, Escape and screen readers work as with any menu.
+- **New: another kind of drop for tab bars, a loupe.** `--glass-drop-kind: loupe` makes it one thick lens that shows the page, the bar and the labels a little larger, and at its rim they flow into the glass. The bar under it is as clear as a window on a picture that the page has named, and frosted anywhere else. It is made after the bottom tabs of AndroidLiquidGlass by Kyant, under the Apache License 2.0, see NOTICE.
+- **The page sways in glass that is carried about.** It goes along a little when the glass sets off, runs on when it stops, and is calm again after a moment. Drops and menus do that by themselves. For a pane that people can drag there is `--glass-sway: 1`.
+- Android: glass over a photo or a film that the page has named is drawn by a shader on the graphics card, as in Safari. Bending the live page costs these phones too much.
+- `--glass-contrast` brings dark and light nearer to each other, so that letters on clear glass can be read on anything. `dome` and `bowl` are two more shapes of the edge.
+- Safari and Firefox: large photos go over to the graphics card in strips, also for glass that is not letters.
+
 ## 1.3.1
 
 - Safari and Firefox: the first visit is smoother. Photos are unpacked beside the page before the graphics card gets them, so a large one no longer holds everything up for almost a tenth of a second. The canvases for the glass further down are prepared one at a time, and that stops as soon as somebody scrolls.

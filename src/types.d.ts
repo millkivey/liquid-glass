@@ -12,18 +12,25 @@ export interface GlassOptions {
   gap?: number;
   /** Refractive index: 1 air, 1.33 water, 1.5 glass, 2.4 diamond. Default 1.5. */
   ior?: number;
-  /** Shape of the edge. 'lip' is turned up like the rim of a saucer and looks outwards. Default 'soft'. */
-  profile?: 'round' | 'soft' | 'drop' | 'lip';
+  /**
+   * Shape of the edge. 'lip' is turned up like the rim of a saucer and looks outwards. 'dome' and 'bowl' are no shapes but
+   * plain numbers: at the very rim they look `depth` px inwards, whatever the glass is made of. Default 'soft'.
+   */
+  profile?: 'round' | 'soft' | 'drop' | 'lip' | 'dome' | 'bowl';
   /** Frost, px. A little of it takes the crumbs out of a busy picture, 0 is perfectly clear. Default 1. */
   blur?: number;
   /** 1 leaves colours as they are. Default 1.5. */
   saturate?: number;
+  /** Below 1 dark and light come nearer to each other, and letters on the glass can be read on anything. Default 1. */
+  contrast?: number;
   /** Above 1 the page looks brighter through the glass. Default 1. */
   bright?: number;
   /** How far the colours part along the rim, px. Default 0. */
   rainbow?: number;
   /** Above 1 the whole pane magnifies. Default 1. */
   zoom?: number;
+  /** How much the page sways in it when it is carried about: 0 as in a window, 1 as in water. Default 0, for drops and menus 1. */
+  sway?: number;
   /** Edge, thickness, frost, rainbow and light, all times this: for things that are drawn large. Default 1. */
   scale?: number;
   /** Where the lamp is, degrees clockwise from the top. Default 0. */
@@ -56,6 +63,11 @@ export interface GlassOptions {
 
 /** The moving lens inside tabs, switches and sliders. In CSS: --glass-drop-<name>. */
 export interface DropOptions extends Omit<GlassOptions, 'radius' | 'tint' | 'tone' | 'source' | 'canvas' | 'amount'> {
+  /**
+   * Tabs only. 'water' is a flat drop with a narrow rim. 'loupe' is one thick lens over everything under it: the page, the
+   * bar and the labels. It has a look of its own, and so has its bar. Default 'water'.
+   */
+  kind?: 'water' | 'loupe';
   /** What it gains on every side when it lifts, as a part of its height. Default 0.16. */
   grow?: number;
   /** And this many times more at its ends. Default 1.33. */
@@ -92,6 +104,9 @@ export interface ControlOptions {
   source?: Element | string | null;
 }
 
+/** The glass of a menu. By default it is clear on a picture that the page has named, and frosted anywhere else. `blur` is one frost for both. */
+export interface MenuOptions extends GlassOptions {}
+
 export interface ScrubberOptions {
   /** Thickness of the bar, px. In the hand it nearly doubles. Default 8. */
   bar?: number;
@@ -127,6 +142,19 @@ export interface GlassTabs extends Glass<TabsOptions> {
   readonly shown: boolean;
 }
 
+/** A button that turns into a menu. The element holds the button and, after it, what it turns into. */
+export interface GlassMenu extends Glass<MenuOptions> {
+  /** It opens. The event `glass:open` comes at once, `glass:close` when it begins to close. */
+  open(): this;
+  close(): this;
+  toggle(): this;
+  readonly opened: boolean;
+  /** The glass forms out of the light and melts away, as a pane does. */
+  show(now?: boolean): this;
+  hide(now?: boolean): this;
+  readonly shown: boolean;
+}
+
 /**
  * Glass letters. Over an <img>, <video> or <canvas> named in `source` they break up into drops.
  * Anywhere else, and on machines that are too slow for it, they lie still.
@@ -147,6 +175,7 @@ export interface GlassFunction {
   (target: Target, options: TextOptions & { type: 'text' }): GlassText;
   (target: Target, options: ControlOptions & { type: 'switch' | 'slider' }): Glass<ControlOptions>;
   (target: Target, options: ScrubberOptions & { type: 'scrubber' }): Glass<ScrubberOptions>;
+  (target: Target, options: MenuOptions & { type: 'menu' }): GlassMenu;
   (target: Target, options?: GlassOptions & { type?: 'panel' | 'button' | 'clear' }): GlassPane;
   /** The controller of an element, if it has one. */
   get(el: Element): Glass<any> | null;
@@ -184,5 +213,7 @@ declare global {
     'glass:change': CustomEvent<{ index: number; item: HTMLElement }>;
     'glass:shown': CustomEvent;
     'glass:hidden': CustomEvent;
+    'glass:open': CustomEvent;
+    'glass:close': CustomEvent;
   }
 }

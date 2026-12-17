@@ -4,6 +4,7 @@ const css = `
 :where(.lg-host){position:relative;box-shadow:0 6px 24px rgba(0,0,0,.08)}
 .lg-host{isolation:isolate}
 .lg-host[data-lg-bare]{background-color:transparent!important}
+.lg-host[data-lg-cast]{box-shadow:none!important}
 .lg-host[data-lg-away]{visibility:hidden!important}
 .lg-host[data-lg-coming]>:not(lg-layer){opacity:var(--lg-ink-o)!important;filter:var(--lg-ink-f)!important;scale:var(--lg-ink-s)!important;transition:none!important}
 .lg-host[data-lg-coming=text]{color:var(--lg-ink-c)!important}
@@ -23,9 +24,9 @@ lg-layer,.lg-ink *,.lg-bent *,.lg-glint{pointer-events:none!important}
 .lg-flood{inset:-80px}
 .lg-ghost.lg-ghost{z-index:auto;box-shadow:none}
 
-.lg-bed,.lg-groove{position:absolute}
-.lg-groove{z-index:2}
-.lg-bed>canvas,.lg-groove>canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;opacity:1!important;transform:none!important;filter:none!important;background:none!important;transition:none!important}
+.lg-bed,.lg-groove,.lg-eye{position:absolute}
+.lg-groove{z-index:2}.lg-eye{z-index:-1}
+.lg-bed>canvas,.lg-groove>canvas,.lg-eye>canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;opacity:1!important;transform:none!important;filter:none!important;background:none!important;transition:none!important}
 
 .lg-stage{position:fixed;left:0;top:0;width:200px;height:60px;z-index:2147483647;opacity:.004}
 .lg-drop,.lg-top,.lg-rest{position:absolute;left:0;top:0;transform-origin:50% 50%}
@@ -39,14 +40,15 @@ lg-layer,.lg-ink *,.lg-bent *,.lg-glint{pointer-events:none!important}
 .lg-ink>*{scale:var(--lg-big,1)!important}
 
 .lg-tabs{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
-.lg-tabs>.lg-drop,.lg-tabs>.lg-veil,.lg-tabs>.lg-ink,.lg-tabs>.lg-top,.lg-tabs>.lg-pill{z-index:-1}
+.lg-tabs>.lg-drop,.lg-tabs>.lg-veil,.lg-tabs>.lg-well,.lg-tabs>.lg-ink,.lg-tabs>.lg-top,.lg-tabs>.lg-pill{z-index:-1}
+.lg-well{position:absolute;display:none}.lg-well>*{position:absolute;inset:0;border-radius:inherit}
 .lg-tabs [data-lg-item]{background:none!important;box-shadow:none!important}
 .lg-tabs[data-lg-accent] [data-lg-on]{color:var(--lg-accent)!important}
 .lg-tabs[data-lg-live] [data-lg-item]{color:var(--lg-idle)!important;transition:none!important}
 .lg-tabs[data-lg-live] [data-lg-item] *{transition:none!important}
 .lg-tabs[data-lg-live=done] [data-lg-on]{color:var(--lg-accent)!important}
 .lg-pill{background:var(--glass-pill,var(--lg-pill))}
-.lg-host[data-lg-coming]>.lg-pill{opacity:var(--lg-ink-o)}
+.lg-host[data-lg-coming]>.lg-pill{opacity:var(--lg-ink-o)!important}
 
 :where(.lg-switch,.lg-slider,.lg-scrubber){box-shadow:none;vertical-align:middle;-webkit-tap-highlight-color:transparent;--lg-on:var(--glass-accent,#34c759)}
 :where(.lg-switch){display:inline-block;width:calc(64px*var(--glass-scale,1));height:calc(28px*var(--glass-scale,1));border-radius:99px;cursor:pointer}
@@ -73,6 +75,26 @@ lg-layer,.lg-ink *,.lg-bent *,.lg-glint{pointer-events:none!important}
 :where(.lg-button){cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .lg-button{-webkit-user-select:none;user-select:none}
 .lg-glow{opacity:0;background:radial-gradient(circle farthest-side at var(--lg-x,50%) var(--lg-y,50%),rgba(255,255,255,.24),rgba(255,255,255,.12) 80%)}
+
+:where(.lg-menu){display:inline-grid;box-sizing:border-box;min-width:calc(44px*var(--glass-scale,1));height:calc(44px*var(--glass-scale,1));border-radius:calc(22px*var(--glass-scale,1));background:#fff;color:#111;box-shadow:none;z-index:20}
+:where(.lg-key){display:grid;place-items:center;width:100%;height:100%;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+:where(.lg-list){position:absolute;top:calc(-9px*var(--glass-scale,1));right:0;box-sizing:border-box;min-width:calc(166px*var(--glass-scale,1));margin:0;padding:calc(8px*var(--glass-scale,1));border-radius:calc(24px*var(--glass-scale,1));font-size:calc(15.5px*var(--glass-scale,1));line-height:1.2;text-align:left;list-style:none}
+:where(.lg-item){display:flex;align-items:center;gap:calc(12px*var(--glass-scale,1));box-sizing:border-box;width:100%;height:calc(44px*var(--glass-scale,1));margin:0;padding:0 calc(14px*var(--glass-scale,1)) 0 calc(12px*var(--glass-scale,1));border:0;border-radius:calc(16px*var(--glass-scale,1));background:none;color:inherit;font:inherit;text-align:inherit;text-decoration:none;white-space:nowrap;cursor:pointer}
+:where(.lg-item) :where(svg){flex:none;width:calc(21px*var(--glass-scale,1));height:calc(21px*var(--glass-scale,1))}
+.lg-key,.lg-item{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none}
+.lg-menu>.lg-pane{inset:auto;border-radius:0}
+.lg-menu .lg-skin>.lg-tint{position:absolute;inset:0}
+.lg-cast{position:absolute;box-shadow:0 calc(2px + 4px*var(--lg-far,0)) calc(8px + 18px*var(--lg-far,0)) rgba(0,0,0,.1)}
+.lg-list{position:absolute;background:none!important;box-shadow:none!important;transform-origin:50% 50%}
+.lg-menu:not([data-lg-list])>.lg-list{display:none!important}
+.lg-menu[data-lg-open]>.lg-key{pointer-events:none}
+.lg-menu[data-lg-up]>.lg-list{top:auto;bottom:calc(-9px*var(--glass-scale,1))}
+.lg-menu[data-lg-side=start]>.lg-list{left:0;right:auto}
+.lg-menu[data-lg-side=end]>.lg-list{left:auto;right:0}
+.lg-item{transition:background-color .16s}
+@media (hover:hover){.lg-item:hover{background-color:color-mix(in srgb,currentColor 5%,transparent)}}
+.lg-item[data-lg-over],.lg-item:focus-visible{background-color:color-mix(in srgb,currentColor 14%,transparent);outline:none}
+.lg-item:disabled,.lg-item[aria-disabled=true]{opacity:.4;cursor:default}
 
 :where(.lg-letters){box-shadow:none}
 .lg-letters,.lg-letters *{color:transparent!important;-webkit-text-fill-color:transparent!important}

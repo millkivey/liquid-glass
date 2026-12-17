@@ -79,6 +79,27 @@
   <p class="text"><span lang="en">Tap another tab and the drop flies there. Or pick it up, carry it along the bar and let&nbsp;go.</span><span lang="ru">Нажмите другую вкладку, и капля перелетит. Или возьмите её, проведите по&nbsp;панели и&nbsp;отпустите.</span></p>
 </section>
 
+<section class="block" id="turns">
+  <h2><span lang="en">A button turns into a menu. <i>And back into a&nbsp;button.</i></span><span lang="ru">Кнопка превращается в&nbsp;меню. <i>И&nbsp;собирается обратно.</i></span></h2>
+  <div class="stage app" id="app" data-glass-source=".wall" data-wall="parasols">
+    <img class="wall" src="img/parasols.webp" srcset="img/parasols-1280.webp 1280w, img/parasols.webp 2560w" sizes="(min-width:1200px) 1120px, 178vw" alt="" loading="lazy" decoding="async">
+    <div class="more" id="dots" data-glass="menu">
+      <button type="button" aria-label="More"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-dots"/></svg></button>
+      <div>
+        <button type="button" data-do="photo"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-photo"/></svg><span lang="en">Another photo</span><span lang="ru">Другое фото</span></button>
+        <button type="button" role="menuitemcheckbox" aria-checked="false" data-do="dark"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-moon"/></svg><span lang="en">Dark theme</span><span lang="ru">Тёмная тема</span><svg class="tick" viewBox="0 0 24 24"><use href="img/icons.svg#i-check"/></svg></button>
+        <button type="button" role="menuitemcheckbox" aria-checked="false" data-do="slow"><svg viewBox="0 0 24 24"><use href="img/icons.svg#i-slow"/></svg><span lang="en">Slow motion</span><span lang="ru">Замедлить</span><svg class="tick" viewBox="0 0 24 24"><use href="img/icons.svg#i-check"/></svg></button>
+      </div>
+    </div>
+    <nav class="bar" id="loupe" data-glass="tabs" aria-label="Example">
+      <a href="#turns" class="active"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-photos"/></svg><span lang="en">Photos</span><span lang="ru">Фото</span></a>
+      <a href="#turns"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-heart"/></svg><span lang="en">Favorites</span><span lang="ru">Любимые</span></a>
+      <a href="#turns"><svg viewBox="0 0 24 24"><use href="img/icons.svg#f-search"/></svg><span lang="en">Search</span><span lang="ru">Поиск</span></a>
+    </nav>
+  </div>
+  <p class="text"><span lang="en">It is one piece of glass all the time: a drop comes out of the button, grows into the menu and takes the button along. Press, and without letting go move on to an&nbsp;item. The bar below has another kind of drop: it lifts off and looks at the tab like a&nbsp;loupe.</span><span lang="ru">Это всё время одно стекло: из&nbsp;кнопки вытекает капля, растёт в&nbsp;меню и&nbsp;забирает кнопку с&nbsp;собой. Можно нажать и, не&nbsp;отпуская, сразу довести палец до&nbsp;пункта. А&nbsp;внизу панель с&nbsp;другой каплей: она приподнимается над вкладкой, как&nbsp;лупа.</span></p>
+</section>
+
 <section class="block" id="attribute">
   <h2><span lang="en">One attribute. <i>Your markup stays&nbsp;yours.</i></span><span lang="ru">Один атрибут. <i>Вёрстка остаётся&nbsp;вашей.</i></span></h2>
   <div class="stage plainstage" data-glass-source=".wall">
@@ -216,8 +237,8 @@
 </main>
 
 <footer>
-  <p><span lang="en">Free and open source under the MIT licence. The pictures are AI-generated and come with&nbsp;it.</span><span lang="ru">Бесплатно, открытый код, лицензия MIT. Картинки сделаны нейросетью и идут в&nbsp;комплекте.</span></p>
-  <p><span lang="en">Not affiliated with Apple. Liquid Glass is the name Apple gave its design language; this is an independent take on the idea, written from scratch for the&nbsp;web.</span><span lang="ru">Проект не связан с Apple. Liquid Glass — название их дизайн-языка, а здесь независимое воплощение идеи, написанное для веба с&nbsp;нуля.</span></p>
+  <p><span lang="en">Free and open source under the MIT licence. The pictures are AI-generated and come with&nbsp;it. The loupe is made after <a href="https://github.com/Kyant0/AndroidLiquidGlass">AndroidLiquidGlass</a> by&nbsp;Kyant, Apache&nbsp;2.0.</span><span lang="ru">Бесплатно, открытый код, лицензия MIT. Картинки сделаны нейросетью и идут в&nbsp;комплекте. Лупа сделана по <a href="https://github.com/Kyant0/AndroidLiquidGlass">AndroidLiquidGlass</a> от&nbsp;Kyant, Apache&nbsp;2.0.</span></p>
+  <p><span lang="en">Not affiliated with Apple. Liquid Glass is the name Apple gave its design language; this is an independent take on the idea, written for the&nbsp;web.</span><span lang="ru">Проект не связан с Apple. Liquid Glass — название их дизайн-языка, а здесь независимое воплощение идеи, написанное для&nbsp;веба.</span></p>
   <p><a href="https://github.com/millkivey/liquid-glass">GitHub</a><a href="learn/"><span lang="en">Lesson</span><span lang="ru">Урок</span></a><button type="button" data-lang><span lang="en">Русский</span><span lang="ru">English</span></button><button type="button" data-sound><span class="on"><span lang="en">Turn the sound off</span><span lang="ru">Выключить звук</span></span><span class="off"><span lang="en">Turn the sound on</span><span lang="ru">Включить звук</span></span></button></p>
 </footer>
 

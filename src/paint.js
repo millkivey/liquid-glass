@@ -34,7 +34,7 @@ function tileOf(w, h, r, edge) {
 /**
  * Calls fn(index, depth, q) for the pixels of a picture of a rounded box that lie within `edge` of its rim. q.x and q.y
  * say which way is "in" there, q.round how far away the middle of the corner is. Outside the box the depth is below
- * zero. `across` and `down` are the part of the box in the picture: where it begins, how long it is, and how many pixels.
+ * zero. x and y are where the pixel lies in the box. `across` and `down` are the part of the box in the picture: where it begins, how long it is, and how many pixels.
  */
 function walkBox(w, h, r, edge, [x0, X, W], [y0, Y, H], fn) {
   // Where the curved edge is wider than the corner, the direction comes from a rounder
@@ -47,7 +47,7 @@ function walkBox(w, h, r, edge, [x0, X, W], [y0, Y, H], fn) {
       if (flat && x > c && x < w - c) { i = Math.max(i, Math.floor(((w - c - x0) * W) / X) - 1); continue; }   // flat top
       const e = boxField(x, y, w, h, r2, q), d = r2 > r ? boxField(x, y, w, h, r, n) : e; if (d >= edge) continue;
       q.round = q.x && q.y ? r2 - e : 1e9;                     // a straight edge is part of a very large circle
-      fn(j * W + i, d, q);
+      fn(j * W + i, d, q, x, y);
     }
   }
 }
@@ -55,15 +55,16 @@ function walkBox(w, h, r, edge, [x0, X, W], [y0, Y, H], fn) {
 // A map has 256 levels, and one level can be half a pixel of bend. Rounding alone would
 // show as a comb on slanted lines, so the rounding error is scattered instead (ordered
 // dithering with interleaved gradient noise: even, no clumps, no random()). The filter
-// ends with a blur of under half a pixel, which melts the scatter away.
+// ends with a blur of under half a pixel, which melts the scatter away. A map that is made larger (`plain`) does
+// without: there the browser puts the levels in between itself, and a scattered one would only look dirty.
 const grain = (x, y) => { const v = 52.9829189 * ((0.06711056 * x + 0.00583715 * y) % 1); return v - Math.floor(v); };
 
-function bendImage(W, H, max, walk) {
+function bendImage(W, H, max, walk, plain) {
   const c = canvas(W, H), x = pen(c);
   x.fillStyle = 'rgb(128,128,0)'; x.fillRect(0, 0, W, H);
   const img = x.getImageData(0, 0, W, H), p = img.data;
   walk((i, bx, by, cover = 1, near = 0) => {
-    const g = grain(i % W, (i / W) | 0), q = grain((i % W) + 47, ((i / W) | 0) + 17);
+    const g = plain ? 0.5 : grain(i % W, (i / W) | 0), q = plain ? 0.5 : grain((i % W) + 47, ((i / W) | 0) + 17);
     p[i * 4] = Math.floor(127.5 + (127.5 * bx) / max + g);
     p[i * 4 + 1] = Math.floor(127.5 + (127.5 * by) / max + q);
     if (near) p[i * 4 + 2] = Math.round(255 * near);
@@ -119,11 +120,12 @@ const ZOOMED = 0.5;   // a magnifying glass bends evenly everywhere, so two px o
  * where the box does: Chromium forgets the round corners of a clip if there is another one around it.
  * `aside`: how many px along the rim every pixel looks as well, see boxTwins.
  * With `o.near` the blue of the map says where the rim is: all of it there, none of it where the flat top begins.
+ * `o.least`: so many px at least the map can say, because something is going to be added to it.
  */
 export function boxBend(w, h, r, o, dpr = 1, m = 0, light = false, aside = 0) {
   const pull = 1 - 1 / (o.zoom || 1), k = light && pull ? ZOOMED : fine(w, h, dpr), cut = light && !pull ? cutOf(w, h, r, o.bezel, k) : null;
-  return once(['bend', ...sizeOf(w, h, cut), r, k, m, light, aside, o.bezel, o.depth, o.gap, o.ior, o.profile, o.most, o.near, pull], () => {
-    const bend = bendTable(o), max = Math.hypot(bend.max, 2 * aside) + Math.abs(pull) * (Math.max(w, h) / 2 + m) || 1, band = bandOf(w, h, o);
+  return once(['bend', ...sizeOf(w, h, cut), r, k, m, light, aside, o.bezel, o.depth, o.gap, o.ior, o.profile, o.most, o.near, o.least, pull], () => {
+    const bend = bendTable(o), max = Math.max(o.least || 0, Math.hypot(bend.max, 2 * aside) + Math.abs(pull) * (Math.max(w, h) / 2 + m)) || 1, band = bandOf(w, h, o);
     const shaped = !!(light && m), cover = shaped ? (d) => Math.max(0, Math.min(1, d * k + 0.5)) : undefined, made = { m, shaped, out: bend.out };
     const near = o.near && ((d) => { const t = Math.max(0, Math.min(1, (1 - d / o.bezel) / 0.35)); return t * t * (3 - 2 * t); });
     if (!pull) return { ...made, ...drawMap(cut, w, h, r, o.bezel, k, m, max, (d, q, v) => {
@@ -156,6 +158,21 @@ export function boxTurn(w, h, r, o, dpr = 1, m = 0, light = false) {
  */
 export function boxTwins(w, h, r, o, dpr, m, light) {
   return { ...boxBend(w, h, r, o, dpr, m, light, -o.rainbow), blue: boxBend(w, h, r, o, dpr, m, light, o.rainbow) };
+}
+
+/**
+ * The maps of one lens that bends everything alike, see loupe.js: one for every reading. `hues` says how much further each of
+ * them looks than green does: fully so in the corners of the box, not at all on its two axes, and the other way round in the
+ * other two corners. The blue of a map tells where the rim is, and it is see-through where there is no glass.
+ */
+export function boxLoupe(w, h, r, o, hues, k, m) {
+  return once(['loupe', w, h, r, k, m, o.bezel, o.depth, o.gap, o.ior, o.profile, hues], () => {
+    const bend = bendTable(o), max = bend.max * (1 + Math.max(...hues.map(Math.abs))), W = Math.round((w + m * 2) * k), H = Math.round((h + m * 2) * k);
+    const near = (d) => { const t = Math.max(0, Math.min(1, (1 - d / o.bezel) / 0.16)); return t * t * (3 - 2 * t); };
+    return hues.map((hue) => ({ m, c: 0, shaped: true, out: 0, ...bendImage(W, H, max, (put) => walkBox(w, h, r, o.bezel, [-m, w + m * 2, W], [-m, h + m * 2, H], (i, d, q, x, y) => {
+      const s = bend.at(d) * (1 + hue * ((x * 2) / w - 1) * ((y * 2) / h - 1)); put(i, q.x * s, q.y * s, Math.max(0, Math.min(1, d * k + 0.5)), near(d));
+    }), true) }));
+  });
 }
 
 /** Direction "into the glass" at pixel i of a distance field. */
@@ -241,6 +258,24 @@ export function putLight(p, i, white, black) {
   p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = v;
   p[i * 4 + 3] = Math.round(a * 255);
 }
+
+const FREE = 40;
+/**
+ * How freely the page sways in every place of a piece of glass, see sway.js: red, and green for what only the middle does. It
+ * is so smooth that one small picture does for glass of any size. The same formula stands in shader.js.
+ */
+export const freeMap = () => once(['free'], () => {
+  const c = canvas(FREE, FREE), x = pen(c), img = x.createImageData(FREE, FREE);
+  for (let i = 0; i < FREE * FREE; i++) { const u = (((i % FREE) + 0.5) / FREE) * 2 - 1, v = ((((i / FREE) | 0) + 0.5) / FREE) * 2 - 1, f = ((1 - u * u) * (1 - v * v)) ** 2; img.data.set([255 * f, 255 * f * f, 0, 255], i * 4); }
+  x.putImageData(img, 0, 0); return c.toDataURL();
+});
+
+/** A plain ramp: red from left to right, green from top to bottom. Added to a map it makes everything larger, or smaller. The steps in between come from the browser, which makes it as large as it is needed. */
+export const rampMap = () => once(['ramp'], () => {
+  const c = canvas(52, 52), x = pen(c), img = x.createImageData(52, 52);
+  for (let i = 0; i < 2704; i++) img.data.set([(i % 52) * 5, ((i / 52) | 0) * 5, 0, 255], i * 4);
+  x.putImageData(img, 0, 0); return c.toDataURL();
+});
 
 const HAIR = 1, EDGE = 9;     // px drawn outside the box, and how far in there is any light at all (at scale 1)
 

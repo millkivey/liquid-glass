@@ -64,7 +64,7 @@
 
 .live{display:block;width:100%;height:clamp(340px,42vw,520px);border:0;border-radius:clamp(26px,3.2vw,40px);background:#9fd0ea}
 #whole pre{max-height:640px}
-.go.left{justify-content:flex-start;margin-top:28px}
+.go.left{position:relative;left:auto;right:auto;bottom:auto;justify-content:flex-start;margin-top:28px}
 
 @media (max-width:980px){
   .two,.two.wide{grid-template-columns:minmax(0,1fr)}

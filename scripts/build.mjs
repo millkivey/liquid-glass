@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-const banner = { js: `/*! liquid-glass ${pkg.version} | MIT | github.com/millkivey/liquid-glass */` };
+const banner = { js: `/*! liquid-glass ${pkg.version} | MIT | github.com/millkivey/liquid-glass | The loupe is after AndroidLiquidGlass, Copyright 2025 Kyant, Apache-2.0 */` };
 const common = { bundle: true, target: ['chrome90', 'firefox103', 'safari15.4'], banner, legalComments: 'none' };
 
 await build({ ...common, entryPoints: ['src/browser.js'], outfile: 'dist/liquid-glass.min.js', format: 'iife', globalName: 'LiquidGlass', minify: true });
