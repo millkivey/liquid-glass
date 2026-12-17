@@ -29,7 +29,7 @@ vec4 pic(vec2 q,float far){vec2 u=(q-at.xy)/at.zw,i=step(0.,u)*step(u,vec2(1));r
 float both(vec2 p,out vec2 to,out vec2 aside){
   vec2 z=g.spot.zw,q=(p-g.spot.xy)/z,n,m;float a=rim(q,g.form.xy,g.form.z,n),b=rim(q-mate.xy,mate.zw,neck.x,m),t=max(0.,neck.y-abs(a-b))/neck.y,d=max(a,b)+t*t*neck.y*.25;
   n=mix(m,n,a>b?1.-t*.5:t*.5);n/=max(length(n),1e-3);
-  to=p+n*(d<g.lens.x?textureLod(T,vec2((clamp(d/g.lens.x,0.,1.)*255.+.5)/256.,g.lens.w),0.).x:0.)*g.lens.y*z-sway(g,p);aside=vec2(0);
+  to=p+n*(d<g.lens.x?textureLod(T,vec2((clamp(d/g.lens.x,0.,1.)*255.+.5)/256.,g.lens.w),0.).x:0.)*g.lens.y*z;aside=vec2(0);
   return d*length(n*z);
 }
 void main(){
@@ -264,9 +264,9 @@ export class Bed {
     if (el.parentNode !== source.parentNode) this.attach();
     if (this.dim !== shown) el.style.opacity = this.dim = shown;
     if (this.level !== cs.zIndex) el.style.zIndex = this.level = cs.zIndex;
-    const laid = this.lay(s, list, q), seen = list.filter((g) => g.seen > 0.01 && (g.k > 0.003 || g.blur || g.sway?.some((v) => v) || g.contrast !== 1 || g.saturate !== 1 || g.bright !== 1));
+    const laid = this.lay(s, list, q), seen = list.filter((g) => g.seen > 0.01 && (g.k > 0.003 || g.blur || g.contrast !== 1 || g.saturate !== 1 || g.bright !== 1));
     const ink = seen.find((g) => g.sight)?.sight.ink || [...panes].find((p) => p.drop?.stamp)?.drop.stamp; if (ink && sheet.eye) stamped(sheet, ink);      // handed over ahead of time
-    const key = seen.map((g) => [round(g.x, 50), round(g.y, 50), round(g.sx, 4e3), round(g.sy, 4e3), g.w, g.h, round(g.r, 20), round(g.k, 1e3), round(g.hue, 100), round(g.blur, 50), round(g.contrast, 500), round(g.saturate, 500), round(g.bright, 500), round(g.seen, 250), g.mate && [g.mate.x, g.mate.y, g.mate.w, g.mate.r, g.mate.soft].map((v) => round(v, 50)), g.pull, g.sway && g.sway.map((v) => round(v, 20)), g.o.bezel, g.o.depth, g.o.gap, g.o.ior, g.o.profile, g.sight?.key].join()).join(';') + cs.filter + cs.objectPosition + cs.objectFit;
+    const key = seen.map((g) => [round(g.x, 50), round(g.y, 50), round(g.sx, 4e3), round(g.sy, 4e3), g.w, g.h, round(g.r, 20), round(g.k, 1e3), round(g.hue, 100), round(g.blur, 50), round(g.contrast, 500), round(g.saturate, 500), round(g.bright, 500), round(g.seen, 250), g.mate && [g.mate.x, g.mate.y, g.mate.w, g.mate.r, g.mate.soft].map((v) => round(v, 50)), g.pull, g.o.bezel, g.o.depth, g.o.gap, g.o.ior, g.o.profile, g.sight?.key].join()).join(';') + cs.filter + cs.objectPosition + cs.objectFit;
     for (const it of afloat) if (it.source === source) it.under(seen, s.left, s.top);
     const moved = key !== this.was, first = this.was == null; if (!moved && !laid && !this.again && !this.drawn) return fades;
     if (far > 60 && !first) return false;                     // it is drawn when it comes into sight, and once ahead of that
@@ -294,14 +294,14 @@ export class Bed {
       let seen = getComputedStyle(p.el).visibility === 'visible' ? 1 : 0; for (const e of p.path) seen *= +getComputedStyle(e).opacity;
       if (melt) {                                             // a button that turns into a menu: its canvas has room for that from the beginning
         const k = r.width / p.pane.offsetWidth, { a, b: m, soft } = melt, x = r.left - s.left - p.area.x * k, y = r.top - s.top - p.area.y * k;
-        out.push({ x: x + a.x * k, y: y + a.y * k, sx: k, sy: k, w: a.w, h: a.h, r: Math.min(a.r, a.w / 2, a.h / 2), mate: m && { ...m, x: m.x - a.x, y: m.y - a.y, soft: Math.max(0.01, soft) }, sway: now.sway, k: now.k, pull: 0, hue: 0, band: 1, blur: now.blur * k, contrast: now.contrast, saturate: now.saturate, bright: now.bright, seen, o, room: p.room.map((v, i) => (i % 2 ? y : x) + v * k), el: p.el }); continue;
+        out.push({ x: x + a.x * k, y: y + a.y * k, sx: k, sy: k, w: a.w, h: a.h, r: Math.min(a.r, a.w / 2, a.h / 2), mate: m && { ...m, x: m.x - a.x, y: m.y - a.y, soft: Math.max(0.01, soft) }, k: now.k, pull: 0, hue: 0, band: 1, blur: now.blur * k, contrast: now.contrast, saturate: now.saturate, bright: now.bright, seen, o, room: p.room.map((v, i) => (i % 2 ? y : x) + v * k), el: p.el }); continue;
       }
       const w = p.pane.offsetWidth, h = p.pane.offsetHeight, sx = r.width / w, sy = r.height / h, x = r.left - s.left, y = r.top - s.top, half = Math.min(w, h) / 2;
       const bezel = Math.min(o.bezel, half), gain = drop?.gain, more = { x: Math.max(12, w * 0.09) + (gain ? gain.x * 1.6 : 0), y: Math.max(12, h * 0.09) + (gain ? gain.y * 1.6 : 0) };
-      out.push({ x: x + r.width / 2, y: y + r.height / 2, sx, sy, w, h, r: b.r > Math.min(b.w, b.h) / 2 - 0.5 ? half : Math.min(b.r, half), sway: now.sway, k: now.k, pull: 1 - 1 / o.zoom, hue: now.hue, band: bezel / 2, blur: now.blur * sx, contrast: now.contrast, saturate: now.saturate, bright: now.bright, seen, o: { ...o, bezel }, more, el: p.el });
+      out.push({ x: x + r.width / 2, y: y + r.height / 2, sx, sy, w, h, r: b.r > Math.min(b.w, b.h) / 2 - 0.5 ? half : Math.min(b.r, half), k: now.k, pull: 1 - 1 / o.zoom, hue: now.hue, band: bezel / 2, blur: now.blur * sx, contrast: now.contrast, saturate: now.saturate, bright: now.bright, seen, o: { ...o, bezel }, more, el: p.el });
       const d = drop?.spot; if (!d) continue;
       const { box, shape: f } = d, sight = d.sight && moved(d.sight, x, y, sx, sy);
-      out.push({ sight, x: x + (box.x + box.w / 2) * sx, y: y + (box.y + box.h / 2) * sy, sx: (box.w / f.W) * sx, sy: (box.h / f.H) * sy, w: f.W, h: f.H, r: f.R, sway: d.sway, k: d.k, pull: 0, hue: d.hue, band: f.band, blur: d.blur * sx, contrast: d.contrast ?? 1, saturate: d.saturate, bright: d.bright, seen: seen * d.there, o: f.o });
+      out.push({ sight, x: x + (box.x + box.w / 2) * sx, y: y + (box.y + box.h / 2) * sy, sx: (box.w / f.W) * sx, sy: (box.h / f.H) * sy, w: f.W, h: f.H, r: f.R, k: d.k, pull: 0, hue: d.hue, band: f.band, blur: d.blur * sx, contrast: d.contrast ?? 1, saturate: d.saturate, bright: d.bright, seen: seen * d.there, o: f.o });
     }
     return out;
   }

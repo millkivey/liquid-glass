@@ -1,4 +1,4 @@
-/*! liquid-glass 1.4.0 | MIT | github.com/millkivey/liquid-glass | The loupe is after AndroidLiquidGlass, Copyright 2025 Kyant, Apache-2.0 */
+/*! liquid-glass 1.4.1 | MIT | github.com/millkivey/liquid-glass | The loupe is after AndroidLiquidGlass, Copyright 2025 Kyant, Apache-2.0 */
 
 // src/optics.js
 var profiles = {
@@ -31,10 +31,15 @@ function bendAt(d, o) {
   return (h(Math.max(0, d) / o.bezel) * o.depth + o.gap) * Math.tan(a - b);
 }
 var answers = {
-  /** Along a quarter of a circle. This is how Kyant's AndroidLiquidGlass bends, see NOTICE. */
+  /** Furthest at the very rim, and from there on it dies away along a quarter of a circle. This is how Kyant's AndroidLiquidGlass bends, see NOTICE. */
   dome: (t) => 1 - Math.sqrt(1 - (1 - t) ** 2),
   /** Along a parabola: less steep at the rim, so it can look far in and still show a clear picture. */
-  bowl: (t) => (1 - t) ** 2
+  bowl: (t) => (1 - t) ** 2,
+  /**
+   * A ring. It looks out instead of in: not at all at the very rim, furthest a fifth of the way in, and then less and less.
+   * So what lies beside the glass is seen once more along its edge, and the middle of it stays as it is.
+   */
+  ring: (t) => -(Math.sin(Math.PI / 2 * (t < 0.21 ? t / 0.21 : ((1 - t) / 0.79) ** 1.25)) ** 2)
 };
 function bendTable(o) {
   const fine2 = o.profile === "dome" ? 16 : 2;
@@ -212,7 +217,7 @@ function walkBox(w, h, r, edge, [x0, X, W], [y0, Y, H], fn) {
       const e = boxField(x, y, w, h, r2, q), d = r2 > r ? boxField(x, y, w, h, r, n2) : e;
       if (d >= edge) continue;
       q.round = q.x && q.y ? r2 - e : 1e9;
-      fn(j * W + i, d, q, x, y);
+      fn(j * W + i, d, q);
     }
   }
 }
@@ -256,9 +261,9 @@ function drawMap(cut2, w, h, r, edge, k, m, max, at, cover = () => 1, near = () 
   for (const y of long[1] ? [MID, START, END] : [ALL]) for (const x of long[0] ? [MID, START, END] : [ALL]) {
     if (x === MID && y === MID) continue;
     const across2 = span2(x, w), down2 = span2(y, h);
-    parts.push({ x, y, url: bendImage(across2[2], down2[2], max, (put2) => walkBox(w, h, r, edge, across2, down2, (i, d, q) => {
+    parts.push({ x, y, url: bendImage(across2[2], down2[2], max, (put) => walkBox(w, h, r, edge, across2, down2, (i, d, q) => {
       at(d, q, v);
-      put2(i, v.x, v.y, cover(d), near(d));
+      put(i, v.x, v.y, cover(d), near(d));
     })).parts[0].url });
   }
   parts.sort((a, b) => (b.x === MID || b.y === MID) - (a.x === MID || a.y === MID));
@@ -268,8 +273,8 @@ var fine = (w, h, dpr2) => w * h * dpr2 * dpr2 < 4e5 ? dpr2 : 1;
 var ZOOMED = 0.5;
 function boxBend(w, h, r, o, dpr2 = 1, m = 0, light = false, aside = 0) {
   const pull = 1 - 1 / (o.zoom || 1), k = light && pull ? ZOOMED : fine(w, h, dpr2), cut2 = light && !pull ? cutOf(w, h, r, o.bezel, k) : null;
-  return once(["bend", ...sizeOf(w, h, cut2), r, k, m, light, aside, o.bezel, o.depth, o.gap, o.ior, o.profile, o.most, o.near, o.least, pull], () => {
-    const bend = bendTable(o), max = Math.max(o.least || 0, Math.hypot(bend.max, 2 * aside) + Math.abs(pull) * (Math.max(w, h) / 2 + m)) || 1, band = bandOf(w, h, o);
+  return once(["bend", ...sizeOf(w, h, cut2), r, k, m, light, aside, o.bezel, o.depth, o.gap, o.ior, o.profile, o.most, o.near, pull], () => {
+    const bend = bendTable(o), max = Math.hypot(bend.max, 2 * aside) + Math.abs(pull) * (Math.max(w, h) / 2 + m) || 1, band = bandOf(w, h, o);
     const shaped = !!(light && m), cover = shaped ? (d) => Math.max(0, Math.min(1, d * k + 0.5)) : void 0, made4 = { m, shaped, out: bend.out };
     const near = o.near && ((d) => {
       const t = Math.max(0, Math.min(1, (1 - d / o.bezel) / 0.35));
@@ -281,11 +286,11 @@ function boxBend(w, h, r, o, dpr2 = 1, m = 0, light = false, aside = 0) {
       v.y = q.y * s - q.x * t;
     }, cover, near || void 0) };
     const W = Math.round((w + m * 2) * k), H = Math.round((h + m * 2) * k), px2 = (i) => w / 2 + m - (i % W + 0.5) / k, py = (i) => h / 2 + m - ((i / W | 0) + 0.5) / k;
-    return { ...made4, ...bendImage(W, H, max, (put2) => {
-      for (let i = 0; i < W * H; i++) put2(i, px2(i) * pull, py(i) * pull);
+    return { ...made4, ...bendImage(W, H, max, (put) => {
+      for (let i = 0; i < W * H; i++) put(i, px2(i) * pull, py(i) * pull);
       walkBox(w, h, r, o.bezel, [-m, w + m * 2, W], [-m, h + m * 2, H], (i, d, q) => {
         const s = bend.at(d);
-        put2(i, q.x * s + px2(i) * pull, q.y * s + py(i) * pull, cover == null ? void 0 : cover(d));
+        put(i, q.x * s + px2(i) * pull, q.y * s + py(i) * pull, cover == null ? void 0 : cover(d));
       });
     }) };
   });
@@ -306,17 +311,24 @@ function boxTurn(w, h, r, o, dpr2 = 1, m = 0, light = false) {
 function boxTwins(w, h, r, o, dpr2, m, light) {
   return { ...boxBend(w, h, r, o, dpr2, m, light, -o.rainbow), blue: boxBend(w, h, r, o, dpr2, m, light, o.rainbow) };
 }
-function boxLoupe(w, h, r, o, hues, k, m) {
-  return once(["loupe", w, h, r, k, m, o.bezel, o.depth, o.gap, o.ior, o.profile, hues], () => {
-    const bend = bendTable(o), max = bend.max * (1 + Math.max(...hues.map(Math.abs))), W = Math.round((w + m * 2) * k), H = Math.round((h + m * 2) * k);
+function boxLoupe(w, h, r, o, band, k, m) {
+  return once(["loupe", w, h, r, k, m, band, o.bezel, o.depth, o.gap, o.ior, o.profile], () => {
+    const bend = bendTable(o), W = Math.round((w + m * 2) * k), H = Math.round((h + m * 2) * k);
     const near = (d) => {
       const t = Math.max(0, Math.min(1, (1 - d / o.bezel) / 0.16));
       return t * t * (3 - 2 * t);
     };
-    return hues.map((hue) => ({ m, c: 0, shaped: true, out: 0, ...bendImage(W, H, max, (put2) => walkBox(w, h, r, o.bezel, [-m, w + m * 2, W], [-m, h + m * 2, H], (i, d, q, x, y) => {
-      const s = bend.at(d) * (1 + hue * (x * 2 / w - 1) * (y * 2 / h - 1));
-      put2(i, q.x * s, q.y * s, Math.max(0, Math.min(1, d * k + 0.5)), near(d));
-    }), true) }));
+    const map = (max, edge, at) => ({ m, c: 0, ...bendImage(W, H, max, (put) => walkBox(w, h, r, edge, [-m, w + m * 2, W], [-m, h + m * 2, H], (i, d, q) => at(put, i, d, q)), true) });
+    return {
+      bend: map(bend.max, o.bezel, (put, i, d, q) => {
+        const s = bend.at(d);
+        put(i, q.x * s, q.y * s, Math.max(0, Math.min(1, d * k + 0.5)), near(d));
+      }),
+      turn: map(1, band, (put, i, d, q) => {
+        const s = fade(d, band);
+        put(i, q.y * s, -q.x * s);
+      })
+    };
   });
 }
 function slopeOf(f2, W, H, i, n2) {
@@ -328,22 +340,22 @@ function slopeOf(f2, W, H, i, n2) {
 }
 function fieldBend(d, soft2, W, H, k, o) {
   const bend = bendTable(o), n2 = { x: 0, y: 0 }, full = 2 / k;
-  return { m: 0, ...bendImage(W, H, bend.max || 1, (put2) => {
+  return { m: 0, ...bendImage(W, H, bend.max || 1, (put) => {
     for (let i = 0; i < d.length; i++) {
       if (d[i] <= 0) continue;
       const flat = Math.min(1, slopeOf(soft2, W, H, i, n2) / full), v = bend.at(d[i]) * flat;
-      put2(i, n2.x * v, n2.y * v);
+      put(i, n2.x * v, n2.y * v);
     }
   }) };
 }
 function fieldTurn(d, soft2, W, H, k, band) {
   const n2 = { x: 0, y: 0 };
-  return { m: 0, ...bendImage(W, H, 1, (put2) => {
+  return { m: 0, ...bendImage(W, H, 1, (put) => {
     for (let i = 0; i < d.length; i++) {
       if (d[i] <= 0 || d[i] >= band) continue;
       slopeOf(soft2, W, H, i, n2);
       const v = fade(d[i], band);
-      put2(i, n2.y * v, -n2.x * v);
+      put(i, n2.y * v, -n2.x * v);
     }
   }) };
 }
@@ -381,22 +393,6 @@ function putLight(p, i, white, black) {
   p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = v;
   p[i * 4 + 3] = Math.round(a * 255);
 }
-var FREE = 40;
-var freeMap = () => once(["free"], () => {
-  const c = canvas(FREE, FREE), x = pen(c), img = x.createImageData(FREE, FREE);
-  for (let i = 0; i < FREE * FREE; i++) {
-    const u = (i % FREE + 0.5) / FREE * 2 - 1, v = ((i / FREE | 0) + 0.5) / FREE * 2 - 1, f2 = ((1 - u * u) * (1 - v * v)) ** 2;
-    img.data.set([255 * f2, 255 * f2 * f2, 0, 255], i * 4);
-  }
-  x.putImageData(img, 0, 0);
-  return c.toDataURL();
-});
-var rampMap = () => once(["ramp"], () => {
-  const c = canvas(52, 52), x = pen(c), img = x.createImageData(52, 52);
-  for (let i = 0; i < 2704; i++) img.data.set([i % 52 * 5, (i / 52 | 0) * 5, 0, 255], i * 4);
-  x.putImageData(img, 0, 0);
-  return c.toDataURL();
-});
 var HAIR = 1;
 var EDGE = 9;
 function boxLight(w, h, r, o, dpr2, whole = false) {
@@ -416,7 +412,7 @@ function engineOf() {
 }
 var pocket = engineOf() === "live" && /Android/.test(navigator.userAgent);
 var config = { engine: engineOf(), source: null, speed: 1 };
-var numeric = ["bezel", "depth", "gap", "ior", "blur", "contrast", "saturate", "rainbow", "light", "shine", "glow", "rim", "scale", "shade", "back", "side", "radius", "amount", "zoom", "bright", "round", "grow", "wide", "rush", "glint", "speed", "stretch", "bar", "smear", "veil", "frost", "sway"];
+var numeric = ["bezel", "depth", "gap", "ior", "blur", "contrast", "saturate", "rainbow", "light", "shine", "glow", "rim", "scale", "shade", "back", "side", "radius", "amount", "zoom", "bright", "round", "grow", "wide", "rush", "glint", "speed", "stretch", "bar", "smear", "veil", "frost"];
 function cssOptions(el, prefix = "--glass-") {
   const cs = getComputedStyle(el), out = {};
   for (const k of numeric) {
@@ -575,64 +571,6 @@ function pictures(m, result, kids) {
   return list;
 }
 var CENTRE = 128 / 255;
-var put = (e, a) => {
-  for (const k in a) e.setAttribute(k, typeof a[k] === "number" ? +a[k].toFixed(3) : a[k]);
-};
-var Loose = class {
-  /** scale: that of the displacement it is used for. */
-  constructor(kids, scale, name, href) {
-    this.kids = kids;
-    this.scale = scale;
-    this.name = name;
-    this.free = node("feImage", { href, preserveAspectRatio: "none", result: name + "-" }, kids);
-    this.far = node("feColorMatrix", { in: name + "-", x: 0, y: 0, result: name }, kids);
-  }
-  /** Adds it to the map `to`. A map may be see-through where there is no glass, and a sum of such maps would be wrong at its edge. */
-  add(to, shaped) {
-    if (shaped) node("feColorMatrix", { in: to, values: "1 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 1", result: to + "1" }, this.kids);
-    node("feComposite", { in: shaped ? to + "1" : to, in2: this.name, operator: "arithmetic", k1: 0, k2: 1, k3: 1, k4: -CENTRE, result: to + this.name }, this.kids);
-    return to + this.name;
-  }
-  /** The filter covers W x H, and what is moved is a box in it. */
-  lay(W, H, x, y, w, h) {
-    put(this.far, { width: W, height: H });
-    put(this.free, { x, y, width: w, height: h });
-  }
-  say(...rows) {
-    const values = rows.map((r) => r.map((v) => +v.toFixed(5)).join(" ")).join(" ") + " 0 0 0 0 0 0 0 0 0 1";
-    if (values !== this.was) this.far.setAttribute("values", this.was = values);
-  }
-};
-var Swim = class extends Loose {
-  constructor(kids, scale) {
-    super(kids, scale, "far", freeMap());
-    this.put([0, 0, 0, 0]);
-  }
-  /** at: what Sway.at says, in px of the glass. */
-  put(at) {
-    this.at = at;
-    const [a, b, c, d] = at, s = this.scale, row = (out, mid2) => [-out / s, (out - mid2) / s, 0, 0, CENTRE];
-    this.say(row(a, c), row(b, d));
-  }
-};
-var Swell = class extends Loose {
-  constructor(kids, scale, melt) {
-    super(kids, scale, "near", rampMap());
-    this.melt = melt;
-    const add = (tag, a) => node(tag, { ...a, result: "large" }, kids);
-    add("feDisplacementMap", { in: "SourceGraphic", in2: "near", xChannelSelector: "R", yChannelSelector: "G", scale });
-    this.soft = [0, 1].map(() => add("feGaussianBlur", { in: "large", stdDeviation: 0 }));
-    this.put(1, 0, 0);
-  }
-  put(z, w, h) {
-    const q = (1 - 1 / z) / this.scale, s = (this.melt * Math.min(1, (z - 1) * 10)).toFixed(2);
-    this.say([-q * w, 0, 0, 0, CENTRE + q * w / 2], [0, -q * h, 0, 0, CENTRE + q * h / 2]);
-    if (s !== this.s) {
-      this.s = s;
-      this.soft.forEach((e, i) => e.setAttribute("stdDeviation", i ? `0 ${s}` : `${s} 0`));
-    }
-  }
-};
 var Lens = class {
   /** `boxed`: it is put on something with a box of its own, a copy of the page, and not on what lies behind an element. */
   constructor(boxed = config.engine === "copy") {
@@ -670,10 +608,8 @@ var Lens = class {
    * `blur` puts the frost inside the filter. Safari misplaces url() when it comes after
    * a blur() in the same list, so copies are blurred here and only live glass uses blur().
    * `melt` is a last blur that hides the single pixels; glass that magnifies needs a little more.
-   * `sways`: the page may be moved in it. `swells`: a part of it may be seen larger, and nothing is moved further than that for it.
    */
-  set(map, w, h, { turn = null, pad = 0, blur = null, melt = 0.4, on = null, sways = false, swells = 0 } = {}) {
-    var _a;
+  set(map, w, h, { turn = null, pad = 0, blur = null, melt = 0.4, on = null } = {}) {
     this.map = map;
     this.turned = turn;
     this.pad = pad;
@@ -684,18 +620,15 @@ var Lens = class {
     if (on) this.over(on, w, h);
     const kids = document.createDocumentFragment();
     const picture = (m, result) => this.pictures.push(...pictures(m, result, kids));
-    const push = (from, by2, result) => node("feDisplacementMap", { in: from, in2: by2, xChannelSelector: "R", yChannelSelector: "G", result }, kids);
+    const push = (from, by, result) => node("feDisplacementMap", { in: from, in2: by, xChannelSelector: "R", yChannelSelector: "G", result }, kids);
     const only2 = (from, r, g, b, result) => node("feColorMatrix", { in: from, type: "matrix", values: `${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0`, result }, kids);
     const add = (a, b, result) => node("feComposite", { in: a, in2: b, operator: "arithmetic", k1: 0, k2: 1, k3: 1, k4: 0, result }, kids);
     picture(map, "map");
     if (turn) picture(turn, "turn");
     else if (map.blue) picture(map.blue, "blue");
     this.fog = blur === null ? null : node("feGaussianBlur", { in: "SourceGraphic", stdDeviation: blur, result: "page" }, kids);
-    const was = (_a = this.swim) == null ? void 0 : _a.at, swim = this.swim = sways ? new Swim(kids, map.scale) : null, by = (name) => (swim == null ? void 0 : swim.add(name, map.shaped)) || name;
-    if (was) this.sway(was);
-    this.large = swells ? new Swell(kids, swells * 2, melt) : null;
-    const page = this.large ? "large" : this.fog ? "page" : "SourceGraphic";
-    this.bends = [push(page, by("map"), "bent")];
+    const page = this.fog ? "page" : "SourceGraphic";
+    this.bends = [push(page, "map", "bent")];
     this.taps = [];
     if (turn) {
       PRISM.forEach(([at, ...rgb], i) => {
@@ -704,7 +637,7 @@ var Lens = class {
         if (i) add(i > 1 ? "s1" : "c0", "c" + i, "s" + i);
       });
     } else if (map.blue) {
-      this.bends.push(push(page, by("blue"), "bent2"));
+      this.bends.push(push(page, "blue", "bent2"));
       only2("bent", 1, 0.5, 0, "c0");
       only2("bent2", 0, 0.5, 1, "c1");
       add("c0", "c1", "s1");
@@ -725,9 +658,7 @@ var Lens = class {
   }
   /** Puts the maps, or the parts they are cut into, where they belong. */
   lay(w, h) {
-    var _a;
     const { pad, on } = this;
-    (_a = this.swim) == null ? void 0 : _a.lay(w + pad * 2, h + pad * 2, pad, pad, w, h);
     for (const [m, p, el] of this.pictures) {
       const [x, W] = spanOf(p.x, w, m.c, m.m), [y, H] = spanOf(p.y, h, m.c, m.m), a = { x: pad + x - ((on == null ? void 0 : on.x) || 0), y: pad + y - ((on == null ? void 0 : on.y) || 0), width: W, height: H };
       for (const k in a) el.setAttribute(k, a[k]);
@@ -737,9 +668,9 @@ var Lens = class {
    * Leaves a hole in the glass, where the page is seen as it is. A hole cut with CSS would do, if Chromium did not
    * forget it as soon as one of the parents has round corners and hides what sticks out of them.
    * map: one that ends where its glass does, made for w x h. rect: where in this glass that lies now, null for no hole.
-   * k: how far the hole is open, 0..1. `only`: the other way round, then the glass is there and nowhere else.
+   * k: how far the hole is open, 0..1.
    */
-  hole(map, w, h, rect, k, only2) {
+  hole(map, w, h, rect, k) {
     var _a;
     if (!this.gap || !rect || this.gap.map !== map) {
       (_a = this.gap) == null ? void 0 : _a.nodes.forEach((e) => e.remove());
@@ -749,7 +680,7 @@ var Lens = class {
         return;
       }
       const kids = document.createDocumentFragment(), list = pictures(map, "hole", kids), open3 = node("feColorMatrix", { in: "hole", result: "open" }, kids);
-      node("feComposite", { in: "glass", in2: "open", operator: only2 ? "in" : "out" }, kids);
+      node("feComposite", { in: "glass", in2: "open", operator: "out" }, kids);
       this.gap = { map, list, open: open3, nodes: [...kids.children] };
       this.el.append(kids);
       this.size(this.w, this.h);
@@ -777,17 +708,6 @@ var Lens = class {
   /** How far the colours part along the rim, px to each side. Just as cheap. */
   part(px2) {
     for (const [at, el] of this.taps) el.setAttribute("scale", (2 * px2 * at).toFixed(2));
-  }
-  /** How far the page has been taken along, see sway.js. */
-  sway(at) {
-    var _a;
-    (_a = this.swim) == null ? void 0 : _a.put(at);
-  }
-  /** Everything that lies at `rect` is seen z times larger. */
-  swell(rect, z) {
-    var _a, _b;
-    (_a = this.large) == null ? void 0 : _a.lay(this.w, this.h, this.pad + rect.x, this.pad + rect.y, rect.w, rect.h);
-    (_b = this.large) == null ? void 0 : _b.put(z, rect.w, rect.h);
   }
   frost(blur) {
     var _a;
@@ -1267,10 +1187,10 @@ var Mirror = class {
     const k = f2.width / (this.frame.offsetWidth || f2.width || 1) || 1, z = this.zoom;
     const from = (a, size) => (size / 2 + (a - size / 2) * z) / k;
     const picture = /^(IMG|VIDEO|CANVAS)$/.test(this.source.tagName), q = picture ? z / k : 1;
-    const put2 = { width: (picture ? s.width : this.source.offsetWidth) * q, height: (picture ? s.height : this.source.offsetHeight) * q, left: from(s.left - f2.left, f2.width), top: from(s.top - f2.top, f2.height) };
+    const put = { width: (picture ? s.width : this.source.offsetWidth) * q, height: (picture ? s.height : this.source.offsetHeight) * q, left: from(s.left - f2.left, f2.width), top: from(s.top - f2.top, f2.height) };
     const own = getComputedStyle(this.source).filter, look3 = `${own === "none" ? "" : own} ${this.look}`.trim();
     if (look3 !== this.seen) this.el.style.filter = this.seen = look3;
-    const key = [put2.left, put2.top, put2.width, put2.height, f2.width, f2.height, f2.top > innerHeight + 60 || f2.bottom < -60].map((v) => Math.round(v * 20)).join(), moved2 = key !== this.was;
+    const key = [put.left, put.top, put.width, put.height, f2.width, f2.height, f2.top > innerHeight + 60 || f2.bottom < -60].map((v) => Math.round(v * 20)).join(), moved2 = key !== this.was;
     this.was = key;
     if (only2 && !moved2) return false;
     if (this.film) {
@@ -1281,14 +1201,14 @@ var Mirror = class {
         c.width = W;
         c.height = H;
       }
-      shoot(this.source, c.getContext("2d"), (put2.left + m) * d, (put2.top + m) * d, put2.width * d, put2.height * d);
+      shoot(this.source, c.getContext("2d"), (put.left + m) * d, (put.top + m) * d, put.width * d, put.height * d);
       return moved2;
     }
     if (!picture) {
       this.el.style.transformOrigin = "0 0";
       this.el.style.scale = Math.abs(k - 1) < 1e-4 ? "" : 1 / k;
     }
-    for (const p in put2) this.el.style.setProperty(p, put2[p].toFixed(2) + "px", "important");
+    for (const p in put) this.el.style.setProperty(p, put[p].toFixed(2) + "px", "important");
     return moved2;
   }
   /** The part of the letters that lies in this frame. Copying a shader's canvas is not free, so only if there is any. */
@@ -1333,7 +1253,7 @@ precision highp float;precision highp sampler2D;
 `;
 var QUAD = `${HEAD}uniform vec4 view,box;out vec2 p;
 void main(){p=mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_VertexID>>1));gl_Position=vec4(p.x/view.x*2.-1.,1.-p.y/view.y*2.,0,1);}`;
-var LENS = `struct Glass{vec4 spot,form,lens;vec2 part;vec4 sway;};
+var LENS = `struct Glass{vec4 spot,form,lens;vec2 part;};
 uniform sampler2D T;       // how far glass bends, from the rim to where the flat top begins. Every kind has a row
 float rim(vec2 q,vec2 h,float r,out vec2 n){
   vec2 e=abs(q)-h+r,s=vec2(q.x<0.?1.:-1.,q.y<0.?1.:-1.);
@@ -1341,22 +1261,15 @@ float rim(vec2 q,vec2 h,float r,out vec2 n){
   if(e.x>e.y){n=vec2(s.x,0);return r-e.x;}
   n=vec2(0,s.y);return r-e.y;
 }
-// How far the page has been taken along there. The same formula as in paint.js, freeMap()
-vec2 sway(Glass g,vec2 q){
-  vec2 u=(q-g.spot.xy)/(g.spot.zw*g.form.xy),e=max(vec2(0),1.-u*u);float f=e.x*e.y;f*=f;
-  return (g.sway.xy*(f-f*f)+g.sway.zw*f*f)*g.spot.zw*g.lens.y;
-}
 // How deep p is inside the glass, in px of the page. to: what is seen there, aside: how far from that blue looks; red looks as far the other way
-float bend(Glass g,vec2 p,out vec2 to,out vec2 aside){
+float through(Glass g,vec2 p,out vec2 to,out vec2 aside){
   vec2 q=(p-g.spot.xy)/g.spot.zw,n,m;float e=rim(q,g.form.xy,g.form.w,n),d=e;m=n;if(g.form.w>g.form.z)d=rim(q,g.form.xy,g.form.z,m);
   float s=d<g.lens.x?textureLod(T,vec2((clamp(d/g.lens.x,0.,1.)*255.+.5)/256.,g.lens.w),0.).x:0.,t=clamp((d/g.part.y-.68)/.32,0.,1.);
   to=p+(n*s-q*g.lens.z)*g.lens.y*g.spot.zw;aside=vec2(n.y,-n.x)*g.part.x*(1.-t*t*(3.-2.*t))*g.spot.zw;
   return d*length(m*g.spot.zw);
 }
-float through(Glass g,vec2 p,out vec2 to,out vec2 aside){float d=bend(g,p,to,aside);to-=sway(g,p);return d;}
 `;
 var ROWS = 32;
-var STILL = [0, 0, 0, 0];
 var Shader = class {
   constructor(canvas2) {
     this.gl = canvas2.getContext("webgl2", { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true });
@@ -1455,11 +1368,11 @@ var Shader = class {
   }
   /**
    * Says where a piece of glass is: name is that of a Glass in the shader.
-   * g: { x, y: its middle, sx, sy, w, h, r, k, pull, hue, band, sway, o: { bezel, depth, gap, ior, profile } }, see bed.js.
+   * g: { x, y: its middle, sx, sy, w, h, r, k, pull, hue, band, o: { bezel, depth, gap, ior, profile } }, see bed.js.
    */
   glass(program, name, g) {
     const { o } = g, wide = Math.min(Math.max(g.r, o.bezel), g.w / 2, g.h / 2);
-    this.set(program, { [name + ".spot"]: [g.x, g.y, g.sx, g.sy], [name + ".form"]: [g.w / 2, g.h / 2, g.r, wide], [name + ".lens"]: [Math.max(0.01, o.bezel), g.k, g.pull, this.row(o)], [name + ".part"]: [g.hue, Math.max(0.01, g.band)], [name + ".sway"]: g.sway || STILL });
+    this.set(program, { [name + ".spot"]: [g.x, g.y, g.sx, g.sy], [name + ".form"]: [g.w / 2, g.h / 2, g.r, wide], [name + ".lens"]: [Math.max(0.01, o.bezel), g.k, g.pull, this.row(o)], [name + ".part"]: [g.hue, Math.max(0.01, g.band)] });
   }
   /** Takes a picture in. False: the browser does not hand it over, not yet or not at all. `small`: with smaller copies of it, for where it is seen from afar or blurred. */
   picture(el, moving2, t = this.tex.A, small = !moving2) {
@@ -1630,7 +1543,7 @@ uniform vec4 look,tint,pill; // the bar's frost, colour and brightness, and how 
 uniform vec4 lit,lamp;     // the light on its edge: line, glow, thickness, hairline; how much comes out at the far side, how much goes all round, where the lamp is
 uniform vec4 ink,tab[${ITEMS}]; // where the picture of the labels lies; the middle of every label and half the room it has
 uniform float even;        // the bar's contrast
-uniform vec4 big;          // how much larger the labels are, and what lies under the bar, how many there are, how far the colours part, px of the bar per px
+uniform vec4 big;          // how much larger the labels are, how many there are, px of the bar per px, how wide the ring is in which they bend
 in vec2 p;out vec4 o;
 float base;
 // One of the smaller copies, without the corners that come out when it is simply enlarged: sixteen of its pixels, looked up in four places
@@ -1644,20 +1557,9 @@ vec4 pic(vec2 q,float far,bool fog){
   vec2 u=(q-at.xy)/at.zw,i=step(0.,u)*step(u,vec2(1));far+=base;float l=floor(far);vec4 c=fog?mix(even4(u,l),even4(u,l+1.),far-l):textureLod(A,u,far);c.a*=mix(1.,i.x*i.y,edge.y);
   c.rgb=clamp((dye*vec4(c.rgb,1)).rgb,0.,1.);return c;
 }
-// What lies at q, smeared over so many px. All colours are already multiplied by how much of them there is
-vec4 scene(vec2 q,float wide){
-  q-=sway(g,q);float soft=log2(clamp(wide*view.z,1.,16.));vec4 c=pic(q,soft,false);c.rgb*=c.a;
-  vec2 n,to,aside;float e=rim((q-b.spot.xy)/b.spot.zw,b.form.xy,b.form.z,n);
-  if(e>-max(1.5,wide*.6)){
-    through(b,q,to,aside);to-=(to-g.spot.xy)*(1.-1./big.x);float frost=look.x*1.55*view.z;vec4 f=pic(to,max(soft,log2(max(1.,frost))),frost>1.6);
-    f.rgb=(f.rgb-.5)*even+.5;f.rgb=clamp(mix(vec3(dot(f.rgb,vec3(.213,.715,.072))),f.rgb,look.y),0.,1.)*look.z;f.rgb=min(f.rgb,1.)*f.a;
-    f=tint+f*(1.-tint.a);c=mix(c,f,clamp(e*b.spot.w/max(wide,1./view.z)+.5,0.,1.));
-    // the light on the edge, the same as in paint.js
-    float d=e/big.w,s=dot(n,lamp.zw),far=(s>0.?1.:lamp.x)*pow(abs(s),1.6),fat=length(vec2(.62*lit.z*big.w,wide*.6)),a=(e-.75*lit.z*big.w)/fat,y=max(0.,d-.8)/2.8,h=(e+.2)/.55;
-    float l=lit.x*(.62*lit.z*big.w/fat)*exp(-a*a)*(lamp.y+(1.-lamp.y)*far),m=lit.y*exp(-y*y)*far,w=(l+m-l*m)*clamp(e/max(wide,1.)+.5,0.,1.),k=lit.w*exp(-h*h)/max(wide*1.4,1.);
-    c=vec4(w)+(1.-w)*(vec4(0,0,0,k)+c*(1.-k));
-  }
-  c=pill+c*(1.-pill.a);float fine=log2(max(1.,wide/big.x*float(textureSize(L,0).x)/ink.z));
+// What is printed at q
+vec4 print(vec2 q,float wide){
+  vec4 c=vec4(0);float fine=log2(max(1.,wide/big.x*float(textureSize(L,0).x)/ink.z));
   for(int i=0;i<${ITEMS};i++){
     if(float(i)>=big.y)break;
     vec2 u=(q-tab[i].xy)/big.x;if(abs(u.x)>tab[i].z||abs(u.y)>tab[i].w)continue;
@@ -1665,19 +1567,37 @@ vec4 scene(vec2 q,float wide){
   }
   return c;
 }
+// What lies at q, smeared over so many px. All colours are already multiplied by how much of them there is. bare: the same without the print
+vec4 scene(vec2 q,float wide,bool inked,out vec4 bare){
+  float soft=log2(clamp(wide*view.z,1.,16.));vec4 c=pic(q,soft,false);c.rgb*=c.a;
+  vec2 n,to,aside;float e=rim((q-b.spot.xy)/b.spot.zw,b.form.xy,b.form.z,n);
+  if(e>-max(1.5,wide*.6)){
+    through(b,q,to,aside);float frost=look.x*1.55*view.z;vec4 f=pic(to,max(soft,log2(max(1.,frost))),frost>1.6);
+    f.rgb=(f.rgb-.5)*even+.5;f.rgb=clamp(mix(vec3(dot(f.rgb,vec3(.213,.715,.072))),f.rgb,look.y),0.,1.)*look.z;f.rgb=min(f.rgb,1.)*f.a;
+    f=tint+f*(1.-tint.a);c=mix(c,f,clamp(e*b.spot.w/max(wide,1./view.z)+.5,0.,1.));
+    // the light on the edge, the same as in paint.js
+    float d=e/big.z,s=dot(n,lamp.zw),far=(s>0.?1.:lamp.x)*pow(abs(s),1.6),fat=length(vec2(.62*lit.z*big.z,wide*.6)),a=(e-.75*lit.z*big.z)/fat,y=max(0.,d-.8)/2.8,h=(e+.2)/.55;
+    float l=lit.x*(.62*lit.z*big.z/fat)*exp(-a*a)*(lamp.y+(1.-lamp.y)*far),m=lit.y*exp(-y*y)*far,w=(l+m-l*m)*clamp(e/max(wide,1.)+.5,0.,1.),k=lit.w*exp(-h*h)/max(wide*1.4,1.);
+    c=vec4(w)+(1.-w)*(vec4(0,0,0,k)+c*(1.-k));
+  }
+  bare=pill+c*(1.-pill.a);if(!inked)return bare;
+  vec4 t=print(q,wide);return t+bare*(1.-t.a);
+}
 const vec4 way[7]=vec4[7](${READINGS2.map((r) => `vec4(${r.map((v) => v.toFixed(5)).join()})`).join()});
 void main(){
   base=view.w<.5?0.:log2(max(1.,max(float(textureSize(A,0).x)/at.z,float(textureSize(A,0).y)/at.w)/view.z));
-  vec2 to,aside;float d=bend(g,p,to,aside),wide=max(length(dFdx(to)),length(dFdy(to)));o=vec4(0);
+  vec2 to,aside;float d=through(g,p,to,aside),wide=max(length(dFdx(to)),length(dFdy(to)));o=vec4(0);
   if(d*view.z<-.5)return;
-  vec2 v=to-p;vec4 c;
-  if(dot(v,v)*view.z*view.z<.0025)c=scene(p,0.);
+  // in the ring the print bends like everything else, and further in it lies still on top
+  vec2 n;float part=length(aside),still=clamp((rim((p-g.spot.xy)/g.spot.zw,g.form.xy,g.form.z,n)-big.w)*view.z+.5,0.,1.);vec4 c=vec4(0),bare=c,b1;bool inked=still<1.;
+  if(part*view.z<.05)c=scene(to,length(to-p)*view.z<.05?0.:wide,inked,bare);
   else{
     // every reading is as wide as the step to the next one: so the colours run into each other
-    vec2 q=(p-g.spot.xy)/(g.spot.zw*g.form.xy);float hue=big.z*q.x*q.y;wide=max(wide,length(v)*abs(hue)*.3);c=vec4(0);
-    for(int i=0;i<7;i++){vec4 s=scene(p+v*(1.+hue*way[i].x),wide);c+=vec4(s.rgb*way[i].yzw,s.a/7.);}
+    wide=max(wide,part*.3);
+    for(int i=0;i<7;i++){vec4 s=scene(to-aside*way[i].x,wide,inked,b1),w=vec4(way[i].yzw,1./7.);c+=s*w;bare+=b1*w;}
   }
-  vec2 n;float cover=clamp(d*view.z+.5,0.,1.)*look.w;
+  if(still>0.){vec4 t=print(p,0.);c=mix(c,t+bare*(1.-t.a),still);}
+  float cover=clamp(d*view.z+.5,0.,1.)*look.w;
   if(view.w>.5)cover*=clamp(rim(p-area.xy,area.zw,edge.x,n)*view.z+.5,0.,1.);
   o=min(c,1.)*cover;
 }`];
@@ -1700,7 +1620,7 @@ function drawEye(sheet2, eye, g, values) {
     lit: [Math.min(1, l.shine), Math.min(1, l.glow), l.rim, l.shade],
     lamp: [l.back, l.side, -Math.sin(l.light * rad), Math.cos(l.light * rad)],
     ink: [s.ink.x, s.ink.y, s.ink.w, s.ink.h],
-    big: [s.big, s.ink.canvas ? tabs.length : 0, s.hue, s.fine]
+    big: [s.big, s.ink.canvas ? tabs.length : 0, s.fine, s.ring]
   });
   gl.uniform4fv(eye.at["tab[0]"], list);
   gl.enable(gl.BLEND);
@@ -1919,7 +1839,7 @@ vec4 pic(vec2 q,float far){vec2 u=(q-at.xy)/at.zw,i=step(0.,u)*step(u,vec2(1));r
 float both(vec2 p,out vec2 to,out vec2 aside){
   vec2 z=g.spot.zw,q=(p-g.spot.xy)/z,n,m;float a=rim(q,g.form.xy,g.form.z,n),b=rim(q-mate.xy,mate.zw,neck.x,m),t=max(0.,neck.y-abs(a-b))/neck.y,d=max(a,b)+t*t*neck.y*.25;
   n=mix(m,n,a>b?1.-t*.5:t*.5);n/=max(length(n),1e-3);
-  to=p+n*(d<g.lens.x?textureLod(T,vec2((clamp(d/g.lens.x,0.,1.)*255.+.5)/256.,g.lens.w),0.).x:0.)*g.lens.y*z-sway(g,p);aside=vec2(0);
+  to=p+n*(d<g.lens.x?textureLod(T,vec2((clamp(d/g.lens.x,0.,1.)*255.+.5)/256.,g.lens.w),0.).x:0.)*g.lens.y*z;aside=vec2(0);
   return d*length(n*z);
 }
 void main(){
@@ -2324,10 +2244,7 @@ var Bed = class {
     if (el.parentNode !== source.parentNode) this.attach();
     if (this.dim !== shown) el.style.opacity = this.dim = shown;
     if (this.level !== cs.zIndex) el.style.zIndex = this.level = cs.zIndex;
-    const laid = this.lay(s, list, q), seen = list.filter((g) => {
-      var _a2;
-      return g.seen > 0.01 && (g.k > 3e-3 || g.blur || ((_a2 = g.sway) == null ? void 0 : _a2.some((v) => v)) || g.contrast !== 1 || g.saturate !== 1 || g.bright !== 1);
-    });
+    const laid = this.lay(s, list, q), seen = list.filter((g) => g.seen > 0.01 && (g.k > 3e-3 || g.blur || g.contrast !== 1 || g.saturate !== 1 || g.bright !== 1));
     const ink2 = ((_a = seen.find((g) => g.sight)) == null ? void 0 : _a.sight.ink) || ((_b = [...panes2].find((p) => {
       var _a2;
       return (_a2 = p.drop) == null ? void 0 : _a2.stamp;
@@ -2335,7 +2252,7 @@ var Bed = class {
     if (ink2 && sheet2.eye) stamped(sheet2, ink2);
     const key = seen.map((g) => {
       var _a2;
-      return [round(g.x, 50), round(g.y, 50), round(g.sx, 4e3), round(g.sy, 4e3), g.w, g.h, round(g.r, 20), round(g.k, 1e3), round(g.hue, 100), round(g.blur, 50), round(g.contrast, 500), round(g.saturate, 500), round(g.bright, 500), round(g.seen, 250), g.mate && [g.mate.x, g.mate.y, g.mate.w, g.mate.r, g.mate.soft].map((v) => round(v, 50)), g.pull, g.sway && g.sway.map((v) => round(v, 20)), g.o.bezel, g.o.depth, g.o.gap, g.o.ior, g.o.profile, (_a2 = g.sight) == null ? void 0 : _a2.key].join();
+      return [round(g.x, 50), round(g.y, 50), round(g.sx, 4e3), round(g.sy, 4e3), g.w, g.h, round(g.r, 20), round(g.k, 1e3), round(g.hue, 100), round(g.blur, 50), round(g.contrast, 500), round(g.saturate, 500), round(g.bright, 500), round(g.seen, 250), g.mate && [g.mate.x, g.mate.y, g.mate.w, g.mate.r, g.mate.soft].map((v) => round(v, 50)), g.pull, g.o.bezel, g.o.depth, g.o.gap, g.o.ior, g.o.profile, (_a2 = g.sight) == null ? void 0 : _a2.key].join();
     }).join(";") + cs.filter + cs.objectPosition + cs.objectFit;
     for (const it of afloat) if (it.source === source) it.under(seen, s.left, s.top);
     const moved2 = key !== this.was, first = this.was == null;
@@ -2397,16 +2314,16 @@ var Bed = class {
       for (const e of p.path) seen *= +getComputedStyle(e).opacity;
       if (melt) {
         const k = r.width / p.pane.offsetWidth, { a, b: m, soft: soft2 } = melt, x2 = r.left - s.left - p.area.x * k, y2 = r.top - s.top - p.area.y * k;
-        out.push({ x: x2 + a.x * k, y: y2 + a.y * k, sx: k, sy: k, w: a.w, h: a.h, r: Math.min(a.r, a.w / 2, a.h / 2), mate: m && { ...m, x: m.x - a.x, y: m.y - a.y, soft: Math.max(0.01, soft2) }, sway: now.sway, k: now.k, pull: 0, hue: 0, band: 1, blur: now.blur * k, contrast: now.contrast, saturate: now.saturate, bright: now.bright, seen, o, room: p.room.map((v, i) => (i % 2 ? y2 : x2) + v * k), el: p.el });
+        out.push({ x: x2 + a.x * k, y: y2 + a.y * k, sx: k, sy: k, w: a.w, h: a.h, r: Math.min(a.r, a.w / 2, a.h / 2), mate: m && { ...m, x: m.x - a.x, y: m.y - a.y, soft: Math.max(0.01, soft2) }, k: now.k, pull: 0, hue: 0, band: 1, blur: now.blur * k, contrast: now.contrast, saturate: now.saturate, bright: now.bright, seen, o, room: p.room.map((v, i) => (i % 2 ? y2 : x2) + v * k), el: p.el });
         continue;
       }
       const w = p.pane.offsetWidth, h = p.pane.offsetHeight, sx = r.width / w, sy = r.height / h, x = r.left - s.left, y = r.top - s.top, half = Math.min(w, h) / 2;
       const bezel = Math.min(o.bezel, half), gain = drop == null ? void 0 : drop.gain, more = { x: Math.max(12, w * 0.09) + (gain ? gain.x * 1.6 : 0), y: Math.max(12, h * 0.09) + (gain ? gain.y * 1.6 : 0) };
-      out.push({ x: x + r.width / 2, y: y + r.height / 2, sx, sy, w, h, r: b.r > Math.min(b.w, b.h) / 2 - 0.5 ? half : Math.min(b.r, half), sway: now.sway, k: now.k, pull: 1 - 1 / o.zoom, hue: now.hue, band: bezel / 2, blur: now.blur * sx, contrast: now.contrast, saturate: now.saturate, bright: now.bright, seen, o: { ...o, bezel }, more, el: p.el });
+      out.push({ x: x + r.width / 2, y: y + r.height / 2, sx, sy, w, h, r: b.r > Math.min(b.w, b.h) / 2 - 0.5 ? half : Math.min(b.r, half), k: now.k, pull: 1 - 1 / o.zoom, hue: now.hue, band: bezel / 2, blur: now.blur * sx, contrast: now.contrast, saturate: now.saturate, bright: now.bright, seen, o: { ...o, bezel }, more, el: p.el });
       const d = drop == null ? void 0 : drop.spot;
       if (!d) continue;
       const { box, shape: f2 } = d, sight = d.sight && moved(d.sight, x, y, sx, sy);
-      out.push({ sight, x: x + (box.x + box.w / 2) * sx, y: y + (box.y + box.h / 2) * sy, sx: box.w / f2.W * sx, sy: box.h / f2.H * sy, w: f2.W, h: f2.H, r: f2.R, sway: d.sway, k: d.k, pull: 0, hue: d.hue, band: f2.band, blur: d.blur * sx, contrast: d.contrast ?? 1, saturate: d.saturate, bright: d.bright, seen: seen * d.there, o: f2.o });
+      out.push({ sight, x: x + (box.x + box.w / 2) * sx, y: y + (box.y + box.h / 2) * sy, sx: box.w / f2.W * sx, sy: box.h / f2.H * sy, w: f2.W, h: f2.H, r: f2.R, k: d.k, pull: 0, hue: d.hue, band: f2.band, blur: d.blur * sx, contrast: d.contrast ?? 1, saturate: d.saturate, bright: d.bright, seen: seen * d.there, o: f2.o });
     }
     return out;
   }
@@ -2654,8 +2571,7 @@ lg-layer,.lg-ink *,.lg-bent *,.lg-glint{pointer-events:none!important}
 .lg-ink>*{scale:var(--lg-big,1)!important}
 
 .lg-tabs{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
-.lg-tabs>.lg-drop,.lg-tabs>.lg-veil,.lg-tabs>.lg-well,.lg-tabs>.lg-ink,.lg-tabs>.lg-top,.lg-tabs>.lg-pill{z-index:-1}
-.lg-well{position:absolute;display:none}.lg-well>*{position:absolute;inset:0;border-radius:inherit}
+.lg-tabs>.lg-drop,.lg-tabs>.lg-veil,.lg-tabs>.lg-ink,.lg-tabs>.lg-top,.lg-tabs>.lg-pill{z-index:-1}
 .lg-tabs [data-lg-item]{background:none!important;box-shadow:none!important}
 .lg-tabs[data-lg-accent] [data-lg-on]{color:var(--lg-accent)!important}
 .lg-tabs[data-lg-live] [data-lg-item]{color:var(--lg-idle)!important;transition:none!important}
@@ -2850,100 +2766,6 @@ var Appear = class {
   }
 };
 
-// src/sway.js
-var swaying = {
-  take: 0.035,
-  // s: as far as the glass goes in this time, the page goes along
-  most: 0.085,
-  far: 24,
-  // but at most so much of the smaller side of the glass, and no more than so many px
-  pace: 16,
-  size: 230,
-  // how quickly it sways in glass of this size, px. In a small piece it is quicker
-  out: 0.42,
-  mid: 0.3,
-  // how soon it is calm: further out, and in the middle
-  over: 1.7
-  // and so many times as far it may get when it runs on
-};
-var reachOf = (side, much) => Math.min(swaying.far, swaying.most * side) * swaying.over * much;
-var Sway = class {
-  constructor() {
-    this.out = [new Spring(), new Spring()];
-    this.mid = [new Spring(), new Spring()];
-  }
-  /** vx and vy: how fast the glass goes, px/s. side: its smaller side, px. much: 0 for a stone, 1 for water. */
-  step(dt, vx, vy, side, much = 1) {
-    const c = swaying, { out, mid: mid2 } = this, v = Math.hypot(vx, vy), reach = reachOf(side, much), most = reach / c.over, go = v > 1 && most ? most * Math.tanh(v * c.take * much / most) / v : 0;
-    const pace = c.pace * Math.max(0.8, Math.min(2, Math.sqrt(c.size / side)));
-    out[0].to = vx * go;
-    out[1].to = vy * go;
-    for (let left = dt, h; left > 1e-5; left -= h) {
-      h = Math.min(left, 6e-3);
-      for (const i of [0, 1]) {
-        out[i].step(h, pace * 1.25, c.out);
-        mid2[i].to = out[i].x;
-        mid2[i].step(h, pace, c.mid);
-      }
-    }
-    for (const s of [out, mid2]) {
-      const l = Math.hypot(s[0].x, s[1].x);
-      if (l > reach) for (const e of s) e.x *= reach / l;
-    }
-    if (this.still()) this.calm();
-    return this.at;
-  }
-  /** How far the page has gone along: further out across and down, and the same in the middle. */
-  get at() {
-    const { out: [a, b], mid: [c, d] } = this;
-    return [a.x, b.x, c.x, d.x];
-  }
-  still() {
-    return [...this.out, ...this.mid].every((s) => Math.abs(s.x) < 0.06 && Math.abs(s.to) < 0.06 && Math.abs(s.v) < 1.2);
-  }
-  calm() {
-    for (const s of [...this.out, ...this.mid]) s.jump(0);
-  }
-};
-
-// src/carried.js
-var Carried = class {
-  constructor(pane) {
-    this.pane = pane;
-    this.flow = new Sway();
-    this.at = this.where();
-    this.seen = this.at;
-    this.off = onMove(() => this.look());
-  }
-  /** Its middle, seen from the element it lies in: when a page is scrolled, the glass goes nowhere. */
-  where() {
-    const { el } = this.pane, a = el.getBoundingClientRect(), b = (el.parentElement || document.body).getBoundingClientRect();
-    return [a.left + a.width / 2 - b.left, a.top + a.height / 2 - b.top];
-  }
-  look() {
-    if (!this.pane.b || calm()) return false;
-    const now = this.where(), far = Math.hypot(now[0] - this.seen[0], now[1] - this.seen[1]);
-    this.seen = now;
-    if (far < 0.3) return false;
-    if (!this.busy) {
-      this.busy = true;
-      animate(this);
-    }
-    return true;
-  }
-  tick(dt) {
-    const { pane, flow, at } = this, now = this.at = this.where(), dx = now[0] - at[0], dy = now[1] - at[1], side = Math.min(pane.b.w, pane.b.h);
-    const jumped = Math.hypot(dx, dy) > 600;
-    pane.sway(flow.step(dt, jumped ? 0 : dx / dt, jumped ? 0 : dy / dt, side, pane.o.sway));
-    return this.busy = !flow.still();
-  }
-  end() {
-    stop(this);
-    this.off();
-    this.pane.sway([0, 0, 0, 0]);
-  }
-};
-
 // src/pane.js
 var defaults = {
   bezel: 21,
@@ -2955,7 +2777,7 @@ var defaults = {
   ior: 1.5,
   // refractive index: 1 air, 1.33 water, 1.5 glass, 2.4 diamond
   profile: "soft",
-  // round | soft | drop | lip
+  // round | soft | drop | lip, and the ones that are not surfaces, see optics.js
   blur: 1,
   // frost, px. This little takes the crumbs out of a busy picture; 0 is perfectly clear
   saturate: 1.5,
@@ -2967,8 +2789,6 @@ var defaults = {
   // how far the colours part along the rim, px
   zoom: 1,
   // above 1 the glass also magnifies
-  sway: 0,
-  // how much the page sways in it when it is carried about: 0 as in a window, 1 as in water
   scale: 1,
   // everything above that is in px, times this: for things that are drawn large
   light: 0,
@@ -2996,7 +2816,7 @@ var defaults = {
   // 0..1, fades the whole effect in and out
 };
 var THIN = 0.5;
-var needsMap = ["bezel", "depth", "gap", "ior", "profile", "radius", "zoom", "source", "sway"];
+var needsMap = ["bezel", "depth", "gap", "ior", "profile", "radius", "zoom", "source"];
 var twins = (o) => o.rainbow > 0 && o.rainbow <= o.blur && o.zoom === 1;
 var frosted = (o) => o.blur >= 1;
 var kind = (o) => [twins(o) && o.rainbow, !o.rainbow, frosted(o)].join();
@@ -3161,21 +2981,13 @@ var Pane = class {
     this.glass = [b, o, dpr2];
     this.grind(this.lens ||= new Lens(this.way === "copy"));
   }
-  /** Makes a lens into this piece of glass. `swells`: in a part of it the page is seen larger, and for that moved by so many px at most. */
-  grind(lens, swells = 0) {
+  /** Makes a lens into this piece of glass. */
+  grind(lens) {
     const [b, o, dpr2] = this.glass, copy = this.way === "copy", k = !copy && frosted(o) ? 1 : Math.min(2, dpr2), s = copy && o.zoom !== 1 && sourceOf(this.el, o.source);
     this.pad = copy ? Math.ceil(o.blur * 3) : 0;
     this.near = s && /^(IMG|VIDEO|CANVAS)$/.test(s.tagName) && /cover|contain|fill/.test(getComputedStyle(s).objectFit) ? o.zoom : 1;
-    const size = [b.w, b.h, b.r], rest2 = [k, 0, !copy], two = twins(o), sways = !copy && o.sway > 0, p = { ...o, zoom: this.near === 1 ? o.zoom : 1, least: sways ? reachOf(Math.min(b.w, b.h), o.sway) * 1.05 : 0 }, map = (two ? boxTwins : boxBend)(...size, p, ...rest2);
-    lens.set(map, b.w, b.h, { turn: o.rainbow && !two ? boxTurn(...size, o, ...rest2) : null, pad: this.pad, blur: copy ? o.blur : null, melt: this.near === 1 ? 0.4 + 0.6 * Math.min(1, Math.abs(o.zoom - 1)) : 0.4, sways, swells });
-  }
-  /** Where the page has swayed to in it, see sway.js. */
-  sway(at) {
-    var _a, _b;
-    if (this.now) {
-      this.now.sway = at;
-      (_a = this.bed) == null ? void 0 : _a.soon();
-    } else (_b = this.lens) == null ? void 0 : _b.sway(at);
+    const size = [b.w, b.h, b.r], rest2 = [k, 0, !copy], two = twins(o), p = { ...o, zoom: this.near === 1 ? o.zoom : 1 }, map = (two ? boxTwins : boxBend)(...size, p, ...rest2);
+    lens.set(map, b.w, b.h, { turn: o.rainbow && !two ? boxTurn(...size, o, ...rest2) : null, pad: this.pad, blur: copy ? o.blur : null, melt: this.near === 1 ? 0.4 + 0.6 * Math.min(1, Math.abs(o.zoom - 1)) : 0.4 });
   }
   shine(b, o, dpr2) {
     const t = boxLight(b.w, b.h, b.r, o, dpr2);
@@ -3183,25 +2995,20 @@ var Pane = class {
     setLight(this.light, t);
   }
   apply(o) {
-    var _a, _b, _c, _d, _e;
+    var _a, _b, _c, _d;
     if (!this.b) return;
-    if (o.sway > 0) this.flow ||= new Carried(this);
-    else if (this.flow) {
-      this.flow.end();
-      this.flow = null;
-    }
     const k = Math.max(0, Math.min(1, o.amount)) * (this.seen ?? 1), z = this.zoom = 1 / (1 - (1 - 1 / (this.near || 1)) * k);
     (_a = this.lens) == null ? void 0 : _a.strength(k * z);
     (_b = this.lens) == null ? void 0 : _b.part(o.rainbow * k);
     for (const e of [this.light, this.tint, this.cast]) if (e) e.style.opacity = k < 1 ? k : "";
     const f2 = { ...o, blur: k < 1 ? visible(o.blur * k) : o.blur, contrast: 1 + (o.contrast - 1) * k, saturate: 1 + (o.saturate - 1) * k, bright: 1 + (o.bright - 1) * k };
     if (this.bed) {
-      this.now = { sway: (_c = this.now) == null ? void 0 : _c.sway, k, hue: o.rainbow * k, blur: f2.blur, contrast: f2.contrast, saturate: f2.saturate, bright: f2.bright };
+      this.now = { k, hue: o.rainbow * k, blur: f2.blur, contrast: f2.contrast, saturate: f2.saturate, bright: f2.bright };
       return this.bed.soon();
     }
     if (this.covers && (k === 1 || this.way === "copy")) {
-      (_d = this.mirror) == null ? void 0 : _d.destroy();
-      (_e = this.bent) == null ? void 0 : _e.remove();
+      (_c = this.mirror) == null ? void 0 : _c.destroy();
+      (_d = this.bent) == null ? void 0 : _d.remove();
       this.mirror = this.bent = null;
       return setBackdrop(this.view, "none");
     }
@@ -3255,18 +3062,17 @@ var Pane = class {
     else if (this.way === "copy") (_b = this.mirror) == null ? void 0 : _b.sync();
   }
   destroy() {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e;
     this.dead = true;
-    (_a = this.flow) == null ? void 0 : _a.end();
-    (_b = this.come) == null ? void 0 : _b.destroy();
-    (_c = this.hand) == null ? void 0 : _c.end();
+    (_a = this.come) == null ? void 0 : _a.destroy();
+    (_b = this.hand) == null ? void 0 : _b.end();
     this.size.disconnect();
     this.keep.disconnect();
     this.offTheme();
     clearTimeout(this.later);
-    (_d = this.bed) == null ? void 0 : _d.leave(this);
-    (_e = this.mirror) == null ? void 0 : _e.destroy();
-    (_f = this.lens) == null ? void 0 : _f.destroy();
+    (_c = this.bed) == null ? void 0 : _c.leave(this);
+    (_d = this.mirror) == null ? void 0 : _d.destroy();
+    (_e = this.lens) == null ? void 0 : _e.destroy();
     this.pane.remove();
     this.el.classList.remove("lg-host");
     delete this.el.dataset.lgBare;
@@ -3424,7 +3230,7 @@ var Edge = class {
   walk({ w, h, r }, d, step) {
     const { X, Y, N: N2, M } = this, m = step + 1, L = d.x - m, R = d.x + d.w + m, T = d.y - m, B = d.y + d.h + m;
     let n2 = 0;
-    const put2 = (x, y, nx, ny) => {
+    const put = (x, y, nx, ny) => {
       X[n2] = x;
       Y[n2] = y;
       N2[n2] = nx;
@@ -3446,16 +3252,16 @@ var Edge = class {
       const near = cx + r > L && cx - r < R && cy + r > T && cy - r < B, k = near ? Math.max(2, Math.ceil(r * 1.571 / step)) : 3;
       for (let i = 1; i < k; i++) {
         const q = a + Math.PI / 2 * (i / k), c = Math.cos(q), s = Math.sin(q);
-        put2(cx + c * r, cy + s * r, -c, -s);
+        put(cx + c * r, cy + s * r, -c, -s);
       }
     };
-    run2(r, w - r, L, R, d.rx, T < 0 && B > 0, (x) => put2(x, 0, 0, 1));
+    run2(r, w - r, L, R, d.rx, T < 0 && B > 0, (x) => put(x, 0, 0, 1));
     bow2(w - r, r, -Math.PI / 2);
-    run2(r, h - r, T, B, d.ry, L < w && R > w, (y) => put2(w, y, -1, 0));
+    run2(r, h - r, T, B, d.ry, L < w && R > w, (y) => put(w, y, -1, 0));
     bow2(w - r, h - r, 0);
-    run2(w - r, r, L, R, d.rx, T < h && B > h, (x) => put2(x, h, 0, -1));
+    run2(w - r, r, L, R, d.rx, T < h && B > h, (x) => put(x, h, 0, -1));
     bow2(r, h - r, Math.PI / 2);
-    run2(h - r, r, T, B, d.ry, L < 0 && R > 0, (y) => put2(0, y, 1, 0));
+    run2(h - r, r, T, B, d.ry, L < 0 && R > 0, (y) => put(0, y, 1, 0));
     bow2(r, r, Math.PI);
     return n2;
   }
@@ -3656,8 +3462,6 @@ var dropDefaults = {
   // how quickly it flies to another place
   stretch: 1,
   // how much it gives on the way: 0 for a stone, 1 for water
-  sway: 1,
-  // how much the page sways in it while it travels, and after that
   fine: 0,
   melt: 0,
   // px of map per px of glass, and the last blur in px of the screen: a rim that bends hard needs more of both
@@ -3746,7 +3550,6 @@ var Drop = class {
     this.inks = [];
     this.rush = this.gleam = 0;
     this.m = new Water();
-    this.flow = new Sway();
     this.w = new Spring();
     this.h = new Spring();
     this.up = new Spring();
@@ -3939,14 +3742,11 @@ var Drop = class {
     this.rush += (v - this.rush) * (1 - Math.exp(-dt * (v > this.rush ? 22 : 7)));
     const go = o.glint ? 1 - Math.exp(-(m.v + Math.abs(up.v) * 24 * o.scale) / (170 * o.scale)) : 0;
     this.gleam += (go - this.gleam) * (1 - Math.exp(-dt * (go > this.gleam ? 20 : 5)));
-    const { flow } = this;
-    if (o.sway > 0) flow.step(dt, m.v * m.wx, m.v * m.wy, Math.min(w.x, h.x), o.sway);
-    const rest2 = m.still() && w.still() && h.still() && up.still(2e-3) && (this.rush < 0.02 && this.gleam < 0.01 && flow.still() || !up.to);
+    const rest2 = m.still() && w.still() && h.still() && up.still(2e-3) && (this.rush < 0.02 && this.gleam < 0.01 || !up.to);
     if (rest2) {
       m.jump(m.x.to, m.y.to);
       for (const s of [w, h, up]) s.jump(s.to);
       this.rush = this.gleam = 0;
-      flow.calm();
     }
     this.busy = !rest2;
     this.draw();
@@ -3981,10 +3781,10 @@ var Drop = class {
       const lens = this.way === "none" || this.drawn ? null : new Lens(copy), k = a.fine || Math.min(2, dpr());
       let pad = BLEED, shaped = false;
       if (lens) {
-        const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, strip2, k, BLEED, !copy) : null, sways = !copy && o.sway > 0, map = boxBend(W, H, R, { ...o, zoom: 1, least: sways ? reachOf(Math.min(W, H), o.sway) : 0 }, k, BLEED, !copy);
+        const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, strip2, k, BLEED, !copy) : null, map = boxBend(W, H, R, { ...o, zoom: 1 }, k, BLEED, !copy);
         pad += Math.ceil(map.out);
         shaped = map.shaped;
-        lens.set(map, W, H, { turn, pad, blur: copy && this.glass.blur ? this.glass.blur * z : null, melt: Math.max(0.4, a.melt / dpr()), sways });
+        lens.set(map, W, H, { turn, pad, blur: copy && this.glass.blur ? this.glass.blur * z : null, melt: Math.max(0.4, a.melt / dpr()) });
       }
       s = { W, H, R, o, lens, pad, band: bandOf(W, H, strip2), pull: pullOf(o), shaped, light: boxLight(W / z, H / z, R / z, a, dpr(), true), z, key };
       this.shapes.set(key, s);
@@ -4043,23 +3843,18 @@ var Drop = class {
       this.bent.style.filter = filterCss({ blur: 0, saturate: this.o.saturate }, ((_b = s.lens) == null ? void 0 : _b.url) || "");
     } else setBackdrop(this.bent, filterCss(g, ((_c = s.lens) == null ? void 0 : _c.url) || ""));
   }
-  /** How far the page has been taken along in it, in px of the lens: that is stretched by sx and sy. */
-  swayed(sx, sy) {
-    const [a, b, c, d] = this.flow.at;
-    return [a / sx, b / sy, c / sx, d / sy];
-  }
   /** Puts everything where it belongs now, and tells where that is: cx and cy are its middle, sx and sy how far it is stretched, k is how far it is up. */
   put() {
     const { m, w, h, o } = this, up = Math.max(0, this.up.x), k = Math.min(1, up), g = this.gain;
     const { x: cx, y: cy, w: ww, h: hh } = m.box(w.x + g.x * 2 * up, h.x + g.y * 2 * up, o.scale);
     this.use(this.lensFor(w.to, h.to, this.radius ?? 1e3, w.x));
     const s = this.now, sx = ww / s.W, sy = hh / s.H;
-    const put2 = (e, W, H) => {
+    const put = (e, W, H) => {
       e.style.transform = `translate(${(cx - W / 2).toFixed(2)}px,${(cy - H / 2).toFixed(2)}px) scale(${(ww / W).toFixed(4)},${(hh / H).toFixed(4)})`;
     };
-    put2(this.el, s.W, s.H);
-    put2(this.top, s.W, s.H);
-    put2(this.rest, w.to, h.to);
+    put(this.el, s.W, s.H);
+    put(this.top, s.W, s.H);
+    put(this.rest, w.to, h.to);
     if (this.lying !== s.key + this.radius) {
       this.lying = s.key + this.radius;
       Object.assign(this.rest.style, { width: w.to + "px", height: h.to + "px", borderRadius: (this.radius ?? 1e3) + "px" });
@@ -4067,7 +3862,7 @@ var Drop = class {
     return { s, up, k, cx, cy, sx, sy, box: { x: cx - ww / 2, y: cy - hh / 2, w: ww, h: hh, rx: s.R * sx, ry: s.R * sy } };
   }
   draw() {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     if (!this.placed) return;
     const { s, up, k, cx, cy, sx, sy, box } = this.put(), { m, o } = this, { w: ww, h: hh } = box;
     const seen = k > 4e-3;
@@ -4090,7 +3885,7 @@ var Drop = class {
     }
     const hue = o.rainbow * k * (1 + (o.rush - 1) * this.rush);
     if (bed) {
-      this.spot = seen ? { ...this.glass, box, shape: s, k, sway: this.swayed(sx, sy), hue: hue * o.scale * s.z, there: 0 } : null;
+      this.spot = seen ? { ...this.glass, box, shape: s, k, hue: hue * o.scale * s.z, there: 0 } : null;
       bed.soon();
     }
     (_b = s.print) == null ? void 0 : _b.draw(box, this.host, o.smear * k);
@@ -4103,23 +3898,22 @@ var Drop = class {
         this.k = k;
         (_c = s.lens) == null ? void 0 : _c.strength(k);
       }
-      (_d = s.lens) == null ? void 0 : _d.sway(this.swayed(sx, sy));
       if (Math.abs(hue - this.hue) * o.scale > 0.04) {
         this.hue = hue;
-        (_e = s.lens) == null ? void 0 : _e.part(hue * o.scale * s.z);
+        (_d = s.lens) == null ? void 0 : _d.part(hue * o.scale * s.z);
       }
-      (_f = this.glint) == null ? void 0 : _f.draw((m.x.x + m.y.x) * 0.4 / this.glint.rim + up * 0.12, o.glint * k * this.gleam);
+      (_e = this.glint) == null ? void 0 : _e.draw((m.x.x + m.y.x) * 0.4 / this.glint.rim + up * 0.12, o.glint * k * this.gleam);
       if (this.room && !this.drawn) {
         this.room.stay(cx, cy, sx, sy, s.pad + s.W / 2, s.pad + s.H / 2);
-        if (woke) (_g = this.mirror) == null ? void 0 : _g.sync();
+        if (woke) (_f = this.mirror) == null ? void 0 : _f.sync();
         if (this.mirror) Object.assign(this.ghost.style, { left: cx - ww / 2 + "px", top: cy - hh / 2 + "px", width: ww + "px", height: hh + "px", borderRadius: `${s.R * sx}px/${s.R * sy}px`, opacity: 1 - k });
       }
     }
-    if (open3) (_h = this.desks) == null ? void 0 : _h.forEach((d, i) => {
+    if (open3) (_g = this.desks) == null ? void 0 : _g.forEach((d, i) => {
       const q = i ? s.print.small : 1;
       d.stay(cx, cy, sx / q, sy / q, s.W / 2 * q, s.H / 2 * q);
     });
-    (_i = this.onframe) == null ? void 0 : _i.call(this, box, k, s.pad);
+    (_h = this.onframe) == null ? void 0 : _h.call(this, box, k, s.pad);
   }
   /** Safari and Firefox: a copy of the page under the drop, so it has something to bend. `own`: the source it was given, if any. */
   reflect(source, look3, own) {
@@ -4235,7 +4029,7 @@ async function stampOf(host, items, colour, k, room2) {
     const cs = getComputedStyle(el), solo = cs.visibility === "visible";
     if (cs.display === "none" || +cs.opacity === 0) return;
     const a = alpha * +cs.opacity, r = boxOf(rectIn(host, el)), dye = (c) => !own && c === ink2 ? colour : c, radius = cs.borderTopLeftRadius.includes("%") ? parseFloat(cs.borderTopLeftRadius) / 100 * Math.min(r.w, r.h) : parseFloat(cs.borderTopLeftRadius) || 0;
-    const put2 = (f2) => jobs2.push(() => {
+    const put = (f2) => jobs2.push(() => {
       pen2.globalAlpha = a;
       f2();
     });
@@ -4244,12 +4038,12 @@ async function stampOf(host, items, colour, k, room2) {
       const bg = rgba(cs.backgroundColor)[3] > 0, line2 = cs.borderTopStyle !== "none" ? parseFloat(cs.borderTopWidth) || 0 : 0;
       if (bg) own = true;
       const back = cs.backgroundColor, edge = dye(cs.borderTopColor);
-      if (bg) put2(() => {
+      if (bg) put(() => {
         pen2.fillStyle = back;
         round2(pen2, r.x, r.y, r.w, r.h, radius);
         pen2.fill();
       });
-      if (line2) put2(() => {
+      if (line2) put(() => {
         pen2.strokeStyle = edge;
         pen2.lineWidth = line2;
         round2(pen2, r.x + line2 / 2, r.y + line2 / 2, r.w - line2, r.h - line2, radius - line2 / 2);
@@ -4271,7 +4065,7 @@ async function stampOf(host, items, colour, k, room2) {
     }
     if (PICTURES[el.tagName]) {
       const f2 = solo && fitted(el, r.w, r.h);
-      if (f2) put2(() => {
+      if (f2) put(() => {
         pen2.save();
         round2(pen2, r.x, r.y, r.w, r.h, radius);
         pen2.clip();
@@ -4289,7 +4083,7 @@ async function stampOf(host, items, colour, k, room2) {
       const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, fill = !own && cs.color === ink2 ? colour : cs.color, space = parseFloat(cs.letterSpacing) || 0;
       const say = (text, at2) => {
         const q = boxOf(at2);
-        put2(() => {
+        put(() => {
           pen2.font = font;
           pen2.fillStyle = fill;
           pen2.textBaseline = "alphabetic";
@@ -4348,114 +4142,56 @@ async function stampOf(host, items, colour, k, room2) {
 var ITEM = 56;
 var loupeDefaults = {
   ...dropDefaults,
-  bezel: 13.9,
-  depth: 19.5,
+  bezel: 26,
+  depth: 4.4,
   gap: 0,
-  profile: "dome",
-  rainbow: 1,
-  // how far the colours part, 1 is as far as in nature's own prisms: more than half of the bend
-  zoom: 1.2,
+  profile: "ring",
   grow: 0.196,
   wide: 1.1
 };
+var BAND = 0.46;
+var RING = 0.38;
 var Eye = class {
-  constructor({ W, H, R }, o, k, melt) {
-    const maps = boxLoupe(W, H, R, o, READINGS2.map(([t]) => t * o.rainbow), k, BLEED), id = nextId(), kids = document.createDocumentFragment();
+  /** maps: see boxLoupe. melt: a last blur that hides the single pixels. */
+  constructor({ W, H }, maps, melt) {
+    const id = nextId(), kids = document.createDocumentFragment(), all3 = { x: 0, y: 0, width: W + BLEED * 2, height: H + BLEED * 2 };
     const set = (tag, a) => node(tag, a, kids), matrix = (from, values, result) => set("feColorMatrix", { in: from, values, result }), alpha = (blue) => `0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${blue}`;
     const mix4 = (a, operator, b, result) => set("feComposite", { in: a, in2: b, operator, result, ...operator === "arithmetic" && { k1: 0, k2: 1, k3: 1, k4: 0 } });
+    const push = (from, by, result) => set("feDisplacementMap", { in: from, in2: by, xChannelSelector: "R", yChannelSelector: "G", result });
     this.url = `url(#${id})`;
-    this.map = maps[3];
-    this.scale = maps[3].scale;
-    this.melt = melt;
-    this.el = node("filter", { id, x: 0, y: 0, width: W + BLEED * 2, height: H + BLEED * 2, filterUnits: "userSpaceOnUse", primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" }, shelf2());
-    const far = 2 * Math.max(1, reachOf(Math.min(W, H), o.sway));
-    this.swim = new Swim(kids, far);
-    this.swim.lay(W + BLEED * 2, H + BLEED * 2, BLEED, BLEED, W, H);
-    set("feDisplacementMap", { in: "SourceGraphic", in2: "far", xChannelSelector: "R", yChannelSelector: "G", scale: far, result: "page" });
-    this.bends = READINGS2.map(([, ...rgb], i) => {
-      for (const [, , el2] of pictures(maps[i], "m" + i, kids)) for (const [n2, v] of [["x", 0], ["y", 0], ["width", W + BLEED * 2], ["height", H + BLEED * 2]]) el2.setAttribute(n2, v);
-      const el = set("feDisplacementMap", { in: "page", in2: "m" + i, xChannelSelector: "R", yChannelSelector: "G", result: "b" + i });
-      matrix("b" + i, rgb.map((v, c) => [0, 1, 2, 3, 4].map((n2) => n2 === c ? +v.toFixed(4) : 0).join(" ")).join(" ") + " 0 0 0 1 0", "c" + i);
+    this.scale = maps.bend.scale;
+    this.el = node("filter", { id, ...all3, filterUnits: "userSpaceOnUse", primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" }, shelf2());
+    for (const name of ["bend", "turn"]) for (const [, , el] of pictures(maps[name], name, kids)) for (const n2 in all3) el.setAttribute(n2, all3[n2]);
+    this.bent = push("SourceGraphic", "bend", "bent");
+    this.taps = [];
+    READINGS2.forEach(([at, ...rgb], i) => {
+      if (at) this.taps.push([at, push("bent", "turn", "b" + i)]);
+      matrix(at ? "b" + i : "bent", rgb.map((v, c) => [0, 1, 2, 3, 4].map((n2) => n2 === c ? +v.toFixed(4) : 0).join(" ")).join(" ") + " 0 0 0 1 0", "c" + i);
       if (i) mix4(i > 1 ? "s" + (i - 1) : "c0", "arithmetic", "c" + i, "s" + i);
-      return el;
     });
-    mix4("s" + (READINGS2.length - 1), "in", "m3", "soft");
+    mix4("s" + (READINGS2.length - 1), "in", "bend", "soft");
     for (const by of [`${melt} 0`, `0 ${melt}`]) set("feGaussianBlur", { in: "soft", stdDeviation: by, result: "soft" });
-    matrix("m3", alpha("1 0 0"), "rim");
+    matrix("bend", alpha("1 0 0"), "rim");
     mix4("soft", "in", "rim", "outer");
-    this.soft = [0, 1].map(() => set("feGaussianBlur", { in: "page", stdDeviation: 0, result: "page" }));
-    matrix("m3", alpha("-1 1 0"), "mid");
-    mix4("page", "in", "mid", "inner");
+    matrix("bend", alpha("-1 1 0"), "mid");
+    mix4("SourceGraphic", "in", "mid", "inner");
     mix4("outer", "arithmetic", "inner", "all");
     this.el.replaceChildren(kids);
   }
   strength(k) {
-    for (const e of this.bends) e.setAttribute("scale", (this.scale * k).toFixed(2));
+    this.bent.setAttribute("scale", (this.scale * k).toFixed(2));
   }
-  sway(at) {
-    this.swim.put(at);
-    const s = (this.melt * Math.min(1, Math.max(...at.map(Math.abs)) / 1.5)).toFixed(2);
-    if (s === this.s) return;
-    this.s = s;
-    this.soft.forEach((e, i) => e.setAttribute("stdDeviation", i ? `0 ${s}` : `${s} 0`));
+  /** How far the colours part along the rim, px to each side: red one way, blue the other. */
+  part(px2) {
+    for (const [at, el] of this.taps) el.setAttribute("scale", (-2 * px2 * at).toFixed(2));
   }
   destroy() {
     this.el.remove();
   }
 };
-var Well = class {
-  constructor(before) {
-    this.el = make("lg-well");
-    before.before(this.el);
-    this.view = make("lg-view", this.el);
-    this.tint = make("lg-tint", this.el);
-    this.light = make("lg-light", this.el);
-    this.lens = new Lens();
-  }
-  /** Takes its look from the pane: the same lens, the same colour, the same light. `more`: so many px it moves the page at most, to show it larger. */
-  fit(pane, more) {
-    const { lens, tint, light, o } = pane, key = lens == null ? void 0 : lens.map;
-    if ((this.key !== key || this.more !== more) && key) {
-      this.key = key;
-      this.more = more;
-      pane.grind(this.lens, more);
-    }
-    this.el.style.borderRadius = pane.b.r + "px";
-    if (this.look !== pane.view.style.backdropFilter) {
-      this.look = pane.view.style.backdropFilter;
-      setBackdrop(this.view, this.look.replace(/url\([^)]*\)/, this.lens.url));
-    }
-    for (const [a, b] of [[this.tint, tint], [this.light, light]]) {
-      const css2 = b.style.cssText.replace(/(^|; *)(clip-path|-webkit-clip-path): [^;]*;/g, "$1");
-      if (a.css !== css2) {
-        a.css = css2;
-        a.style.cssText = css2;
-      }
-    }
-    return o;
-  }
-  /** rect: where the loupe is in the bar. x and y: how much narrower it is now on every side, px. z: how much larger the page is seen there, and `more` how far it is moved for that at most. */
-  draw(pane, s, rect, x, y, z, more) {
-    var _a;
-    this.el.style.display = rect ? "block" : "none";
-    if (!rect) {
-      this.lens.hole(null, 0, 0, null);
-      return;
-    }
-    this.fit(pane, more);
-    const { b, halo } = pane, w = b.w - x * 2, h = b.h - y * 2, path = (by) => `path("${boxPath({ ...rect, x: rect.x - x + by, y: rect.y - y + by })}")`;
-    this.el.style.inset = `${y}px ${x}px`;
-    this.lens.stretch(w, h);
-    const at = { ...rect, x: rect.x - x, y: rect.y - y };
-    this.lens.hole((_a = s.lens) == null ? void 0 : _a.map, s.W, s.H, at, 1, true);
-    this.lens.swell(at, z);
-    this.tint.style.clipPath = path(0);
-    this.light.style.clipPath = path(halo);
-  }
-  destroy() {
-    this.lens.destroy();
-    this.el.remove();
-  }
+var within = ({ x, y, w, h }, s, px2) => {
+  const kx = w / s.W, ky = h / s.H, r = Math.max(0, s.R - px2);
+  return boxPath({ x: x + SPILL + px2 * kx, y: y + SPILL + px2 * ky, w: w - px2 * kx * 2, h: h - px2 * ky * 2, rx: r * kx, ry: r * ky });
 };
 var over = ([r, g, b, a], k = 1) => {
   const q = a * k;
@@ -4467,10 +4203,10 @@ var Loupe = class extends Drop {
   static pills = ["rgba(255,255,255,.42)", "rgba(0,0,0,.28)"];
   /** The bar it goes with: clear, so that there is something to look at. It stays as it is when it is held, so that one sees what the loupe does. */
   static bar = {
-    bezel: 24,
-    depth: 24,
+    bezel: 16,
+    depth: 16,
     gap: 0,
-    profile: "dome",
+    profile: "bowl",
     blur: 0.4,
     glow: 0,
     shine: 0.5,
@@ -4496,7 +4232,6 @@ var Loupe = class extends Drop {
     this.pane = pane;
     pane.drop = this;
     pane.paint();
-    if (this.way === "live") this.well = new Well(this.el);
     this.arrange();
   }
   arrange() {
@@ -4507,10 +4242,6 @@ var Loupe = class extends Drop {
     this.forget();
     this.draw();
   }
-  /** Layers that get brighter together with the bar when it is held. */
-  get washes() {
-    return this.well ? [this.well.tint] : [];
-  }
   /** items: what is printed, see tabs.js. A shader wants that as a picture, and until it has one the print lies over the loupe as it is. */
   print(ink2, night, items) {
     this.inks.forEach((e) => e.remove());
@@ -4520,6 +4251,10 @@ var Loupe = class extends Drop {
       this.top.before(ink2);
       this.stampIt(items);
     } else {
+      if (this.way === "live") {
+        this.inks.push(ink2.cloneNode(true));
+        this.top.before(this.inks[1]);
+      }
       this.el.before(ink2);
       if (this.placed) rehearse(this, ink2, night);
     }
@@ -4556,9 +4291,9 @@ var Loupe = class extends Drop {
     const W = Math.ceil(w / 2) * 2, H = Math.ceil(h / 2) * 2, R = Math.min(radius, W / 2, H / 2), key = W + "x" + H + "x" + R.toFixed(1);
     let s = this.shapes.get(key);
     if (!s) {
-      const a = this.o, o = { ...a, bezel: Math.min(a.bezel * z, W / 2, H / 2), depth: a.depth * z, gap: a.gap * z };
+      const a = this.o, o = { ...a, bezel: Math.min(a.bezel * z, W / 2, H / 2), depth: a.depth * z, gap: a.gap * z, rainbow: a.rainbow * z }, band = o.bezel * BAND, ring = o.bezel * RING;
       const k = a.fine || Math.max(0.75, Math.min(2, dpr()) / 2);
-      s = { W, H, R, o, z: 1, key, pad: BLEED, band: 1, lens: this.way === "live" ? new Eye({ W, H, R }, o, k, Math.max(0.4, a.melt / dpr())) : null, light: boxLight(W, H, R, a, dpr(), true) };
+      s = { W, H, R, o, z: 1, key, pad: BLEED, band, ring, out: -bendTable(o).at(ring), lens: this.way === "live" ? new Eye({ W, H }, boxLoupe(W, H, R, o, band, k, BLEED), Math.max(0.4, a.melt / dpr())) : null, light: boxLight(W, H, R, a, dpr(), true) };
       this.shapes.set(key, s);
       if (this.shapes.size > 40) {
         const [old] = this.shapes.keys();
@@ -4577,7 +4312,7 @@ var Loupe = class extends Drop {
   use(s) {
     if (this.now === s) return;
     this.now = s;
-    this.k = -1;
+    this.k = this.hue = -1;
     for (const e of [this.el, this.top]) Object.assign(e.style, { width: s.W + "px", height: s.H + "px", borderRadius: s.R + "px" });
     setLight(this.light, s.light);
     if (s.lens) {
@@ -4587,9 +4322,9 @@ var Loupe = class extends Drop {
     }
   }
   draw() {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e;
     if (!this.placed) return;
-    const { box, k, s, sx, sy } = this.put(), { piece, inks } = this, up = k > 4e-3, sway = this.swayed(sx, sy);
+    const { box, k, s } = this.put(), { piece, inks } = this, up = k > 4e-3, hue = s.o.rainbow * k * (1 + (this.o.rush - 1) * this.rush);
     const drawn = !!piece && (up || !!this.inked) && (((_a = this.pane) == null ? void 0 : _a.bed) ? this.pane.bed.sees : piece.ready), seen = up || drawn;
     if (seen !== this.seen || drawn !== this.lit) {
       if (seen && !this.seen) this.paints = null;
@@ -4599,8 +4334,8 @@ var Loupe = class extends Drop {
       if (!drawn) {
         this.spot = null;
         piece == null ? void 0 : piece.hide();
-        if (piece) this.open(null, 0);
-      } else if (!seen) this.open(null, 0);
+        this.open(null);
+      }
     }
     this.rest.style.opacity = drawn ? 0 : (1 - k).toFixed(3);
     if (seen) {
@@ -4610,40 +4345,40 @@ var Loupe = class extends Drop {
         this.k = k;
         s.lens.strength(k);
       }
-      (_b = s.lens) == null ? void 0 : _b.sway(sway.map((v) => v * k));
-      if (!piece || drawn) this.open(box, k);
-    } else if (!piece) this.open(null, 0);
-    if (drawn) {
-      const g = { box, shape: s, k, sway, hue: 0, blur: 0, saturate: 1, bright: 1, there: 1, sight: this.sight(box, k) };
-      if ((_c = this.pane) == null ? void 0 : _c.bed) this.spot = g;
-      else {
-        this.spot = null;
-        piece.draw({ x: box.x + box.w / 2, y: box.y + box.h / 2, sx: box.w / s.W, sy: box.h / s.H, w: s.W, h: s.H, r: s.R, k, sway, pull: 0, hue: 0, band: 1, seen: 1, o: s.o, sight: g.sight });
+      if (s.lens && Math.abs(hue - this.hue) > 0.04) {
+        this.hue = hue;
+        s.lens.part(hue);
       }
     }
-    (_e = (_d = this.pane) == null ? void 0 : _d.bed) == null ? void 0 : _e.soon();
-    const [ink2] = inks, plain2 = !!this.inked && !(drawn && this.stamp);
-    if (ink2) {
-      if (piece) ink2.style.display = plain2 ? "" : "none";
-      if (plain2) ink2.style.clipPath = `path("${boxPath({ ...box, x: box.x + SPILL, y: box.y + SPILL })}")`;
+    if (drawn) {
+      this.open(box);
+      const g = { box, shape: s, k, hue, blur: 0, saturate: 1, bright: 1, there: 1, sight: this.sight(box, k) };
+      if ((_b = this.pane) == null ? void 0 : _b.bed) this.spot = g;
+      else {
+        this.spot = null;
+        piece.draw({ x: box.x + box.w / 2, y: box.y + box.h / 2, sx: box.w / s.W, sy: box.h / s.H, w: s.W, h: s.H, r: s.R, k, pull: 0, hue, band: s.band, seen: 1, o: s.o, sight: g.sight });
+      }
     }
-    (_f = this.onframe) == null ? void 0 : _f.call(this, box, k, s.pad);
-  }
-  /** How much narrower its bar is, seen through the loupe. */
-  inner(k) {
-    const a = this.axis, { x = 0, y = 0 } = this.inset || {};
-    return { x: a === "x" ? 0 : Math.max(0, x) * k, y: a === "y" ? 0 : Math.max(0, y) * k };
+    (_d = (_c = this.pane) == null ? void 0 : _c.bed) == null ? void 0 : _d.soon();
+    const [ink2, still] = inks, plain2 = !!this.inked && !(drawn && this.stamp);
+    if (ink2 && piece) ink2.style.display = plain2 ? "" : "none";
+    if (ink2 && plain2) {
+      const all3 = within(box, s, still ? -0.4 / dpr() : 0);
+      ink2.style.clipPath = still ? `path(evenodd,"${all3}${within(box, s, s.ring - s.out * k + 1)}")` : `path("${all3}")`;
+      if (still) still.style.clipPath = `path("${within(box, s, s.ring)}")`;
+    }
+    (_e = this.onframe) == null ? void 0 : _e.call(this, box, k, s.pad);
   }
   /** What a shader has to know, see eyepiece.js. In px of the bar. */
   sight(box, k) {
-    const { pane, o, stamp, now } = this, { x, y } = this.inner(k), p = pane == null ? void 0 : pane.o, b = pane == null ? void 0 : pane.b, n2 = pane == null ? void 0 : pane.now;
+    const { pane, o, stamp, now } = this, p = pane == null ? void 0 : pane.o, b = pane == null ? void 0 : pane.b, n2 = pane == null ? void 0 : pane.now;
     const c = this.paints ||= { tint: pane ? rgba(getComputedStyle(pane.tint).backgroundColor) : [0, 0, 0, 0], more: pane ? parseFloat(pane.tint.style.getPropertyValue("--lg-more")) || 0 : 0, pill: rgba(getComputedStyle(this.rest).backgroundColor) };
-    const w = b ? b.w - x * 2 : 1, h = b ? b.h - y * 2 : 1, there = pane && pane.tint.style.opacity !== "" ? +pane.tint.style.opacity : 1, hold = c.more * (this.held || 0) * there, tint = over(c.tint, there).map((v) => hold + v * (1 - hold)), pill = over(c.pill, 1 - k);
-    const reach = (now.o.depth * (1 + o.rainbow) + reachOf(Math.min(now.W, now.H), o.sway)) * k, big = 1 + (o.zoom - 1) * k, cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    const { w, h, r } = b || { w: 1, h: 1, r: 0 }, there = pane && pane.tint.style.opacity !== "" ? +pane.tint.style.opacity : 1, hold = c.more * (this.held || 0) * there, tint = over(c.tint, there).map((v) => hold + v * (1 - hold)), pill = over(c.pill, 1 - k);
+    const reach = (now.o.depth + now.o.rainbow * o.rush) * k, big = 1 + (o.zoom - 1) * k, cx = box.x + box.w / 2, cy = box.y + box.h / 2;
     const tabs = stamp ? stamp.tabs.filter((t) => Math.abs(t.x - cx) < (box.w + t.w * big) / 2 + reach && Math.abs(t.y - cy) < (box.h + t.h * big) / 2 + reach).sort((m, q) => Math.hypot(m.x - cx, m.y - cy) - Math.hypot(q.x - cx, q.y - cy)) : [];
     const light = p ? { ...p, shine: p.shine * there, glow: p.glow * there, shade: p.shade * there } : { shine: 0, glow: 0, rim: 1, shade: 0, back: 0, side: 0, light: 0 };
     return {
-      bar: b ? { x: b.w / 2, y: b.h / 2, sx: 1, sy: 1, w, h, r: Math.min(b.r, w / 2, h / 2), k: (n2 == null ? void 0 : n2.k) ?? 0, pull: 1 - 1 / p.zoom, hue: 0, band: 1, o: { ...p, bezel: Math.min(p.bezel, w / 2, h / 2) } } : { x: -1e5, y: -1e5, sx: 1, sy: 1, w, h, r: 0, k: 0, pull: 0, hue: 0, band: 1, o: now.o },
+      bar: b ? { x: w / 2, y: h / 2, sx: 1, sy: 1, w, h, r, k: (n2 == null ? void 0 : n2.k) ?? 0, pull: 1 - 1 / p.zoom, hue: 0, band: 1, o: { ...p, bezel: Math.min(p.bezel, w / 2, h / 2) } } : { x: -1e5, y: -1e5, sx: 1, sy: 1, w, h, r, k: 0, pull: 0, hue: 0, band: 1, o: now.o },
       blur: (n2 == null ? void 0 : n2.blur) ?? 0,
       contrast: (n2 == null ? void 0 : n2.contrast) ?? 1,
       saturate: (n2 == null ? void 0 : n2.saturate) ?? 1,
@@ -4652,31 +4387,26 @@ var Loupe = class extends Drop {
       pill,
       light,
       big,
-      hue: o.rainbow,
       fine: (p == null ? void 0 : p.scale) || 1,
+      ring: now.ring,
       tabs,
       ink: stamp || { x: 0, y: 0, w: 1, h: 1, canvas: null },
       key: [big, ...tint, ...pill, light.shine, light.glow].map((v) => v.toFixed(3)).join() + ((stamp == null ? void 0 : stamp.id) || 0)
     };
   }
-  /** The bar opens, and in the hole it is seen through the loupe. */
-  open(rect, k) {
-    var _a, _b;
-    const { pane, now: s } = this;
-    if (!(pane == null ? void 0 : pane.b)) return;
-    const { lens, tint, light, halo, b: { w, h } } = pane, { x, y } = this.inner(k);
-    if (this.way === "live") lens == null ? void 0 : lens.hole((_a = s.lens) == null ? void 0 : _a.map, s.W, s.H, rect, 1);
+  /** Chromium lets it look at the bar itself. A shader draws the bar once more, as it is seen in the loupe, so there the bar opens. */
+  open(rect) {
+    const { pane } = this;
+    if (!this.piece || !(pane == null ? void 0 : pane.b)) return;
+    const { tint, light, halo, b: { w, h } } = pane;
     cut(tint, rect, 0, 0, w, h);
     cut(light, rect, -halo, -halo, w + halo * 2, h + halo * 2);
     if (pane.cast) cut(pane.cast, rect, 0, 0, w, h, 400);
-    const { zoom } = this.o;
-    (_b = this.well) == null ? void 0 : _b.draw(pane, s, rect, x, y, 1 + (zoom - 1) * k, Math.ceil((1 - 1 / zoom) * (Math.max(this.widest || 0, this.w.to) + this.gain.x * 2) * 1.15 / 2));
   }
   destroy() {
-    var _a, _b;
+    var _a;
     this.asked = null;
     (_a = this.piece) == null ? void 0 : _a.rest();
-    (_b = this.well) == null ? void 0 : _b.destroy();
     super.destroy();
   }
 };
@@ -4907,7 +4637,6 @@ var Tabs = class {
   }
   /* ---- what is on the page ---- */
   read() {
-    var _a;
     const { el } = this;
     this.items = [...el.querySelectorAll(ITEMS2)].filter((i) => {
       const up = i.parentElement.closest(ITEMS2);
@@ -4920,10 +4649,8 @@ var Tabs = class {
     const c = this.items.map(mid), same = (k) => c.every((p) => Math.abs(p[k] - c[0][k]) < 4);
     this.axis = same("y") ? "x" : same("x") ? "y" : "";
     el.style.touchAction = this.axis === "y" ? "pan-x" : "pan-y";
-    this.sorted = this.axis ? [...this.items].sort((a, b2) => a[this.axis] - b2[this.axis]) : this.items;
-    const b = (_a = this.bar) == null ? void 0 : _a.b, gap = (p, s, all3) => b ? Math.min(...this.items.map((t) => Math.min(t[p], all3 - t[p] - t[s]))) : 0;
+    this.sorted = this.axis ? [...this.items].sort((a, b) => a[this.axis] - b[this.axis]) : this.items;
     this.drop.axis = this.axis;
-    this.drop.inset = { x: gap("x", "w", b == null ? void 0 : b.w), y: gap("y", "h", b == null ? void 0 : b.h) };
     this.colours();
     this.stale = true;
     clearTimeout(this.early);
@@ -5474,7 +5201,7 @@ var Groove = class {
 // src/controls.js
 var clamp2 = (v, a, b) => Math.max(a, Math.min(b, v));
 var JUMP = 12;
-var knob = { profile: "soft", bezel: 6, depth: 16, gap: 13, zoom: 1, grow: 0.38, wide: 1, rainbow: 0, glint: 1, fine: 3, melt: 0.85, sway: 0 };
+var knob = { profile: "soft", bezel: 6, depth: 16, gap: 13, zoom: 1, grow: 0.38, wide: 1, rainbow: 0, glint: 1, fine: 3, melt: 0.85 };
 var Control = class {
   constructor(el, options, drop, cls) {
     var _a, _b;
@@ -6005,7 +5732,7 @@ var bead = { blur: 0.8, bezel: 0, depth: 26, gap: 8, profile: "drop", saturate: 
 var JOINED = /[֐-ࣿऀ-෿฀-໿က-႟יִ-﻿]/;
 function drawText(el, x, left, top, k) {
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = document.createRange();
-  const put2 = (s, px2, py) => {
+  const put = (s, px2, py) => {
     x.save();
     x.translate(px2, py);
     x.transform(1, 5e-4, 0, 1, 0, 0);
@@ -6033,8 +5760,8 @@ function drawText(el, x, left, top, k) {
       if (parts.source === "\\S+" && cs.direction === "rtl") {
         x.direction = "rtl";
         x.textAlign = "right";
-        put2(p[0], (r.right - left) * k, mid2 + (up - down2) / 2);
-      } else put2(p[0], (r.left - left) * k, mid2 + (up - down2) / 2);
+        put(p[0], (r.right - left) * k, mid2 + (up - down2) / 2);
+      } else put(p[0], (r.left - left) * k, mid2 + (up - down2) / 2);
     }
   }
 }
@@ -6971,7 +6698,7 @@ var Liquid = class extends Letters {
         lid = { ...g, x, y, sx: g.sx / k, sy: g.sy / k, blur: g.blur / k };
       }
     }
-    const key = lid && [lid.x, lid.y, lid.sx * lid.w, lid.sy * lid.h, lid.k * 50, lid.saturate * 50, lid.bright * 50, lid.blur * 5, ...lid.sway || []].map((v) => Math.round(v * 20)).join();
+    const key = lid && [lid.x, lid.y, lid.sx * lid.w, lid.sy * lid.h, lid.k * 50, lid.saturate * 50, lid.bright * 50, lid.blur * 5].map((v) => Math.round(v * 20)).join();
     if (key === this.lying) return;
     this.lying = key;
     this.lid = lid;
@@ -7277,8 +7004,7 @@ var Soft = class {
     this.steep = set("feImage", { x: 0, y: 0, preserveAspectRatio: "none", result: "steep" });
     this.hill = set("feGaussianBlur", { in: "steep", result: "hill" });
     set("feColorMatrix", { in: "hill", values: `2 0 0 0 ${-CENTRE} 0 2 0 0 ${-CENTRE} 0 0 0 0 0 0 0 0 0 1`, result: "map" });
-    this.swim = new Swim(el, 1);
-    this.bend = set("feDisplacementMap", { in: "SourceGraphic", in2: this.swim.add("map"), xChannelSelector: "R", yChannelSelector: "G", result: "bent" });
+    this.bend = set("feDisplacementMap", { in: "SourceGraphic", in2: "map", xChannelSelector: "R", yChannelSelector: "G", result: "bent" });
     for (const by of ["0.4 0", "0 0.4"]) set("feGaussianBlur", { in: "bent", stdDeviation: by, result: "bent" });
     this.shape = set("feImage", { preserveAspectRatio: "none", result: "shape" });
     set("feComposite", { in: "bent", in2: "shape", operator: "in" });
@@ -7287,14 +7013,10 @@ var Soft = class {
   grind({ bezel, depth }) {
     this.step = bezel * 0.1875;
     this.depth = depth;
-    this.swim.scale = 1.72 * depth;
     this.hill.setAttribute("stdDeviation", bezel * 0.31);
   }
   strength(k) {
     this.bend.setAttribute("scale", (1.72 * this.depth * k).toFixed(2));
-  }
-  sway(at) {
-    this.swim.put(at);
   }
   size(w, h) {
     this.w = w;
@@ -7307,8 +7029,8 @@ var Soft = class {
     canvas2.width = Math.ceil(w / 2);
     canvas2.height = Math.ceil(h / 2);
   }
-  /** The outline, the box that it fills (left, top, right, bottom), and the one that the page sways in. */
-  cut(path, [l, t, r, b], [x, y, w, h]) {
+  /** The outline, and the box that it fills: left, top, right, bottom. */
+  cut(path, [l, t, r, b]) {
     const { w: W, h: H, hills: c, mask: m, step: s } = this, { width, height } = c.canvas, kx = width / W, ky = height / H, shape = new Path2D(path);
     const lay = (dx, dy, fill, how2) => {
       c.setTransform(kx, 0, 0, ky, dx * kx, dy * ky);
@@ -7332,7 +7054,6 @@ var Soft = class {
     m.fill(shape);
     for (const n2 in at) this.shape.setAttribute(n2, at[n2]);
     this.shape.setAttribute("href", m.canvas.toDataURL());
-    this.swim.lay(W, H, ...[x, y, w, h].map((v) => v.toFixed(2)));
   }
   destroy() {
     this.el.remove();
@@ -7425,7 +7146,6 @@ var Menu = class extends Pane {
     this.hold = new Spring();
     this.x = new Spring();
     this.y = new Spring();
-    this.tide = new Sway();
   }
   /** An attribute, unless the page has its own word on that. It is taken off again in the end. */
   say(e, name, value) {
@@ -7450,7 +7170,7 @@ var Menu = class extends Pane {
   // On a picture it is as clear as a window, and that is seen in it. But white glass makes that a little paler and more colourful, or dark letters could not be read on a dark photo
   looks(tone) {
     const light = tone === "light";
-    return { bezel: 16, depth: 36, gap: 0, profile: "bowl", blur: 0, sway: 1, contrast: light ? 0.76 : 0.8, saturate: light ? 1.6 : 1.4, bright: light ? 1.2 : 0.95, shine: light ? 0.5 : 0.28, shade: light ? 0.24 : 0.32 };
+    return { bezel: 16, depth: 36, gap: 0, profile: "bowl", blur: 0, contrast: light ? 0.76 : 0.8, saturate: light ? 1.6 : 1.4, bright: light ? 1.2 : 0.95, shine: light ? 0.5 : 0.28, shade: light ? 0.24 : 0.32 };
   }
   resolve() {
     const o = super.resolve();
@@ -7484,12 +7204,12 @@ var Menu = class extends Pane {
     });
   }
   apply(o) {
-    var _a, _b;
+    var _a;
     if (!this.A) return;
     const k = part2(o.amount) * (this.seen ?? 1), f2 = this.f = { ...o, k, contrast: 1 + (o.contrast - 1) * k, saturate: 1 + (o.saturate - 1) * k, bright: 1 + (o.bright - 1) * k };
     for (const e of [this.skin, this.outside]) e.style.opacity = k < 1 ? k : "";
     (_a = this.lens) == null ? void 0 : _a.strength(k);
-    if (this.bed) this.now = { sway: (_b = this.now) == null ? void 0 : _b.sway, k, hue: 0, blur: k < 1 ? visible(o.blur * k) : o.blur, contrast: f2.contrast, saturate: f2.saturate, bright: f2.bright };
+    if (this.bed) this.now = { k, hue: 0, blur: k < 1 ? visible(o.blur * k) : o.blur, contrast: f2.contrast, saturate: f2.saturate, bright: f2.bright };
     this.veil();
     this.draw();
   }
@@ -7602,7 +7322,6 @@ var Menu = class extends Pane {
     this.apply(this.o);
   }
   tick(dt) {
-    var _a;
     const { p, hang, up, turned, hold, x, y } = this, out = p.to === 1, m = out ? OUT : BACK;
     for (let left = dt, h; left > 1e-5; left -= h) {
       h = Math.min(left, 9e-3);
@@ -7616,21 +7335,15 @@ var Menu = class extends Pane {
     }
     hold.step(dt, 24, 0.72);
     for (const s of [x, y]) s.step(dt, 22, hold.to ? 0.9 : 0.55);
-    const still = p.still(12e-4) && hang.still(3e-3) && up.still(4e-3) && turned.still(0.01) && hold.still(2e-3) && x.still() && y.still(), was = (_a = this.melt) == null ? void 0 : _a.a;
+    const still = p.still(12e-4) && hang.still(3e-3) && up.still(4e-3) && turned.still(0.01) && hold.still(2e-3) && x.still() && y.still();
     if (still) {
       for (const s of [p, turned, hold, x, y]) s.jump(s.to);
       hang.jump(0);
       up.jump(0);
     }
     this.draw(still);
-    const { a } = this.melt || {}, { tide, o } = this;
-    if (was && o.sway > 0 && !calm()) this.sway(tide.step(dt, (a.x - was.x) / dt, (a.y - was.y) / dt, Math.min(a.w, a.h), o.sway));
-    if (!still) this.calmed = false;
-    else if (!hold.to && !this.calmed) {
-      this.calmed = true;
-      this.rest();
-    }
-    return !still || !tide.still();
+    if (still && !hold.to) this.rest();
+    return !still;
   }
   rest() {
     const { el, key, list } = this;
@@ -7658,7 +7371,7 @@ var Menu = class extends Pane {
     const list2 = b && outline(a, b, soft2), path = (down2, wide) => b ? trace(list2, -area.x, down2 - area.y, wide) : round3({ ...a, w: a.w + wide * 2, r: a.r + wide }, -area.x, down2 - area.y), d = path(0, 0);
     if (d !== this.drawn) {
       this.drawn = d;
-      (_a = this.lens) == null ? void 0 : _a.cut(d, list2 ? span(list2, area) : [a.x - a.w / 2 - area.x, a.y - a.h / 2 - area.y, a.x + a.w / 2 - area.x, a.y + a.h / 2 - area.y], [a.x - a.w / 2 - area.x, a.y - a.h / 2 - area.y, a.w, a.h]);
+      (_a = this.lens) == null ? void 0 : _a.cut(d, list2 ? span(list2, area) : [a.x - a.w / 2 - area.x, a.y - a.h / 2 - area.y, a.x + a.w / 2 - area.x, a.y + a.h / 2 - area.y]);
       this.skin.style.clipPath = `path("${d}")`;
       this.lines.forEach((e, i) => e.setAttribute("d", d + path(this.rims[i], this.rims[i] * 0.8) + d + path(-this.rims[i], this.rims[i] * 0.8)));
       this.hair.setAttribute("d", d);
@@ -7670,15 +7383,15 @@ var Menu = class extends Pane {
       if (!this.lens) Object.assign(this.view.style, box);
       (_b = this.bed) == null ? void 0 : _b.soon();
     }
-    const t = p.x, w = turned.x, put2 = (e, dx, dy, sx, sy, seen, blur) => {
+    const t = p.x, w = turned.x, put = (e, dx, dy, sx, sy, seen, blur) => {
       const s = e.style, f2 = visible(blur);
       s.transform = dx || dy || sx !== 1 || sy !== 1 ? `translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px) scale(${sx.toFixed(4)},${sy.toFixed(4)})` : "";
       s.opacity = seen < 1 ? part2(seen).toFixed(3) : "";
       s.filter = f2 > 0 ? `blur(${f2.toFixed(2)}px)` : "";
     };
-    if ("lgList" in this.el.dataset) put2(list, a.x - B.x, a.y - B.y, a.w / B.w, a.h / B.h, mix3(part2((t - 0.77) / 0.2), part2((t - 0.2) / 0.8) ** 1.3, w), mix3(Math.min(8, 60 * Math.max(0, 1 - t)), 10 * part2(1 - t), w));
+    if ("lgList" in this.el.dataset) put(list, a.x - B.x, a.y - B.y, a.w / B.w, a.h / B.h, mix3(part2((t - 0.77) / 0.2), part2((t - 0.2) / 0.8) ** 1.3, w), mix3(Math.min(8, 60 * Math.max(0, 1 - t)), 10 * part2(1 - t), w));
     const q = part2(t), c = b || A;
-    put2(key, q ? c.x - A.x : 0, q ? c.y - A.y : 0, q ? mix3(1 - 0.65 * q, 1, w) : 1, q ? mix3(1 - 0.65 * q, 1, w) : 1, mix3((1 - q) ** 0.6, 1 - q / 0.2, w), q < 1 ? w * Math.min(6, 30 * q) : 0);
+    put(key, q ? c.x - A.x : 0, q ? c.y - A.y : 0, q ? mix3(1 - 0.65 * q, 1, w) : 1, q ? mix3(1 - 0.65 * q, 1, w) : 1, mix3((1 - q) ** 0.6, 1 - q / 0.2, w), q < 1 ? w * Math.min(6, 30 * q) : 0);
   }
   // ---- the hand
   /** `fresh`: this finger has just opened it, and has not chosen anything yet. */

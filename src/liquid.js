@@ -307,7 +307,7 @@ export class Liquid extends Letters {
       const on = (x0, y0, x1, y1) => Math.max(0, Math.min(x + w, x1) - Math.max(x - w, x0)) * Math.max(0, Math.min(y + h, y1) - Math.max(y - h, y0)), much = on(i.x0, i.y0, i.x1, i.y1) * 1e3 + on(a.x, a.y, a.x + a.w, a.y + a.h);
       if (much > most && above(g.el, this.el)) { most = much; lid = { ...g, x, y, sx: g.sx / k, sy: g.sy / k, blur: g.blur / k }; }
     }
-    const key = lid && [lid.x, lid.y, lid.sx * lid.w, lid.sy * lid.h, lid.k * 50, lid.saturate * 50, lid.bright * 50, lid.blur * 5, ...(lid.sway || [])].map((v) => Math.round(v * 20)).join();
+    const key = lid && [lid.x, lid.y, lid.sx * lid.w, lid.sy * lid.h, lid.k * 50, lid.saturate * 50, lid.bright * 50, lid.blur * 5].map((v) => Math.round(v * 20)).join();
     if (key === this.lying) return;
     this.lying = key; this.lid = lid; if (!this.busy) this.draw();
   }

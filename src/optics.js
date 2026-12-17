@@ -48,12 +48,17 @@ export function bendAt(d, o) {
   return (h(Math.max(0, d) / o.bezel) * o.depth + o.gap) * Math.tan(a - b);
 }
 
-/** These are not surfaces but the answer itself: at the very rim the glass looks `depth` px further in, and from there on that dies away. */
+/** These are not surfaces but the answer itself: how far in the glass looks from here, as a part of `depth`. */
 const answers = {
-  /** Along a quarter of a circle. This is how Kyant's AndroidLiquidGlass bends, see NOTICE. */
+  /** Furthest at the very rim, and from there on it dies away along a quarter of a circle. This is how Kyant's AndroidLiquidGlass bends, see NOTICE. */
   dome: (t) => 1 - Math.sqrt(1 - (1 - t) ** 2),
   /** Along a parabola: less steep at the rim, so it can look far in and still show a clear picture. */
   bowl: (t) => (1 - t) ** 2,
+  /**
+   * A ring. It looks out instead of in: not at all at the very rim, furthest a fifth of the way in, and then less and less.
+   * So what lies beside the glass is seen once more along its edge, and the middle of it stays as it is.
+   */
+  ring: (t) => -(Math.sin((Math.PI / 2) * (t < 0.21 ? t / 0.21 : ((1 - t) / 0.79) ** 1.25)) ** 2),
 };
 
 /**

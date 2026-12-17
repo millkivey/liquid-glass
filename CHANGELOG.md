@@ -1,5 +1,13 @@
 # Changes
 
+## 1.4.1
+
+- **The page no longer sways in glass that is carried about.** It looked like jelly. The middle of every piece of glass now stands still, whatever the glass does, and `--glass-sway` is gone.
+- The loupe bends in a narrow ring along its rim, and there you see once more what lies beside it, with its colours parted. Further in the label lies quite still and is as sharp as any other, and only the page bends a little under it. It used to be bent along with everything else.
+- The page is no longer magnified under the loupe, only the label is, a little. The bar it lies on bends in a narrower rim.
+- There is less to draw while glass moves.
+- `ring` is one more shape of the edge: it looks outwards a little way in from the rim.
+
 ## 1.4.0
 
 - **New: `menu`, a button that turns into a menu.** It is one piece of glass all the time: a drop comes out of the button, grows into the menu and takes the button along. It opens as soon as it is pressed, and the same finger can go right on to an item and let go there. On a picture that the page has named it is clear and bends what lies under it, anywhere else it is frosted. Arrow keys, Escape and screen readers work as with any menu.

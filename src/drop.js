@@ -9,7 +9,6 @@ import { Glint } from './glint.js';
 import { Print, SPILL, INSET } from './print.js';
 import { Edge, pullOf } from './edge.js';
 import { Water } from './water.js';
-import { Sway, reachOf } from './sway.js';
 import { atRest } from './rest.js';
 import { config, filterCss, make, setBackdrop, setLight, sourceOf, visible } from './base.js';
 
@@ -29,7 +28,6 @@ export const dropDefaults = {
   wide: 1.33,       // and this many times more at its ends
   speed: 16.6,      // how quickly it flies to another place
   stretch: 1,       // how much it gives on the way: 0 for a stone, 1 for water
-  sway: 1,          // how much the page sways in it while it travels, and after that
   fine: 0, melt: 0, // px of map per px of glass, and the last blur in px of the screen: a rim that bends hard needs more of both
   scale: 1,         // makes everything above that is in px larger
 };
@@ -104,7 +102,7 @@ export class Drop {
       this.fit();
     }
     this.shapes = new Map(); this.inks = []; this.rush = this.gleam = 0;
-    this.m = new Water(); this.flow = new Sway(); this.w = new Spring(); this.h = new Spring(); this.up = new Spring();
+    this.m = new Water(); this.w = new Spring(); this.h = new Spring(); this.up = new Spring();
     this.draw();
   }
 
@@ -218,9 +216,8 @@ export class Drop {
     // the glints come with the movement, lifting off included, and stay a moment longer
     const go = o.glint ? 1 - Math.exp(-(m.v + Math.abs(up.v) * 24 * o.scale) / (170 * o.scale)) : 0;
     this.gleam += (go - this.gleam) * (1 - Math.exp(-dt * (go > this.gleam ? 20 : 5)));
-    const { flow } = this; if (o.sway > 0) flow.step(dt, m.v * m.wx, m.v * m.wy, Math.min(w.x, h.x), o.sway);
-    const rest = m.still() && w.still() && h.still() && up.still(0.002) && ((this.rush < 0.02 && this.gleam < 0.01 && flow.still()) || !up.to);
-    if (rest) { m.jump(m.x.to, m.y.to); for (const s of [w, h, up]) s.jump(s.to); this.rush = this.gleam = 0; flow.calm(); }
+    const rest = m.still() && w.still() && h.still() && up.still(0.002) && ((this.rush < 0.02 && this.gleam < 0.01) || !up.to);
+    if (rest) { m.jump(m.x.to, m.y.to); for (const s of [w, h, up]) s.jump(s.to); this.rush = this.gleam = 0; }
     this.busy = !rest;
     this.draw();
     if (rest && !up.still(0.002)) this.busy = true;           // while it was drawn it was told to lie down
@@ -248,9 +245,9 @@ export class Drop {
       const lens = this.way === 'none' || this.drawn ? null : new Lens(copy), k = a.fine || Math.min(2, dpr()); let pad = BLEED, shaped = false;
       if (lens) {
         // a copy with see-through parts cannot be split into colours and put together again
-        const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, strip, k, BLEED, !copy) : null, sways = !copy && o.sway > 0, map = boxBend(W, H, R, { ...o, zoom: 1, least: sways ? reachOf(Math.min(W, H), o.sway) : 0 }, k, BLEED, !copy);
+        const turn = o.rainbow && !(copy && !this.mirror) ? boxTurn(W, H, R, strip, k, BLEED, !copy) : null, map = boxBend(W, H, R, { ...o, zoom: 1 }, k, BLEED, !copy);
         pad += Math.ceil(map.out); shaped = map.shaped;        // how far outside its outline the lens looks
-        lens.set(map, W, H, { turn, pad, blur: copy && this.glass.blur ? this.glass.blur * z : null, melt: Math.max(0.4, a.melt / dpr()), sways });
+        lens.set(map, W, H, { turn, pad, blur: copy && this.glass.blur ? this.glass.blur * z : null, melt: Math.max(0.4, a.melt / dpr()) });
       }
       s = { W, H, R, o, lens, pad, band: bandOf(W, H, strip), pull: pullOf(o), shaped, light: boxLight(W / z, H / z, R / z, a, dpr(), true), z, key };
       this.shapes.set(key, s); this.paper(s);
@@ -294,9 +291,6 @@ export class Drop {
     else setBackdrop(this.bent, filterCss(g, s.lens?.url || ''));
   }
 
-  /** How far the page has been taken along in it, in px of the lens: that is stretched by sx and sy. */
-  swayed(sx, sy) { const [a, b, c, d] = this.flow.at; return [a / sx, b / sy, c / sx, d / sy]; }
-
   /** Puts everything where it belongs now, and tells where that is: cx and cy are its middle, sx and sy how far it is stretched, k is how far it is up. */
   put() {
     const { m, w, h, o } = this, up = Math.max(0, this.up.x), k = Math.min(1, up), g = this.gain;
@@ -325,7 +319,7 @@ export class Drop {
     const open = seen || !!(this.desks && this.inked);
     if (open !== this.wide) { this.wide = open; this.top.style.display = open ? 'block' : 'none'; }
     const hue = o.rainbow * k * (1 + (o.rush - 1) * this.rush);
-    if (bed) { this.spot = seen ? { ...this.glass, box, shape: s, k, sway: this.swayed(sx, sy), hue: hue * o.scale * s.z, there: 0 } : null; bed.soon(); }
+    if (bed) { this.spot = seen ? { ...this.glass, box, shape: s, k, hue: hue * o.scale * s.z, there: 0 } : null; bed.soon(); }
     s.print?.draw(box, this.host, o.smear * k);
     this.rest.style.opacity = (1 - k).toFixed(3);
     if (seen) {
@@ -333,7 +327,6 @@ export class Drop {
       this.el.style.setProperty('--lg-up', k.toFixed(3));
       if (pane) this.open(k, box, hue * 2);
       if (Math.abs(k - this.k) > 0.004 || (k === 1 && this.k !== 1)) { this.k = k; s.lens?.strength(k); }
-      s.lens?.sway(this.swayed(sx, sy));
       if (Math.abs(hue - this.hue) * o.scale > 0.04) { this.hue = hue; s.lens?.part(hue * o.scale * s.z); }
       this.glint?.draw(((m.x.x + m.y.x) * 0.4) / this.glint.rim + up * 0.12, o.glint * k * this.gleam);
       if (this.room && !this.drawn) {

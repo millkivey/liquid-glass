@@ -80,8 +80,7 @@ export class Tabs {
     this.axis = same('y') ? 'x' : same('x') ? 'y' : '';
     el.style.touchAction = this.axis === 'y' ? 'pan-x' : 'pan-y';
     this.sorted = this.axis ? [...this.items].sort((a, b) => a[this.axis] - b[this.axis]) : this.items;
-    const b = this.bar?.b, gap = (p, s, all) => (b ? Math.min(...this.items.map((t) => Math.min(t[p], all - t[p] - t[s]))) : 0);
-    this.drop.axis = this.axis; this.drop.inset = { x: gap('x', 'w', b?.w), y: gap('y', 'h', b?.h) };
+    this.drop.axis = this.axis;
     this.colours(); this.stale = true;
     clearTimeout(this.early); this.early = setTimeout(() => { if (!this.dead && this.stale !== 'all' && this.el.dataset.lgLive !== '') this.print(); }, 160);
     this.drop.warm(this.items.map((t) => ({ w: t.w, h: t.h, r: this.roundness(t) })));

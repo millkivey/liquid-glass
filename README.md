@@ -92,14 +92,13 @@ The easiest way to find your numbers is to turn the knobs [in the demo](https://
 | `--glass-depth` | 24 | Thickness of the glass, px. |
 | `--glass-gap` | 10 | How far it floats above the page, px. More bends more at the rim. |
 | `--glass-ior` | 1.5 | Refractive index: 1 air, 1.33 water, 1.5 glass, 2.4 diamond. |
-| `--glass-profile` | `soft` | Shape of the edge: `round`, `soft`, `drop`, or `lip`, which is turned up like the rim of a saucer. With `dome` and `bowl` the rim simply looks `--glass-depth` px inwards, whatever the glass is made of. |
+| `--glass-profile` | `soft` | Shape of the edge: `round`, `soft`, `drop`, or `lip`, which is turned up like the rim of a saucer. With `dome` and `bowl` the rim simply looks `--glass-depth` px inwards, whatever the glass is made of, and with `ring` as far outwards. |
 | `--glass-blur` | 1 | Frost, px. 0 is perfectly clear. |
 | `--glass-saturate` | 1.5 | 1 leaves the colours as they are. |
 | `--glass-contrast` | 1 | Below 1 dark and light come nearer to each other, and letters on the glass can be read on anything. |
 | `--glass-bright` | 1 | Above 1 the page looks brighter through the glass. |
 | `--glass-rainbow` | 0 | How far the colours part along the rim, px. |
 | `--glass-zoom` | 1 | Above 1 the whole pane magnifies. |
-| `--glass-sway` | 0 | How much the page sways in it while the glass is carried about: 0 as in a window, 1 as in water. Drops and menus have 1. |
 | `--glass-scale` | 1 | Edge, thickness, frost, rainbow and light, all times this. For things that are drawn large. |
 | `--glass-light` | 0 | Where the lamp is, degrees clockwise from the top. |
 | `--glass-shine` | 0.2 | The thin bright line on the edge. |
@@ -134,7 +133,7 @@ There is another kind of drop, a loupe:
 .bar { --glass-drop-kind: loupe; }
 ```
 
-It is one thick lens. It lifts off its bar and shows everything under it a little larger, the page, the bar and the labels, and at its rim they flow into the glass. Where such a bar lies on a picture that the page has named, it is as clear as a window, and you see the picture bend in it. Anywhere else there may be words under it, so there it is frosted. The variables are the same, only the numbers it begins with are its own. It is made after the bottom tabs of [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass), and it is at work [in the demo](https://duskyr.com/glass/#turns).
+It lifts off its bar and is one lens over everything under it. The label in its middle lies still, only the page bends there. In a ring along the rim the page, the bar and the labels flow into the glass, and you see once more what lies beside it. Where such a bar lies on a picture that the page has named, it is as clear as a window, and you see the picture bend in it. Anywhere else there may be words under it, so there it is frosted. The variables are the same, only the numbers it begins with are its own. It is made after the bottom tabs of [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass), and it is at work [in the demo](https://duskyr.com/glass/#turns).
 
 And the colours:
 
@@ -293,7 +292,7 @@ People who ask their system for less motion get less motion, those who ask for l
 4. **Move.** An SVG filter with `feDisplacementMap` reads the map and moves the pixels. `backdrop-filter: url(#…)` points it at the page behind the element. In Safari and Firefox, which do not have that, a shader does the same sum.
 5. **Rainbow.** Read the picture three times: green where it belongs, red a little one way along the rim, blue a little the other way.
 6. **Light.** A thin line where the rim faces the lamp, a second one on the far side, where the light comes out again, and a dark hairline around it all.
-7. **Movement.** Water would like to keep the speed it had a moment ago. Speeding up, the drop is pulled long and flat. Braking, it runs on into its own front and stands up, short and tall. At an even pace it is round again. And what you see through glass goes along a little when the glass sets off, and runs on when it stops.
+7. **Movement.** Water would like to keep the speed it had a moment ago. Speeding up, the drop is pulled long and flat. Braking, it runs on into its own front and stands up, short and tall. At an even pace it is round again.
 
 [The lesson](https://duskyr.com/glass/learn/) goes through all of it, with something to pull and turn on every step. [minimal.html](docs/learn/minimal.html) is the whole effect in a hundred lines, without the library. Take it apart and build your own.
 
@@ -308,7 +307,6 @@ Where to look in the code:
 | [src/print.js](src/print.js), [src/edge.js](src/edge.js) | What the drop does to the labels under it, and to the edge of its bar. |
 | [src/loupe.js](src/loupe.js), [src/eyepiece.js](src/eyepiece.js), [src/stamp.js](src/stamp.js) | The loupe: as a filter, as a shader, and the labels as a picture for that shader. |
 | [src/menu.js](src/menu.js), [src/melt.js](src/melt.js) | The button that turns into a menu, and the outline of two drops that run into one. |
-| [src/sway.js](src/sway.js), [src/carried.js](src/carried.js) | How the page sways in glass that is carried about. |
 | [src/glint.js](src/glint.js) | The thin rainbow that runs round the knob of a slider. |
 | [src/shader.js](src/shader.js), [src/bed.js](src/bed.js) | Safari, Firefox and Android phones: the shader, and the canvas on a photo or a film where it draws all the glass. |
 | [src/groove.js](src/groove.js) | The same for the knob of a switch or a slider. |

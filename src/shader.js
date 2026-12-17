@@ -17,9 +17,8 @@ void main(){p=mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_VertexID>>1));gl_Position=
  *   form  half its size, how round its corners are, and how round they are when it comes to the direction
  *   lens  how wide its edge is, how much of the bend there is now, how much it draws everything in, and its row in T
  *   part  how far the colours part along the rim, and in how wide a strip
- *   sway  how far the page has been taken along in it, further out and in the middle, see sway.js
  */
-export const LENS = `struct Glass{vec4 spot,form,lens;vec2 part;vec4 sway;};
+export const LENS = `struct Glass{vec4 spot,form,lens;vec2 part;};
 uniform sampler2D T;       // how far glass bends, from the rim to where the flat top begins. Every kind has a row
 float rim(vec2 q,vec2 h,float r,out vec2 n){
   vec2 e=abs(q)-h+r,s=vec2(q.x<0.?1.:-1.,q.y<0.?1.:-1.);
@@ -27,21 +26,15 @@ float rim(vec2 q,vec2 h,float r,out vec2 n){
   if(e.x>e.y){n=vec2(s.x,0);return r-e.x;}
   n=vec2(0,s.y);return r-e.y;
 }
-// How far the page has been taken along there. The same formula as in paint.js, freeMap()
-vec2 sway(Glass g,vec2 q){
-  vec2 u=(q-g.spot.xy)/(g.spot.zw*g.form.xy),e=max(vec2(0),1.-u*u);float f=e.x*e.y;f*=f;
-  return (g.sway.xy*(f-f*f)+g.sway.zw*f*f)*g.spot.zw*g.lens.y;
-}
 // How deep p is inside the glass, in px of the page. to: what is seen there, aside: how far from that blue looks; red looks as far the other way
-float bend(Glass g,vec2 p,out vec2 to,out vec2 aside){
+float through(Glass g,vec2 p,out vec2 to,out vec2 aside){
   vec2 q=(p-g.spot.xy)/g.spot.zw,n,m;float e=rim(q,g.form.xy,g.form.w,n),d=e;m=n;if(g.form.w>g.form.z)d=rim(q,g.form.xy,g.form.z,m);
   float s=d<g.lens.x?textureLod(T,vec2((clamp(d/g.lens.x,0.,1.)*255.+.5)/256.,g.lens.w),0.).x:0.,t=clamp((d/g.part.y-.68)/.32,0.,1.);
   to=p+(n*s-q*g.lens.z)*g.lens.y*g.spot.zw;aside=vec2(n.y,-n.x)*g.part.x*(1.-t*t*(3.-2.*t))*g.spot.zw;
   return d*length(m*g.spot.zw);
 }
-float through(Glass g,vec2 p,out vec2 to,out vec2 aside){float d=bend(g,p,to,aside);to-=sway(g,p);return d;}
 `;
-const ROWS = 32, STILL = [0, 0, 0, 0];
+const ROWS = 32;
 
 export class Shader {
   constructor(canvas) {
@@ -101,11 +94,11 @@ export class Shader {
   }
   /**
    * Says where a piece of glass is: name is that of a Glass in the shader.
-   * g: { x, y: its middle, sx, sy, w, h, r, k, pull, hue, band, sway, o: { bezel, depth, gap, ior, profile } }, see bed.js.
+   * g: { x, y: its middle, sx, sy, w, h, r, k, pull, hue, band, o: { bezel, depth, gap, ior, profile } }, see bed.js.
    */
   glass(program, name, g) {
     const { o } = g, wide = Math.min(Math.max(g.r, o.bezel), g.w / 2, g.h / 2);
-    this.set(program, { [name + '.spot']: [g.x, g.y, g.sx, g.sy], [name + '.form']: [g.w / 2, g.h / 2, g.r, wide], [name + '.lens']: [Math.max(0.01, o.bezel), g.k, g.pull, this.row(o)], [name + '.part']: [g.hue, Math.max(0.01, g.band)], [name + '.sway']: g.sway || STILL });
+    this.set(program, { [name + '.spot']: [g.x, g.y, g.sx, g.sy], [name + '.form']: [g.w / 2, g.h / 2, g.r, wide], [name + '.lens']: [Math.max(0.01, o.bezel), g.k, g.pull, this.row(o)], [name + '.part']: [g.hue, Math.max(0.01, g.band)] });
   }
   /** Takes a picture in. False: the browser does not hand it over, not yet or not at all. `small`: with smaller copies of it, for where it is seen from afar or blurred. */
   picture(el, moving, t = this.tex.A, small = !moving) {

@@ -6,8 +6,7 @@ import { Pane } from './pane.js';
 import { Spring, animate, stop, calm } from './spring.js';
 import { between, outline, round, trace } from './melt.js';
 import { sheet, line } from './edge.js';
-import { CENTRE, Swim, node, nextId, shelf } from './lens.js';
-import { Sway } from './sway.js';
+import { CENTRE, node, nextId, shelf } from './lens.js';
 import { restsOn } from './bed.js';
 import { cssOptions, make, radiusOf, rgba, filterCss, setBackdrop, sourceOf, listener, visible } from './base.js';
 
@@ -36,21 +35,19 @@ class Soft {
     this.steep = set('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result: 'steep' });
     this.hill = set('feGaussianBlur', { in: 'steep', result: 'hill' });
     set('feColorMatrix', { in: 'hill', values: `2 0 0 0 ${-CENTRE} 0 2 0 0 ${-CENTRE} 0 0 0 0 0 0 0 0 0 1`, result: 'map' });
-    this.swim = new Swim(el, 1);
-    this.bend = set('feDisplacementMap', { in: 'SourceGraphic', in2: this.swim.add('map'), xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' });
+    this.bend = set('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' });
     for (const by of ['0.4 0', '0 0.4']) set('feGaussianBlur', { in: 'bent', stdDeviation: by, result: 'bent' });      // hides the single pixels, see lens.js
     this.shape = set('feImage', { preserveAspectRatio: 'none', result: 'shape' }); set('feComposite', { in: 'bent', in2: 'shape', operator: 'in' });
     [this.hills, this.mask] = [0, 1].map(() => document.createElement('canvas').getContext('2d', { willReadFrequently: true }));
   }
-  grind({ bezel, depth }) { this.step = bezel * 0.1875; this.depth = depth; this.swim.scale = 1.72 * depth; this.hill.setAttribute('stdDeviation', bezel * 0.31); }
+  grind({ bezel, depth }) { this.step = bezel * 0.1875; this.depth = depth; this.hill.setAttribute('stdDeviation', bezel * 0.31); }
   strength(k) { this.bend.setAttribute('scale', (1.72 * this.depth * k).toFixed(2)); }
-  sway(at) { this.swim.put(at); }
   size(w, h) {
     this.w = w; this.h = h; for (const e of [this.el, this.steep]) { e.setAttribute('width', w); e.setAttribute('height', h); }
     const { canvas } = this.hills; canvas.width = Math.ceil(w / 2); canvas.height = Math.ceil(h / 2);      // fine enough for something that is blurred
   }
-  /** The outline, the box that it fills (left, top, right, bottom), and the one that the page sways in. */
-  cut(path, [l, t, r, b], [x, y, w, h]) {
+  /** The outline, and the box that it fills: left, top, right, bottom. */
+  cut(path, [l, t, r, b]) {
     const { w: W, h: H, hills: c, mask: m, step: s } = this, { width, height } = c.canvas, kx = width / W, ky = height / H, shape = new Path2D(path);
     const lay = (dx, dy, fill, how) => { c.setTransform(kx, 0, 0, ky, dx * kx, dy * ky); c.globalCompositeOperation = how; c.fillStyle = fill; c.fill(shape); };
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#808000'; c.fillRect(0, 0, width, height);
@@ -59,7 +56,6 @@ class Soft {
     const X = Math.max(0, Math.floor(l) - 1), Y = Math.max(0, Math.floor(t) - 1), at = { x: X, y: Y, width: Math.max(1, Math.min(W, Math.ceil(r) + 1) - X), height: Math.max(1, Math.min(H, Math.ceil(b) + 1) - Y) };
     m.canvas.width = at.width; m.canvas.height = at.height; m.translate(-X, -Y); m.fill(shape);
     for (const n in at) this.shape.setAttribute(n, at[n]); this.shape.setAttribute('href', m.canvas.toDataURL());
-    this.swim.lay(W, H, ...[x, y, w, h].map((v) => v.toFixed(2)));
   }
   destroy() { this.el.remove(); }
 }
@@ -99,7 +95,7 @@ export class Menu extends Pane {
     this.outside = make('lg-out', this.pane); this.cast = make('lg-cast', this.outside); this.view = make('lg-view', this.pane); this.skin = make('lg-skin', this.pane); this.tint = make('lg-tint', this.skin);
     const shine = sheet(this.skin); this.hair = line(sheet(this.outside), 'stroke:#000'); this.lines = [1, 2.2].map(() => line(shine, 'fill:#fff;fill-rule:evenodd'));
     this.lens = this.way === 'live' ? new Soft() : null;
-    this.p = new Spring(); this.hang = new Spring(); this.up = new Spring(); this.turned = new Spring(); this.hold = new Spring(); this.x = new Spring(); this.y = new Spring(); this.tide = new Sway();
+    this.p = new Spring(); this.hang = new Spring(); this.up = new Spring(); this.turned = new Spring(); this.hold = new Spring(); this.x = new Spring(); this.y = new Spring();
   }
   /** An attribute, unless the page has its own word on that. It is taken off again in the end. */
   say(e, name, value) { if (e.hasAttribute(name)) return; e.setAttribute(name, value); (this.said ||= []).push([e, name]); }
@@ -110,7 +106,7 @@ export class Menu extends Pane {
 
   thin([r, g, b, a]) { return `rgba(${r},${g},${b},${Math.min(a, this.tone === 'light' ? 0.3 : 0.42)})`; }
   // On a picture it is as clear as a window, and that is seen in it. But white glass makes that a little paler and more colourful, or dark letters could not be read on a dark photo
-  looks(tone) { const light = tone === 'light'; return { bezel: 16, depth: 36, gap: 0, profile: 'bowl', blur: 0, sway: 1, contrast: light ? 0.76 : 0.8, saturate: light ? 1.6 : 1.4, bright: light ? 1.2 : 0.95, shine: light ? 0.5 : 0.28, shade: light ? 0.24 : 0.32 }; }
+  looks(tone) { const light = tone === 'light'; return { bezel: 16, depth: 36, gap: 0, profile: 'bowl', blur: 0, contrast: light ? 0.76 : 0.8, saturate: light ? 1.6 : 1.4, bright: light ? 1.2 : 0.95, shine: light ? 0.5 : 0.28, shade: light ? 0.24 : 0.32 }; }
   resolve() { const o = super.resolve(); this.fog = 'blur' in this.own || 'blur' in cssOptions(this.el) ? 0 : FOG * o.scale; this.apart = !restsOn(this.el, sourceOf(this.el, this.own.source)); return o; }
   /** How much larger the page shows it than it is. A button may be 42.5 px wide and says 43 if it is asked; the layer is as large as it says. */
   get large() { const { pane } = this; return pane?.offsetWidth ? pane.getBoundingClientRect().width / pane.offsetWidth : 1; }
@@ -127,7 +123,7 @@ export class Menu extends Pane {
     const k = part(o.amount) * (this.seen ?? 1), f = this.f = { ...o, k, contrast: 1 + (o.contrast - 1) * k, saturate: 1 + (o.saturate - 1) * k, bright: 1 + (o.bright - 1) * k };
     for (const e of [this.skin, this.outside]) e.style.opacity = k < 1 ? k : '';
     this.lens?.strength(k);
-    if (this.bed) this.now = { sway: this.now?.sway, k, hue: 0, blur: k < 1 ? visible(o.blur * k) : o.blur, contrast: f.contrast, saturate: f.saturate, bright: f.bright };
+    if (this.bed) this.now = { k, hue: 0, blur: k < 1 ? visible(o.blur * k) : o.blur, contrast: f.contrast, saturate: f.saturate, bright: f.bright };
     this.veil(); this.draw();
   }
   /**
@@ -206,12 +202,10 @@ export class Menu extends Pane {
       up.to = out ? 0 : 0.121 * p.v; up.step(h, 25.6, 0.82);
     }
     hold.step(dt, 24, 0.72); for (const s of [x, y]) s.step(dt, 22, hold.to ? 0.9 : 0.55);
-    const still = p.still(0.0012) && hang.still(0.003) && up.still(0.004) && turned.still(0.01) && hold.still(0.002) && x.still() && y.still(), was = this.melt?.a;
+    const still = p.still(0.0012) && hang.still(0.003) && up.still(0.004) && turned.still(0.01) && hold.still(0.002) && x.still() && y.still();
     if (still) { for (const s of [p, turned, hold, x, y]) s.jump(s.to); hang.jump(0); up.jump(0); }
-    this.draw(still); const { a } = this.melt || {}, { tide, o } = this;
-    if (was && o.sway > 0 && !calm()) this.sway(tide.step(dt, (a.x - was.x) / dt, (a.y - was.y) / dt, Math.min(a.w, a.h), o.sway));
-    if (!still) this.calmed = false; else if (!hold.to && !this.calmed) { this.calmed = true; this.rest(); }
-    return !still || !tide.still();
+    this.draw(still); if (still && !hold.to) this.rest();
+    return !still;
   }
   rest() { const { el, key, list } = this; if (!this.opened) { delete el.dataset.lgList; this.frame(); this.draw(true); } key.style.willChange = list.style.willChange = ''; }
 
@@ -226,7 +220,7 @@ export class Menu extends Pane {
 
     const list2 = b && outline(a, b, soft), path = (down, wide) => (b ? trace(list2, -area.x, down - area.y, wide) : round({ ...a, w: a.w + wide * 2, r: a.r + wide }, -area.x, down - area.y)), d = path(0, 0);
     if (d !== this.drawn) {
-      this.drawn = d; this.lens?.cut(d, list2 ? span(list2, area) : [a.x - a.w / 2 - area.x, a.y - a.h / 2 - area.y, a.x + a.w / 2 - area.x, a.y + a.h / 2 - area.y], [a.x - a.w / 2 - area.x, a.y - a.h / 2 - area.y, a.w, a.h]); this.skin.style.clipPath = `path("${d}")`;
+      this.drawn = d; this.lens?.cut(d, list2 ? span(list2, area) : [a.x - a.w / 2 - area.x, a.y - a.h / 2 - area.y, a.x + a.w / 2 - area.x, a.y + a.h / 2 - area.y]); this.skin.style.clipPath = `path("${d}")`;
       // The light lies where the glass slopes up or down the page. Another outline, a little lower and a little wider, leaves just that out
       this.lines.forEach((e, i) => e.setAttribute('d', d + path(this.rims[i], this.rims[i] * 0.8) + d + path(-this.rims[i], this.rims[i] * 0.8)));
       this.hair.setAttribute('d', d); this.outside.style.clipPath = `path(evenodd,"M-99-99H4999V4999H-99Z${d}")`;

@@ -9,7 +9,7 @@ export function engineOf() {
 export const pocket = engineOf() === 'live' && /Android/.test(navigator.userAgent);
 export const config = { engine: engineOf(), source: null, speed: 1 };      // and `sound`, see sound.js
 
-const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'contrast', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'scale', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'bright', 'round', 'grow', 'wide', 'rush', 'glint', 'speed', 'stretch', 'bar', 'smear', 'veil', 'frost', 'sway'];
+const numeric = ['bezel', 'depth', 'gap', 'ior', 'blur', 'contrast', 'saturate', 'rainbow', 'light', 'shine', 'glow', 'rim', 'scale', 'shade', 'back', 'side', 'radius', 'amount', 'zoom', 'bright', 'round', 'grow', 'wide', 'rush', 'glint', 'speed', 'stretch', 'bar', 'smear', 'veil', 'frost'];
 
 /** Options can also be written in CSS: --glass-blur: 6; --glass-depth: 40; ... `--glass-drop-*` are the drop's own. */
 export function cssOptions(el, prefix = '--glass-') {

@@ -11,7 +11,7 @@ const JUMP = 12;      // px: a held knob goes along with the hand, but over a lo
 // A knob is small, so it has a narrower rim than the drop of a tab bar, and it grows more. The rim is round and looks far
 // inwards, up to the track: the colour of the track runs along the edge and thins out there. The rainbow comes only with
 // the movement, as a glint. Were the colours of the track to part, as they do in a tab bar, so thin a line would fall to pieces.
-const knob = { profile: 'soft', bezel: 6, depth: 16, gap: 13, zoom: 1, grow: 0.38, wide: 1, rainbow: 0, glint: 1, fine: 3, melt: 0.85, sway: 0 };
+const knob = { profile: 'soft', bezel: 6, depth: 16, gap: 13, zoom: 1, grow: 0.38, wide: 1, rainbow: 0, glint: 1, fine: 3, melt: 0.85 };
 
 class Control {
   constructor(el, options, drop, cls) {

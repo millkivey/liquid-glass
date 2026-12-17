@@ -5,8 +5,6 @@ import { Mirror } from './mirror.js';
 import { bedFor, restsOn, wayOf } from './bed.js';
 import { addStyle } from './style.js';
 import { Appear } from './appear.js';
-import { Carried } from './carried.js';
-import { reachOf } from './sway.js';
 import { config, cssOptions, make, nudge, radiusOf, rgba, isDark, filterCss, setBackdrop, setLight, sourceOf, onTheme, clean, keepStyle, panes, visible } from './base.js';
 
 export const defaults = {
@@ -14,14 +12,13 @@ export const defaults = {
   depth: 24,        // how thick the glass is, px
   gap: 10,          // how far it floats above the page, px: more = stronger bend at the rim
   ior: 1.5,         // refractive index: 1 air, 1.33 water, 1.5 glass, 2.4 diamond
-  profile: 'soft',  // round | soft | drop | lip
+  profile: 'soft',  // round | soft | drop | lip, and the ones that are not surfaces, see optics.js
   blur: 1,          // frost, px. This little takes the crumbs out of a busy picture; 0 is perfectly clear
   saturate: 1.5,
   contrast: 1,      // below 1 dark and light come nearer to each other: then letters on the glass can be read on anything
   bright: 1,        // above 1 the page looks brighter through the glass
   rainbow: 0,       // how far the colours part along the rim, px
   zoom: 1,          // above 1 the glass also magnifies
-  sway: 0,          // how much the page sways in it when it is carried about: 0 as in a window, 1 as in water
   scale: 1,         // everything above that is in px, times this: for things that are drawn large
   light: 0,         // where the lamp is, degrees clockwise from the top
   shine: 0.2,       // the thin bright line on the edge
@@ -37,7 +34,7 @@ export const defaults = {
 };
 
 const THIN = 0.5;   // what is left of an opaque background when it becomes glass
-const needsMap = ['bezel', 'depth', 'gap', 'ior', 'profile', 'radius', 'zoom', 'source', 'sway'];
+const needsMap = ['bezel', 'depth', 'gap', 'ior', 'profile', 'radius', 'zoom', 'source'];
 // In the frost nobody sees whether green is read in one place or half of it on either side of that, see boxTwins.
 const twins = (o) => o.rainbow > 0 && o.rainbow <= o.blur && o.zoom === 1;
 // and behind a px of frost there is nothing so fine that a finer map would show it
@@ -165,28 +162,25 @@ export class Pane {
     if (this.bed || this.way === 'none') return;
     this.glass = [b, o, dpr]; this.grind(this.lens ||= new Lens(this.way === 'copy'));
   }
-  /** Makes a lens into this piece of glass. `swells`: in a part of it the page is seen larger, and for that moved by so many px at most. */
-  grind(lens, swells = 0) {
+  /** Makes a lens into this piece of glass. */
+  grind(lens) {
     const [b, o, dpr] = this.glass, copy = this.way === 'copy', k = !copy && frosted(o) ? 1 : Math.min(2, dpr), s = copy && o.zoom !== 1 && sourceOf(this.el, o.source);
     this.pad = copy ? Math.ceil(o.blur * 3) : 0;
     // The copy of a picture can simply be laid out larger. That is sharper than magnifying what is on the screen.
     this.near = s && /^(IMG|VIDEO|CANVAS)$/.test(s.tagName) && /cover|contain|fill/.test(getComputedStyle(s).objectFit) ? o.zoom : 1;
-    const size = [b.w, b.h, b.r], rest = [k, 0, !copy], two = twins(o), sways = !copy && o.sway > 0, p = { ...o, zoom: this.near === 1 ? o.zoom : 1, least: sways ? reachOf(Math.min(b.w, b.h), o.sway) * 1.05 : 0 }, map = (two ? boxTwins : boxBend)(...size, p, ...rest);
-    lens.set(map, b.w, b.h, { turn: o.rainbow && !two ? boxTurn(...size, o, ...rest) : null, pad: this.pad, blur: copy ? o.blur : null, melt: this.near === 1 ? 0.4 + 0.6 * Math.min(1, Math.abs(o.zoom - 1)) : 0.4, sways, swells });
+    const size = [b.w, b.h, b.r], rest = [k, 0, !copy], two = twins(o), p = { ...o, zoom: this.near === 1 ? o.zoom : 1 }, map = (two ? boxTwins : boxBend)(...size, p, ...rest);
+    lens.set(map, b.w, b.h, { turn: o.rainbow && !two ? boxTurn(...size, o, ...rest) : null, pad: this.pad, blur: copy ? o.blur : null, melt: this.near === 1 ? 0.4 + 0.6 * Math.min(1, Math.abs(o.zoom - 1)) : 0.4 });
   }
-  /** Where the page has swayed to in it, see sway.js. */
-  sway(at) { if (this.now) { this.now.sway = at; this.bed?.soon(); } else this.lens?.sway(at); }
 
   shine(b, o, dpr) { const t = boxLight(b.w, b.h, b.r, o, dpr); this.halo = t.out; setLight(this.light, t); }
 
   apply(o) {
     if (!this.b) return;                                      // it has no size yet
-    if (o.sway > 0) this.flow ||= new Carried(this); else if (this.flow) { this.flow.end(); this.flow = null; }
     const k = Math.max(0, Math.min(1, o.amount)) * (this.seen ?? 1), z = this.zoom = 1 / (1 - (1 - 1 / (this.near || 1)) * k);
     this.lens?.strength(k * z); this.lens?.part(o.rainbow * k);
     for (const e of [this.light, this.tint, this.cast]) if (e) e.style.opacity = k < 1 ? k : '';
     const f = { ...o, blur: k < 1 ? visible(o.blur * k) : o.blur, contrast: 1 + (o.contrast - 1) * k, saturate: 1 + (o.saturate - 1) * k, bright: 1 + (o.bright - 1) * k };
-    if (this.bed) { this.now = { sway: this.now?.sway, k, hue: o.rainbow * k, blur: f.blur, contrast: f.contrast, saturate: f.saturate, bright: f.bright }; return this.bed.soon(); }
+    if (this.bed) { this.now = { k, hue: o.rainbow * k, blur: f.blur, contrast: f.contrast, saturate: f.saturate, bright: f.bright }; return this.bed.soon(); }
     if (this.covers && (k === 1 || this.way === 'copy')) { this.mirror?.destroy(); this.bent?.remove(); this.mirror = this.bent = null; return setBackdrop(this.view, 'none'); }
     const source = this.way === 'copy' && sourceOf(this.el, o.source);
     if (source) return this.reflect(source, f);
@@ -223,7 +217,7 @@ export class Pane {
   }
 
   destroy() {
-    this.dead = true; this.flow?.end(); this.come?.destroy(); this.hand?.end(); this.size.disconnect(); this.keep.disconnect(); this.offTheme(); clearTimeout(this.later);
+    this.dead = true; this.come?.destroy(); this.hand?.end(); this.size.disconnect(); this.keep.disconnect(); this.offTheme(); clearTimeout(this.later);
     this.bed?.leave(this); this.mirror?.destroy(); this.lens?.destroy(); this.pane.remove();
     this.el.classList.remove('lg-host'); delete this.el.dataset.lgBare; delete this.el.dataset.lgCast; panes.delete(this.el);
     this.restore();

@@ -16,7 +16,7 @@ export interface GlassOptions {
    * Shape of the edge. 'lip' is turned up like the rim of a saucer and looks outwards. 'dome' and 'bowl' are no shapes but
    * plain numbers: at the very rim they look `depth` px inwards, whatever the glass is made of. Default 'soft'.
    */
-  profile?: 'round' | 'soft' | 'drop' | 'lip' | 'dome' | 'bowl';
+  profile?: 'round' | 'soft' | 'drop' | 'lip' | 'dome' | 'bowl' | 'ring';
   /** Frost, px. A little of it takes the crumbs out of a busy picture, 0 is perfectly clear. Default 1. */
   blur?: number;
   /** 1 leaves colours as they are. Default 1.5. */
@@ -29,8 +29,6 @@ export interface GlassOptions {
   rainbow?: number;
   /** Above 1 the whole pane magnifies. Default 1. */
   zoom?: number;
-  /** How much the page sways in it when it is carried about: 0 as in a window, 1 as in water. Default 0, for drops and menus 1. */
-  sway?: number;
   /** Edge, thickness, frost, rainbow and light, all times this: for things that are drawn large. Default 1. */
   scale?: number;
   /** Where the lamp is, degrees clockwise from the top. Default 0. */
@@ -64,8 +62,8 @@ export interface GlassOptions {
 /** The moving lens inside tabs, switches and sliders. In CSS: --glass-drop-<name>. */
 export interface DropOptions extends Omit<GlassOptions, 'radius' | 'tint' | 'tone' | 'source' | 'canvas' | 'amount'> {
   /**
-   * Tabs only. 'water' is a flat drop with a narrow rim. 'loupe' is one thick lens over everything under it: the page, the
-   * bar and the labels. It has a look of its own, and so has its bar. Default 'water'.
+   * Tabs only. 'water' is a flat drop with a narrow rim. 'loupe' is one lens over everything under it: the page, the bar and
+   * the labels. It has a look of its own, and so has its bar. Default 'water'.
    */
   kind?: 'water' | 'loupe';
   /** What it gains on every side when it lifts, as a part of its height. Default 0.16. */

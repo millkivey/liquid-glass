@@ -1,14 +1,14 @@
 // The loupe in Safari and Firefox, see loupe.js. There a shader draws all that lies under it, once, the way it is seen through
 // the lens: the page, the bar with its edge, and the labels, which are a picture here, see stamp.js.
 //
-// How the colours part is taken from AndroidLiquidGlass by Kyant (Copyright 2025 Kyant, Apache License 2.0), see NOTICE.
+// Into how many colours the light is taken apart is from AndroidLiquidGlass by Kyant (Copyright 2025 Kyant, Apache License 2.0), see NOTICE.
 import { Shader, HEAD, LENS, QUAD, grid, px } from './shader.js';
 import { atRest } from './rest.js';
 import { make } from './base.js';
 
 const ITEMS = 4;           // so many labels can be in sight at once
 /**
- * What every reading gives to red, green and blue. The first number says how much further than green it looks. Seven of
+ * What every reading gives to red, green and blue. The first number says where along the rim it looks from green. Seven of
  * them, because three would be three hard copies of a label, and not a rainbow.
  */
 export const READINGS = [[1, 2 / 7, 0, 0], [2 / 3, 2 / 7, 1 / 7, 0], [1 / 3, 2 / 7, 2 / 7, 0], [0, 0, 2 / 7, 0], [-1 / 3, 0, 2 / 7, 1 / 3], [-2 / 3, 0, 0, 1 / 3], [-1, 1 / 7, 0, 1 / 3]];
@@ -22,7 +22,7 @@ uniform vec4 look,tint,pill; // the bar's frost, colour and brightness, and how 
 uniform vec4 lit,lamp;     // the light on its edge: line, glow, thickness, hairline; how much comes out at the far side, how much goes all round, where the lamp is
 uniform vec4 ink,tab[${ITEMS}]; // where the picture of the labels lies; the middle of every label and half the room it has
 uniform float even;        // the bar's contrast
-uniform vec4 big;          // how much larger the labels are, and what lies under the bar, how many there are, how far the colours part, px of the bar per px
+uniform vec4 big;          // how much larger the labels are, how many there are, px of the bar per px, how wide the ring is in which they bend
 in vec2 p;out vec4 o;
 float base;
 // One of the smaller copies, without the corners that come out when it is simply enlarged: sixteen of its pixels, looked up in four places
@@ -36,20 +36,9 @@ vec4 pic(vec2 q,float far,bool fog){
   vec2 u=(q-at.xy)/at.zw,i=step(0.,u)*step(u,vec2(1));far+=base;float l=floor(far);vec4 c=fog?mix(even4(u,l),even4(u,l+1.),far-l):textureLod(A,u,far);c.a*=mix(1.,i.x*i.y,edge.y);
   c.rgb=clamp((dye*vec4(c.rgb,1)).rgb,0.,1.);return c;
 }
-// What lies at q, smeared over so many px. All colours are already multiplied by how much of them there is
-vec4 scene(vec2 q,float wide){
-  q-=sway(g,q);float soft=log2(clamp(wide*view.z,1.,16.));vec4 c=pic(q,soft,false);c.rgb*=c.a;
-  vec2 n,to,aside;float e=rim((q-b.spot.xy)/b.spot.zw,b.form.xy,b.form.z,n);
-  if(e>-max(1.5,wide*.6)){
-    through(b,q,to,aside);to-=(to-g.spot.xy)*(1.-1./big.x);float frost=look.x*1.55*view.z;vec4 f=pic(to,max(soft,log2(max(1.,frost))),frost>1.6);
-    f.rgb=(f.rgb-.5)*even+.5;f.rgb=clamp(mix(vec3(dot(f.rgb,vec3(.213,.715,.072))),f.rgb,look.y),0.,1.)*look.z;f.rgb=min(f.rgb,1.)*f.a;
-    f=tint+f*(1.-tint.a);c=mix(c,f,clamp(e*b.spot.w/max(wide,1./view.z)+.5,0.,1.));
-    // the light on the edge, the same as in paint.js
-    float d=e/big.w,s=dot(n,lamp.zw),far=(s>0.?1.:lamp.x)*pow(abs(s),1.6),fat=length(vec2(.62*lit.z*big.w,wide*.6)),a=(e-.75*lit.z*big.w)/fat,y=max(0.,d-.8)/2.8,h=(e+.2)/.55;
-    float l=lit.x*(.62*lit.z*big.w/fat)*exp(-a*a)*(lamp.y+(1.-lamp.y)*far),m=lit.y*exp(-y*y)*far,w=(l+m-l*m)*clamp(e/max(wide,1.)+.5,0.,1.),k=lit.w*exp(-h*h)/max(wide*1.4,1.);
-    c=vec4(w)+(1.-w)*(vec4(0,0,0,k)+c*(1.-k));
-  }
-  c=pill+c*(1.-pill.a);float fine=log2(max(1.,wide/big.x*float(textureSize(L,0).x)/ink.z));
+// What is printed at q
+vec4 print(vec2 q,float wide){
+  vec4 c=vec4(0);float fine=log2(max(1.,wide/big.x*float(textureSize(L,0).x)/ink.z));
   for(int i=0;i<${ITEMS};i++){
     if(float(i)>=big.y)break;
     vec2 u=(q-tab[i].xy)/big.x;if(abs(u.x)>tab[i].z||abs(u.y)>tab[i].w)continue;
@@ -57,19 +46,37 @@ vec4 scene(vec2 q,float wide){
   }
   return c;
 }
+// What lies at q, smeared over so many px. All colours are already multiplied by how much of them there is. bare: the same without the print
+vec4 scene(vec2 q,float wide,bool inked,out vec4 bare){
+  float soft=log2(clamp(wide*view.z,1.,16.));vec4 c=pic(q,soft,false);c.rgb*=c.a;
+  vec2 n,to,aside;float e=rim((q-b.spot.xy)/b.spot.zw,b.form.xy,b.form.z,n);
+  if(e>-max(1.5,wide*.6)){
+    through(b,q,to,aside);float frost=look.x*1.55*view.z;vec4 f=pic(to,max(soft,log2(max(1.,frost))),frost>1.6);
+    f.rgb=(f.rgb-.5)*even+.5;f.rgb=clamp(mix(vec3(dot(f.rgb,vec3(.213,.715,.072))),f.rgb,look.y),0.,1.)*look.z;f.rgb=min(f.rgb,1.)*f.a;
+    f=tint+f*(1.-tint.a);c=mix(c,f,clamp(e*b.spot.w/max(wide,1./view.z)+.5,0.,1.));
+    // the light on the edge, the same as in paint.js
+    float d=e/big.z,s=dot(n,lamp.zw),far=(s>0.?1.:lamp.x)*pow(abs(s),1.6),fat=length(vec2(.62*lit.z*big.z,wide*.6)),a=(e-.75*lit.z*big.z)/fat,y=max(0.,d-.8)/2.8,h=(e+.2)/.55;
+    float l=lit.x*(.62*lit.z*big.z/fat)*exp(-a*a)*(lamp.y+(1.-lamp.y)*far),m=lit.y*exp(-y*y)*far,w=(l+m-l*m)*clamp(e/max(wide,1.)+.5,0.,1.),k=lit.w*exp(-h*h)/max(wide*1.4,1.);
+    c=vec4(w)+(1.-w)*(vec4(0,0,0,k)+c*(1.-k));
+  }
+  bare=pill+c*(1.-pill.a);if(!inked)return bare;
+  vec4 t=print(q,wide);return t+bare*(1.-t.a);
+}
 const vec4 way[7]=vec4[7](${READINGS.map((r) => `vec4(${r.map((v) => v.toFixed(5)).join()})`).join()});
 void main(){
   base=view.w<.5?0.:log2(max(1.,max(float(textureSize(A,0).x)/at.z,float(textureSize(A,0).y)/at.w)/view.z));
-  vec2 to,aside;float d=bend(g,p,to,aside),wide=max(length(dFdx(to)),length(dFdy(to)));o=vec4(0);
+  vec2 to,aside;float d=through(g,p,to,aside),wide=max(length(dFdx(to)),length(dFdy(to)));o=vec4(0);
   if(d*view.z<-.5)return;
-  vec2 v=to-p;vec4 c;
-  if(dot(v,v)*view.z*view.z<.0025)c=scene(p,0.);
+  // in the ring the print bends like everything else, and further in it lies still on top
+  vec2 n;float part=length(aside),still=clamp((rim((p-g.spot.xy)/g.spot.zw,g.form.xy,g.form.z,n)-big.w)*view.z+.5,0.,1.);vec4 c=vec4(0),bare=c,b1;bool inked=still<1.;
+  if(part*view.z<.05)c=scene(to,length(to-p)*view.z<.05?0.:wide,inked,bare);
   else{
     // every reading is as wide as the step to the next one: so the colours run into each other
-    vec2 q=(p-g.spot.xy)/(g.spot.zw*g.form.xy);float hue=big.z*q.x*q.y;wide=max(wide,length(v)*abs(hue)*.3);c=vec4(0);
-    for(int i=0;i<7;i++){vec4 s=scene(p+v*(1.+hue*way[i].x),wide);c+=vec4(s.rgb*way[i].yzw,s.a/7.);}
+    wide=max(wide,part*.3);
+    for(int i=0;i<7;i++){vec4 s=scene(to-aside*way[i].x,wide,inked,b1),w=vec4(way[i].yzw,1./7.);c+=s*w;bare+=b1*w;}
   }
-  vec2 n;float cover=clamp(d*view.z+.5,0.,1.)*look.w;
+  if(still>0.){vec4 t=print(p,0.);c=mix(c,t+bare*(1.-t.a),still);}
+  float cover=clamp(d*view.z+.5,0.,1.)*look.w;
   if(view.w>.5)cover*=clamp(rim(p-area.xy,area.zw,edge.x,n)*view.z+.5,0.,1.);
   o=min(c,1.)*cover;
 }`];
@@ -79,7 +86,7 @@ const rad = Math.PI / 180;
 /**
  * Draws the loupe g on a sheet that has this program. g is what bed.js draws, and g.sight what is seen in it:
  * { bar: the glass of the bar, like g itself, blur, saturate, bright, tint, pill: colours times their alpha, 0..1, light: the options of its light,
- *   ink: { x, y, w, h, canvas }, tabs: [{ x, y, w, h }], big, hue, fine }. Everything in px of the canvas.
+ *   ink: { x, y, w, h, canvas }, tabs: [{ x, y, w, h }], big, fine, ring }. Everything in px of the canvas.
  */
 export function drawEye(sheet, eye, g, values) {
   const { gl } = sheet, { sight: s } = g, l = s.light, x = (g.w / 2) * g.sx + 1, y = (g.h / 2) * g.sy + 1, tabs = s.tabs.slice(0, ITEMS), list = new Float32Array(ITEMS * 4);
@@ -89,7 +96,7 @@ export function drawEye(sheet, eye, g, values) {
   sheet.set(eye, {
     box: [g.x - x, g.y - y, g.x + x, g.y + y], look: [s.blur, s.saturate, s.bright, g.seen], even: s.contrast, tint: s.tint, pill: s.pill,
     lit: [Math.min(1, l.shine), Math.min(1, l.glow), l.rim, l.shade], lamp: [l.back, l.side, -Math.sin(l.light * rad), Math.cos(l.light * rad)],
-    ink: [s.ink.x, s.ink.y, s.ink.w, s.ink.h], big: [s.big, s.ink.canvas ? tabs.length : 0, s.hue, s.fine],
+    ink: [s.ink.x, s.ink.y, s.ink.w, s.ink.h], big: [s.big, s.ink.canvas ? tabs.length : 0, s.fine, s.ring],
   });
   gl.uniform4fv(eye.at['tab[0]'], list);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

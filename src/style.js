@@ -40,8 +40,7 @@ lg-layer,.lg-ink *,.lg-bent *,.lg-glint{pointer-events:none!important}
 .lg-ink>*{scale:var(--lg-big,1)!important}
 
 .lg-tabs{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
-.lg-tabs>.lg-drop,.lg-tabs>.lg-veil,.lg-tabs>.lg-well,.lg-tabs>.lg-ink,.lg-tabs>.lg-top,.lg-tabs>.lg-pill{z-index:-1}
-.lg-well{position:absolute;display:none}.lg-well>*{position:absolute;inset:0;border-radius:inherit}
+.lg-tabs>.lg-drop,.lg-tabs>.lg-veil,.lg-tabs>.lg-ink,.lg-tabs>.lg-top,.lg-tabs>.lg-pill{z-index:-1}
 .lg-tabs [data-lg-item]{background:none!important;box-shadow:none!important}
 .lg-tabs[data-lg-accent] [data-lg-on]{color:var(--lg-accent)!important}
 .lg-tabs[data-lg-live] [data-lg-item]{color:var(--lg-idle)!important;transition:none!important}
